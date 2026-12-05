@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "./auth";
+import { LiveProvider } from "./live";
 import Layout from "./components/Layout";
 import { Loading } from "./components/ui";
 import AgentsPage from "./pages/AgentsPage";
@@ -7,6 +8,7 @@ import ExportPage from "./pages/ExportPage";
 import InsightsPage from "./pages/InsightsPage";
 import LoginPage from "./pages/LoginPage";
 import NewTicketPage from "./pages/NewTicketPage";
+import PilotPage from "./pages/PilotPage";
 import QueuePage from "./pages/QueuePage";
 import RoutingPage from "./pages/RoutingPage";
 import TicketPage from "./pages/TicketPage";
@@ -40,6 +42,7 @@ function AppRoutes() {
         <Route path="/insights" element={<InsightsPage />} />
         <Route path="/export" element={<ExportPage />} />
         <Route path="/routing" element={<RoutingPage />} />
+        <Route path="/pilot" element={<PilotPage />} />
         <Route path="*" element={<Navigate to={HOME[user.role]} replace />} />
       </Route>
     </Routes>
@@ -49,9 +52,11 @@ function AppRoutes() {
 export default function App() {
   return (
     <AuthProvider>
-      <BrowserRouter>
-        <AppRoutes />
-      </BrowserRouter>
+      <LiveProvider>
+        <BrowserRouter>
+          <AppRoutes />
+        </BrowserRouter>
+      </LiveProvider>
     </AuthProvider>
   );
 }

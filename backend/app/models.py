@@ -131,10 +131,16 @@ class Ticket(Base):
     created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now(), index=True)
     updated_at: Mapped[datetime] = mapped_column(TS, server_default=func.now(), onupdate=func.now(), index=True)
     resolved_at: Mapped[datetime | None] = mapped_column(TS)
+    first_assigned_at: Mapped[datetime | None] = mapped_column(TS)  # for "time to owner"
 
     agency: Mapped[Agency] = relationship()
     requester: Mapped[User | None] = relationship(foreign_keys=[requester_id])
     assignee: Mapped[User | None] = relationship(foreign_keys=[assignee_id])
+
+    def note_owner(self, at: datetime) -> None:
+        """Record the first time anyone owned this ticket (pilot KPI: time to owner)."""
+        if self.assignee_id is not None and self.first_assigned_at is None:
+            self.first_assigned_at = at
 
 
 class TicketLink(Base):
@@ -288,5 +294,35 @@ class RoutingConfig(Base):
     skill: Mapped[float] = mapped_column(Float)
     load: Mapped[float] = mapped_column(Float)
     owner: Mapped[float] = mapped_column(Float)
+    updated_by_label: Mapped[str] = mapped_column(String(200), default="default")
+    updated_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+
+
+class IdempotencyKey(Base):
+    """A client-chosen key per write, so a retried or double-submitted request never acts twice."""
+
+    __tablename__ = "idempotency_keys"
+    __table_args__ = (UniqueConstraint("user_id", "key", name="idempotency_keys_user_key_uq"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    agency_id: Mapped[int | None] = mapped_column(ForeignKey("agencies.id"))
+    key: Mapped[str] = mapped_column(String(100))
+    scope: Mapped[str] = mapped_column(String(60))
+    request_hash: Mapped[str] = mapped_column(String(64))
+    ref_id: Mapped[int | None] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now(), index=True)
+
+
+class PilotSettings(Base):
+    """Targets and baseline for the pilot go/no-go gate (single row, id = 1)."""
+
+    __tablename__ = "pilot_settings"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    link_target: Mapped[float] = mapped_column(Float, default=0.6)
+    owner_minutes_target: Mapped[float] = mapped_column(Float, default=5.0)
+    breach_baseline: Mapped[float] = mapped_column(Float, default=0.21)
+    baseline_note: Mapped[str] = mapped_column(String(300), default="Illustrative. Replace with the week-1 Zendesk measurement.")
     updated_by_label: Mapped[str] = mapped_column(String(200), default="default")
     updated_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())

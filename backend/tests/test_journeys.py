@@ -7,6 +7,8 @@ Needs a running, freshly seeded API:
 import json
 import os
 import time
+import uuid
+from concurrent.futures import ThreadPoolExecutor
 
 import httpx
 import pytest
@@ -290,3 +292,114 @@ def test_routing_weights_preview_and_save():
         assert client("ops@skyline.demo").get("/api/routing/config").status_code == 403
     finally:
         lead.put("/api/routing/config", json=original)
+
+
+# ---------------------------------------------------------------- idempotency
+
+
+def test_ticket_create_is_idempotent():
+    sky = client("ops@skyline.demo")
+    body = {"title": "Retry-safe ticket", "description": "Created twice with one key", "tboh": "4471950", "priority": "P3"}
+    key = f"test-{uuid.uuid4()}"
+    first = sky.post("/api/tickets", json=body, headers={"Idempotency-Key": key})
+    again = sky.post("/api/tickets", json=body, headers={"Idempotency-Key": key})
+    assert first.status_code == 201 and again.status_code == 200
+    assert again.headers.get("Idempotent-Replayed") == "true"
+    assert first.json()["id"] == again.json()["id"]
+    assert sky.post("/api/tickets", json={**body, "title": "Something else"}, headers={"Idempotency-Key": key}).status_code == 422
+
+    # Concurrent double-submit: both wait on the same key, one ticket results.
+    key2 = f"test-{uuid.uuid4()}"
+    with ThreadPoolExecutor(4) as pool:
+        results = list(pool.map(lambda _: sky.post("/api/tickets", json=body, headers={"Idempotency-Key": key2}), range(4)))
+    assert {r.status_code for r in results} <= {200, 201}
+    assert len({r.json()["id"] for r in results}) == 1
+
+
+def test_comment_is_idempotent():
+    agent = client("agent07@opsdesk.demo")
+    t = agent.get("/api/tickets", params={"view": "mine"}).json()["items"][0]
+    key = f"test-{uuid.uuid4()}"
+    for _ in range(3):
+        r = agent.post(f"/api/tickets/{t['id']}/comments", json={"body": "Only once please", "visibility": "internal"}, headers={"Idempotency-Key": key})
+        assert r.status_code in (200, 201)
+    assert sum(c["body"] == "Only once please" for c in r.json()["comments"]) == 1
+
+
+# ---------------------------------------------------------------- live updates
+
+
+def _ws(email: str):
+    from websockets.sync.client import connect
+
+    token = client(email).headers["Authorization"].split(" ", 1)[1]
+    ws = connect(API.replace("http", "ws", 1) + "/api/ws", open_timeout=10)
+    ws.send(json.dumps({"token": token}))
+    assert json.loads(ws.recv(timeout=10))["type"] == "hello"
+    return ws
+
+
+def _events(ws, seconds: float) -> list[dict]:
+    from websockets.exceptions import ConnectionClosed
+
+    out, end = [], time.monotonic() + seconds
+    while (left := end - time.monotonic()) > 0:
+        try:
+            out.append(json.loads(ws.recv(timeout=left)))
+        except (TimeoutError, ConnectionClosed):
+            break
+    return out
+
+
+def test_live_updates_reach_staff_and_only_the_right_agency():
+    staff = _ws("agent07@opsdesk.demo")
+    skyline = _ws("ops@skyline.demo")
+    globetrek = _ws("desk@globetrek.demo")
+    try:
+        agent = client("agent07@opsdesk.demo")
+        sky_ticket = client("ops@skyline.demo").get("/api/tickets", params={"limit": 1}).json()["items"][0]
+        agent.post(f"/api/tickets/{sky_ticket['id']}/comments", json={"body": "live check", "visibility": "external"})
+        staff_events = _events(staff, 3)
+        assert any(e.get("ticket_id") == sky_ticket["id"] for e in staff_events)
+        assert any(e.get("ticket_id") == sky_ticket["id"] for e in _events(skyline, 2))
+        assert not any(e.get("ticket_id") == sky_ticket["id"] for e in _events(globetrek, 2))
+    finally:
+        for ws in (staff, skyline, globetrek):
+            ws.close()
+
+
+def test_live_socket_rejects_bad_tokens():
+    from websockets.exceptions import ConnectionClosed
+    from websockets.sync.client import connect
+
+    ws = connect(API.replace("http", "ws", 1) + "/api/ws", open_timeout=10)
+    ws.send(json.dumps({"token": "not-a-token"}))
+    try:
+        ws.recv(timeout=5)
+        raise AssertionError("expected the socket to close")
+    except ConnectionClosed as exc:
+        assert exc.rcvd is not None and exc.rcvd.code == 4401
+
+
+# ---------------------------------------------------------------- pilot gate
+
+
+def test_pilot_gate():
+    lead = client("lead@opsdesk.demo")
+    d = lead.get("/api/pilot").json()
+    gates = {g["key"]: g for g in d["gates"]}
+    assert set(gates) == {"auto_link", "time_to_owner", "sla_breach"}
+    assert gates["auto_link"]["detail"]["repeat_contacts"] > 100
+    assert 0 < gates["time_to_owner"]["value"] < 5 and gates["time_to_owner"]["status"] == "pass"
+    assert len(gates["sla_breach"]["trend"]) == 8
+    assert d["verdict"] in ("go", "hold") and d["passing"] == sum(g["status"] == "pass" for g in d["gates"])
+
+    original = d["settings"]
+    try:
+        strict = lead.put("/api/pilot/settings", json={"link_target": 0.6, "owner_minutes_target": 0.01, "breach_baseline": 0.01, "baseline_note": "test"}).json()
+        g = {x["key"]: x for x in strict["gates"]}
+        assert g["time_to_owner"]["status"] == "fail" and g["sla_breach"]["status"] == "fail" and strict["verdict"] == "hold"
+        assert client("agent07@opsdesk.demo").get("/api/pilot").status_code == 403
+        assert client("agent07@opsdesk.demo").put("/api/pilot/settings", json=original).status_code == 403
+    finally:
+        lead.put("/api/pilot/settings", json={k: original[k] for k in ("link_target", "owner_minutes_target", "breach_baseline", "baseline_note")})

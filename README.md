@@ -91,6 +91,9 @@ Demo script: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
 | P6 | Incremental sync: `updated_since` returns only rows changed after a cursor | ✅ (polling; event stream at scale) |
 | P6 | Agencies can export their own tickets; row-level security keeps it to their rows | ✅ |
 | P6 | Retention / archival stance shown in the app and documented below | ✅ (stance; archiving job not built) |
+| P6 | Live updates: queues, tickets, counts and the team page refresh within about a second of any change, over WebSocket (Postgres LISTEN/NOTIFY); polling every 60s as a fallback | ✅ |
+| P6 | Idempotent writes: `Idempotency-Key` on ticket create, replies and side-conversation messages; retries and double-clicks act once | ✅ |
+| Pilot | Pilot gate page: repeat contacts linked into one case, median time to owner, SLA breach rate vs baseline, each with an 8-period trend and a go/hold verdict; targets and baseline editable by the lead | ✅ |
 | **MVP-7** | Roles: requester, agent, Escalation Manager, lead | ✅ |
 | MVP-7 | Strict agency isolation in Postgres row-level security (FORCE RLS), not just app code | ✅ |
 
@@ -101,13 +104,16 @@ React + TypeScript (Vite)  ──/api──►  FastAPI  ──►  PostgreSQL 1
                                         │              row-level security on agency_id
                                         ├─ pipeline: enrich → classify → link → travel clock → route
                                         ├─ SLA monitor (background task, auto-escalates breaches)
-                                        └─ intent model: TF-IDF (word + char) → logistic regression
+                                        ├─ intent model: TF-IDF (word + char) → logistic regression
+                                        └─ live hub: NOTIFY on commit → listener → WebSocket /api/ws
 ```
 
-- **Least privilege.** The API connects as `opsdesk_app` (no superuser, no BYPASSRLS). At the start of every transaction it sets `app.role` and `app.agency_id`; policies on all 10 tables read them. With no context, the role sees nothing. The owner account is only used for schema setup and seeding.
+- **Least privilege.** The API connects as `opsdesk_app` (no superuser, no BYPASSRLS). At the start of every transaction it sets `app.role` and `app.agency_id`; policies on every table (15) read them. With no context, the role sees nothing. The owner account is only used for schema setup and seeding.
 - **Agency-visible vs internal.** Agencies see only public timeline events and external replies, enforced by the same policies. Routing reasons are internal.
 - **The pipeline runs in a system context** after the agency's insert commits, because it writes internal records (routing reasons, link suggestions). Every pipeline query filters on the ticket's own agency, and links refuse to cross agencies.
 - **Routing is a transparent weighted score, not a model:** `0.35·region + 0.25·priority skill + 0.25·(1 − load/cap) + 0.15·owns linked case` by default, over agents who are available, inside their shift window and under capacity. An ops lead can retune the weights on the Routing page (stored in `routing_config`, normalised to sum to 1).
+- **Live updates are transactional.** After every database flush the API queues a `NOTIFY` on the same connection, so Postgres delivers it only if the transaction commits. A listener thread fans events out to WebSocket clients. Events carry ids only (`{"type":"ticket","ticket_id":…,"agency_id":…}`); the browser refetches over REST, so row-level security still decides what it sees, and the hub sends agencies only their own tickets' events. The session token is sent as the first socket message, never in the URL.
+- **Idempotency** keys are claimed with `INSERT … ON CONFLICT DO NOTHING` in the same transaction as the write. A concurrent duplicate waits on the unique index, then replays the first result (`200` + `Idempotent-Replayed: true`). Reusing a key for a different request is refused. Keys expire after 24 hours.
 - **Intent model** trains in under a second at startup on synthetic labelled examples (`backend/app/services/intent_data.py`). It is applied automatically at confidence ≥ 0.45; below that the ticket is flagged "needs review".
 
 ### Differences from the pitch deck (on purpose, for the 48-hour build)
@@ -115,8 +121,9 @@ React + TypeScript (Vite)  ──/api──►  FastAPI  ──►  PostgreSQL 1
 | Deck | Now | Why |
 |---|---|---|
 | Valkey for cache / queues | Postgres only | One less moving part; Postgres handles the load at demo scale |
-| WebSocket live updates | 15s polling | Same user-visible effect for the demo; WebSocket is a drop-in later |
 | pgvector semantic link suggestions | Extension installed; suggestions use agency + intent | Rules are explainable and enough for Journey A; embeddings are a stretch |
+| Kafka outbox at scale | Postgres NOTIFY | Same event contract; swap the transport when one Postgres is no longer enough |
+| Email inbox capture | Portal and API only | Not built yet |
 
 ## Assumptions
 
@@ -126,6 +133,7 @@ React + TypeScript (Vite)  ──/api──►  FastAPI  ──►  PostgreSQL 1
 - Agent "ranking" in the brief is modelled as priority skill (which agents are cleared for P1, P2, …).
 - Intent model is lightweight ML on synthetic data; corrections are captured for retraining.
 - TBO Booking API is mocked by the `bookings` table.
+- Pilot baseline: the Zendesk breach rate (21%) is illustrative until it is measured in pilot week 1; the lead can edit it. Repeat-contact linking is 100% by design for tickets that carry a TBOH; the page reports tickets without one separately.
 - The SLA clock keeps running while a ticket is Pending (no pause rules yet).
 - Side conversations use a mock outbox: messages are recorded with their recipients but no email leaves the system. Supplier replies are logged by an agent. Side conversations are internal to TBO; agencies don't see them in the portal.
 - Retention (proposed): Postgres is the system of record; closed cases stay hot for 12 months, then move to object storage and stay exportable. The archiving job is not built.

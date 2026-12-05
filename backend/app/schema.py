@@ -44,6 +44,8 @@ _POLICIES: dict[str, str] = {
     "contacts": "app_is_staff()",
     "backlog_items": "app_is_staff()",
     "routing_config": "app_is_staff()",
+    "pilot_settings": "app_is_staff()",
+    "idempotency_keys": "app_is_staff() OR agency_id = app_agency()",
 }
 
 # Additive, idempotent changes for databases created before a column existed.
@@ -58,6 +60,8 @@ _MIGRATIONS = [
     "CREATE UNIQUE INDEX IF NOT EXISTS side_thread_participants_email_uq ON side_thread_participants (thread_id, email)",
     "CREATE INDEX IF NOT EXISTS ix_tickets_created_at ON tickets (created_at)",
     "CREATE INDEX IF NOT EXISTS ix_tickets_updated_at ON tickets (updated_at)",
+    "ALTER TABLE tickets ADD COLUMN IF NOT EXISTS first_assigned_at timestamptz",
+    "CREATE INDEX IF NOT EXISTS ix_tickets_agency_tboh ON tickets (agency_id, tboh)",
 ]
 
 

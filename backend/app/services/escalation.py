@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from ..db import SYSTEM, session_for, utcnow
 from ..models import WORKABLE_STATUSES, Ticket, User
+from .idempotency import purge_expired as purge_expired_keys
 from .side_threads import note_transfer
 from .timeline import add_event
 
@@ -47,6 +48,7 @@ def escalate(
     em = pick_escalation_manager(db, ticket.region)
     ticket.escalated_from_id = ticket.assignee_id
     ticket.assignee_id = em.id
+    ticket.note_owner(utcnow())
     ticket.status = "escalated"
     ticket.escalated_at = utcnow()
     ticket.escalation_reason = reason
@@ -114,6 +116,7 @@ async def sla_monitor(stop: asyncio.Event, interval_seconds: int) -> None:
             n = await asyncio.to_thread(sweep_breaches)
             if n:
                 log.info("SLA monitor auto-escalated %d ticket(s)", n)
+            await asyncio.to_thread(purge_expired_keys)
         except Exception:  # keep the monitor alive; next tick retries
             log.exception("SLA monitor sweep failed")
         try:

@@ -86,16 +86,21 @@ def issue_token(user: User) -> str:
 _bearer = HTTPBearer(auto_error=False)
 
 
+def session_from_token(token: str) -> tuple[Principal, int]:
+    """Validate a session token. Returns the principal and its expiry (unix seconds)."""
+    try:
+        data = jwt.decode(token, get_settings().jwt_secret, algorithms=["HS256"])
+        if data.get("scope"):  # scoped tokens (e.g. export links) are not sessions
+            raise ValueError("scoped token")
+        return Principal(int(data["sub"]), data["role"], data.get("agency_id"), data["name"]), int(data["exp"])
+    except (jwt.PyJWTError, KeyError, ValueError, TypeError) as exc:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired session") from exc
+
+
 def get_principal(creds: HTTPAuthorizationCredentials | None = Depends(_bearer)) -> Principal:
     if creds is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not signed in")
-    try:
-        data = jwt.decode(creds.credentials, get_settings().jwt_secret, algorithms=["HS256"])
-        if data.get("scope"):  # scoped tokens (e.g. export links) are not sessions
-            raise ValueError("scoped token")
-        return Principal(int(data["sub"]), data["role"], data.get("agency_id"), data["name"])
-    except (jwt.PyJWTError, KeyError, ValueError) as exc:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired session") from exc
+    return session_from_token(creds.credentials)[0]
 
 
 EXPORT_LINK_SECONDS = 120

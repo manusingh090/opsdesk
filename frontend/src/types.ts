@@ -233,3 +233,30 @@ export interface RoutingPreview {
     changed: boolean;
   }[];
 }
+
+export interface PilotGate {
+  key: "auto_link" | "time_to_owner" | "sla_breach";
+  label: string;
+  value: number | null;
+  unit: "ratio" | "minutes";
+  target: number;
+  target_label: string;
+  status: "pass" | "fail" | "no_data";
+  trend: (number | null)[];
+  detail: Record<string, number | null>;
+}
+
+export interface Pilot {
+  period: { days: number; start: string; end: string };
+  gates: PilotGate[];
+  passing: number;
+  verdict: "go" | "hold";
+  settings: {
+    link_target: number;
+    owner_minutes_target: number;
+    breach_baseline: number;
+    baseline_note: string;
+    updated_by: string;
+    updated_at: string | null;
+  };
+}

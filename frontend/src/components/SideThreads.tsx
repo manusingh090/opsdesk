@@ -1,9 +1,9 @@
-import { useState, type FormEvent } from "react";
-import { useApi } from "../api";
+import { useEffect, useState, type FormEvent } from "react";
+import { newKey, useApi } from "../api";
 import type { ContactSuggestion, Recipient, RecipientKind, SideThread, TicketDetail } from "../types";
 import { ago } from "./ui";
 
-type Act = (path: string, body?: unknown, method?: string) => Promise<boolean>;
+type Act = (path: string, body?: unknown, method?: string, idempotencyKey?: string) => Promise<boolean>;
 
 const KIND_LABEL: Record<RecipientKind, string> = {
   supplier: "Supplier",
@@ -108,10 +108,12 @@ function NewThread({ ticketId, busy, act, onDone }: { ticketId: number; busy: bo
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
   const [recipients, setRecipients] = useState<Recipient[]>([]);
+  const [key, setKey] = useState(newKey);
+  useEffect(() => setKey(newKey()), [subject, body, recipients]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (await act("/threads", { subject, recipients, body })) onDone();
+    if (await act("/threads", { subject, recipients, body }, "POST", key)) onDone();
   };
 
   return (
@@ -144,6 +146,8 @@ function Thread({ ticketId, th, busy, act, now }: { ticketId: number; th: SideTh
   const [mode, setMode] = useState<"send" | "log">("send");
   const [body, setBody] = useState("");
   const [from, setFrom] = useState<number | "">("");
+  const [key, setKey] = useState(newKey);
+  useEffect(() => setKey(newKey()), [body, mode, from]);
   const base = `/threads/${th.id}`;
   const open = th.status === "open";
 
@@ -162,7 +166,7 @@ function Thread({ ticketId, th, busy, act, now }: { ticketId: number; th: SideTh
       mode === "send"
         ? { body }
         : { body, direction: "inbound", from_participant_id: from === "" ? null : from };
-    if (await act(`${base}/messages`, payload)) {
+    if (await act(`${base}/messages`, payload, "POST", key)) {
       setBody("");
       setFrom("");
     }

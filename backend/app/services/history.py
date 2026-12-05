@@ -40,8 +40,23 @@ CONTEXT = [
 _COLUMNS = (
     "agency_id", "title", "description", "tboh", "region", "priority", "intent", "intent_confidence",
     "intent_source", "themes", "status", "assignee_id", "sla_due_at", "sla_basis", "created_at",
-    "updated_at", "resolved_at",
+    "updated_at", "resolved_at", "first_assigned_at",
 )
+NO_TBOH_SHARE = 0.10  # agencies sometimes write in without a booking reference
+
+# Link every repeat contact to the previous ticket on the same booking, as the
+# pipeline does live (exact TBOH within an agency -> auto link).
+LINK_HISTORY_SQL = """
+INSERT INTO ticket_links (agency_id, a_id, b_id, kind, status, reason, created_at)
+SELECT agency_id, LEAST(prev_id, id), GREATEST(prev_id, id), 'tboh', 'auto', 'Same TBOH ' || tboh, created_at
+FROM (
+    SELECT id, agency_id, tboh, created_at,
+           lag(id) OVER (PARTITION BY agency_id, tboh ORDER BY created_at, id) AS prev_id
+    FROM tickets WHERE tboh LIKE '9%'
+) s
+WHERE prev_id IS NOT NULL
+ON CONFLICT DO NOTHING
+"""
 
 
 def trend_multiplier(intent: str, weeks_ago: int) -> float:
@@ -80,7 +95,9 @@ def generate_history(
             agency_id, region = rng.choice(agencies)
 
             pool = tboh_pool[agency_id]
-            if pool and rng.random() < 0.15:  # repeat contact on the same booking
+            if rng.random() < NO_TBOH_SHARE:
+                tboh = None
+            elif pool and rng.random() < 0.15:  # repeat contact on the same booking
                 tboh = rng.choice(pool)
             else:
                 tboh = f"9{rng.randrange(10**6):06d}"
@@ -93,6 +110,14 @@ def generate_history(
             due = created + target
             share = rng.uniform(0.1, 0.95) if rng.random() < 0.86 else rng.uniform(1.05, 3.0)
             resolved = min(created + target * share, now - timedelta(minutes=5))
+
+            # Time to owner: most tickets auto-route in seconds; some wait in triage for a person.
+            if rng.random() < 0.91:
+                to_owner = timedelta(seconds=rng.expovariate(1 / 25))
+            else:
+                to_owner = timedelta(minutes=rng.uniform(5, 90))
+            first_owner = min(created + to_owner, resolved - timedelta(seconds=30))
+            first_owner = max(first_owner, created)
 
             low = rng.random() < 0.03
             title = rng.choice(TRAINING_EXAMPLES[intent])
@@ -115,6 +140,9 @@ def generate_history(
                     created,
                     resolved,
                     resolved,
+                    first_owner,
                 )
             )
+    with raw_conn.cursor() as cur:
+        cur.execute(LINK_HISTORY_SQL)
     return n

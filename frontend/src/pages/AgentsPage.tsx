@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { api, useApi } from "../api";
 import { useAuth } from "../auth";
+import { useLiveReload, usePollMs } from "../live";
 import { Empty, ErrorBox, Loading } from "../components/ui";
 import type { Agent } from "../types";
 
 export default function AgentsPage() {
   const { user } = useAuth();
-  const agents = useApi<Agent[]>("/agents", 20000);
+  const agents = useApi<Agent[]>("/agents", usePollMs());
+  useLiveReload(agents.reload);
   const [error, setError] = useState<string | null>(null);
 
   const toggle = async (a: Agent) => {

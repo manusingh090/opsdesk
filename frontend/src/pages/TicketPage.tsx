@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useOutletContext, useParams } from "react-router-dom";
-import { api, useApi } from "../api";
+import { api, newKey, useApi } from "../api";
 import { isStaff, useAuth } from "../auth";
+import { useLiveReload, usePollMs } from "../live";
 import RoutingBreakdown from "../components/RoutingBreakdown";
 import SideThreads from "../components/SideThreads";
 import { ErrorBox, Loading, PriorityPill, SlaBadge, StatusPill, ago, fmt, useNow } from "../components/ui";
@@ -19,18 +20,19 @@ export default function TicketPage() {
   const { user } = useAuth();
   const staff = isStaff(user);
   const { reloadStats } = useOutletContext<{ reloadStats: () => void }>();
-  const ticket = useApi<TicketDetail>(`/tickets/${id}`, 15000);
+  const ticket = useApi<TicketDetail>(`/tickets/${id}`, usePollMs());
+  useLiveReload(ticket.reload, (ev) => ev.type === "ticket" && ev.ticket_id === Number(id));
   const meta = useApi<Meta>("/meta");
   const now = useNow(10000);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [showRouting, setShowRouting] = useState(false);
 
-  const act = async (path: string, body?: unknown, method = "POST") => {
+  const act = async (path: string, body?: unknown, method = "POST", idempotencyKey?: string) => {
     setBusy(true);
     setActionError(null);
     try {
-      const updated = await api<TicketDetail>(`/tickets/${id}${path}`, { method, body });
+      const updated = await api<TicketDetail>(`/tickets/${id}${path}`, { method, body, idempotencyKey });
       ticket.setData(updated);
       reloadStats();
       return true;
@@ -106,7 +108,7 @@ export default function TicketPage() {
             </div>
           )}
 
-          <Conversation t={t} staff={staff} busy={busy} onSend={(body, visibility) => act("/comments", { body, visibility })} now={now} />
+          <Conversation t={t} staff={staff} busy={busy} onSend={(body, visibility, key) => act("/comments", { body, visibility }, "POST", key)} now={now} />
 
           {staff && <SideThreads t={t} busy={busy} act={act} now={now} />}
 
@@ -228,7 +230,7 @@ export default function TicketPage() {
   );
 }
 
-type Act = (path: string, body?: unknown, method?: string) => Promise<boolean>;
+type Act = (path: string, body?: unknown, method?: string, idempotencyKey?: string) => Promise<boolean>;
 
 function Ownership({
   t,
@@ -369,15 +371,20 @@ function Conversation({
   t: TicketDetail;
   staff: boolean;
   busy: boolean;
-  onSend: (body: string, visibility: "external" | "internal") => Promise<boolean>;
+  onSend: (body: string, visibility: "external" | "internal", key: string) => Promise<boolean>;
   now: number;
 }) {
   const [body, setBody] = useState("");
   const [visibility, setVisibility] = useState<"external" | "internal">("external");
+  const [key, setKey] = useState(newKey); // one key per draft: retries and double-clicks post once
+  useEffect(() => setKey(newKey()), [body, visibility]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (await onSend(body, visibility)) setBody("");
+    if (await onSend(body, visibility, key)) {
+      setBody("");
+      setKey(newKey());
+    }
   };
 
   return (

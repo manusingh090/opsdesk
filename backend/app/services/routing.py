@@ -252,6 +252,7 @@ def route_ticket(db: Session, ticket: Ticket, case_ids: set[int], actor_label: s
     snapshot = decision_payload(decision)  # the full breakdown as it was at decision time
     if decision.agent_id is not None:
         ticket.assignee_id = decision.agent_id
+        ticket.note_owner(utcnow())
         if ticket.status == "new":
             ticket.status = "open"
         add_event(

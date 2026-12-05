@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session
 from .auth import hash_password
 from .config import get_settings
 from .db import admin_session, utcnow
-from .models import Agency, Booking, Comment, Contact, RoutingConfig, Ticket, User
+from .models import Agency, Booking, Comment, Contact, PilotSettings, RoutingConfig, Ticket, User
 from .schema import setup_database
 from .services import linkage, side_threads, sla
 from .services.routing import DEFAULT_WEIGHTS
@@ -150,6 +150,7 @@ def _ticket(
         created_at=created_at,
         updated_at=resolved_at or created_at,
         resolved_at=resolved_at,
+        first_assigned_at=created_at + timedelta(seconds=20) if assignee else None,
     )
     db.add(t)
     db.flush()
@@ -197,6 +198,7 @@ def seed(db: Session, bulk: int, now: datetime | None = None, history: int = 0) 
     staff["a15"].shift_start_hour = (now.hour + 3) % 24
     staff["a15"].shift_end_hour = (now.hour + 11) % 24
     db.add(RoutingConfig(id=1, **DEFAULT_WEIGHTS, updated_by_label="default"))
+    db.add(PilotSettings(id=1))
     db.flush()
 
     sky, glo, nor, lot = agencies["ME"], agencies["IN"], agencies["EU"], agencies["APAC"]
@@ -433,7 +435,7 @@ def reset() -> None:
     with admin_session() as db:
         db.execute(
             text(
-                "TRUNCATE routing_config, backlog_items, contacts, side_thread_messages, side_thread_participants, side_threads, comments, "
+                "TRUNCATE idempotency_keys, pilot_settings, routing_config, backlog_items, contacts, side_thread_messages, side_thread_participants, side_threads, comments, "
                 "timeline_events, ticket_links, tickets, bookings, users, agencies RESTART IDENTITY CASCADE"
             )
         )

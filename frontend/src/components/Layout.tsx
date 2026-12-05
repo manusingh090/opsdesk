@@ -1,6 +1,7 @@
 import { NavLink, Outlet } from "react-router-dom";
 import { useApi } from "../api";
 import { useAuth } from "../auth";
+import { useLive, useLiveReload, usePollMs } from "../live";
 import type { Role } from "../types";
 
 interface NavItem {
@@ -28,6 +29,7 @@ const NAV: Record<Role, NavItem[]> = {
     { to: "/queue/at_risk", label: "SLA at risk", stat: "at_risk" },
     { to: "/queue/open", label: "All open", stat: "open" },
     { to: "/insights", label: "Insights" },
+    { to: "/pilot", label: "Pilot gate" },
     { to: "/export", label: "Data export" },
     { to: "/routing", label: "Routing" },
     { to: "/agents", label: "Team" },
@@ -39,6 +41,7 @@ const NAV: Record<Role, NavItem[]> = {
     { to: "/queue/escalations", label: "Escalations", stat: "escalations" },
     { to: "/queue/all", label: "All tickets", stat: "all" },
     { to: "/insights", label: "Insights" },
+    { to: "/pilot", label: "Pilot gate" },
     { to: "/export", label: "Data export" },
     { to: "/routing", label: "Routing" },
     { to: "/agents", label: "Team" },
@@ -54,7 +57,9 @@ const ROLE_LABEL: Record<Role, string> = {
 
 export default function Layout() {
   const { user, logout } = useAuth();
-  const stats = useApi<Record<string, number>>("/stats", 15000);
+  const stats = useApi<Record<string, number>>("/stats", usePollMs());
+  const { connected } = useLive();
+  useLiveReload(stats.reload, (ev) => ev.type === "ticket");
   if (!user) return null;
 
   return (
@@ -75,6 +80,9 @@ export default function Layout() {
             </NavLink>
           ))}
         </nav>
+        <div className={`live-status ${connected ? "on" : ""}`} title={connected ? "Changes appear as they happen" : "Reconnecting; refreshing every 15 seconds meanwhile"}>
+          <span className="live-dot" aria-hidden /> {connected ? "Live" : "Reconnecting…"}
+        </div>
         <div className="whoami">
           <div className="who-name">{user.name}</div>
           <div className="who-role">

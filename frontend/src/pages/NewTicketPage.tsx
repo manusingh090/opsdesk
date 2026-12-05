@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { ApiError, api, useApi } from "../api";
+import { ApiError, api, newKey, useApi } from "../api";
 import { isStaff, useAuth } from "../auth";
 import { fmt } from "../components/ui";
 import type { Booking, Meta, TicketDetail } from "../types";
@@ -29,6 +29,9 @@ export default function NewTicketPage() {
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // One key per version of the form: retrying or double-clicking never creates a second ticket.
+  const [submitKey, setSubmitKey] = useState(newKey);
+  useEffect(() => setSubmitKey(newKey()), [title, description, tboh, priority, intent, agencyId]);
 
   // Live intent suggestion while typing.
   useEffect(() => {
@@ -68,6 +71,7 @@ export default function NewTicketPage() {
     try {
       const t = await api<TicketDetail>("/tickets", {
         method: "POST",
+        idempotencyKey: submitKey,
         body: {
           title,
           description,

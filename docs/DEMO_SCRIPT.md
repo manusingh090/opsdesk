@@ -82,5 +82,9 @@ Reseed (or set Priya back to available) before running Journey A again.
 
 ## Optional extras (30 seconds each)
 
+- **Live updates:** open two browser windows, the lead on **Escalations** and an agent on a ticket. Escalate in one; the other updates within a second (watch the **● Live** dot in the sidebar).
+- **Pilot gate:** as the lead, open **Pilot gate**: *Go, 3 of 3 gates passing*, with repeat contacts linked into one case, time to owner (about 20s) and SLA breach rate against the baseline. Change a target to show the verdict flip to *Hold*.
+- **No double tickets:** the API test suite fires the same ticket four times at once with one `Idempotency-Key` and gets one ticket back.
+
 - **Agency isolation:** as Skyline, search TBOH 5520417 (Globetrek's booking); it doesn't exist for them. Isolation is enforced by Postgres row-level security, not just the UI.
 - **Internal notes:** as an agent, add an *Internal note*; sign in as the agency and it isn't there.

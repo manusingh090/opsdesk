@@ -7,11 +7,12 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import get_settings
-from .routers import auth, core, exports, insights, routing, side_threads, tickets
+from .routers import auth, core, exports, insights, live, pilot, routing, side_threads, tickets
 from .schema import setup_database
 from .seed import seed_if_empty
 from .services import intent
 from .services.escalation import sla_monitor
+from .services.live import Listener
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -23,6 +24,8 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     if s.seed_on_start:
         await asyncio.to_thread(seed_if_empty)
     await asyncio.to_thread(intent.warm_up)
+    listener = Listener()
+    listener.start(asyncio.get_running_loop())
     stop = asyncio.Event()
     monitor = asyncio.create_task(sla_monitor(stop, s.sla_sweep_seconds))
     try:
@@ -30,6 +33,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     finally:
         stop.set()
         await monitor
+        await asyncio.to_thread(listener.stop)
 
 
 app = FastAPI(title="OpsDesk API", version="0.1.0", lifespan=lifespan)
@@ -38,7 +42,7 @@ app.add_middleware(
     allow_origins=get_settings().cors_origin_list,
     allow_credentials=False,
     allow_methods=["GET", "POST", "PATCH", "PUT"],
-    allow_headers=["Authorization", "Content-Type"],
+    allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
 )
 app.include_router(auth.router)
 app.include_router(core.router)
@@ -48,6 +52,8 @@ app.include_router(side_threads.contacts_router)
 app.include_router(insights.router)
 app.include_router(exports.router)
 app.include_router(routing.router)
+app.include_router(live.router)
+app.include_router(pilot.router)
 
 
 @app.get("/api/health")

@@ -1,6 +1,6 @@
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
@@ -19,7 +19,7 @@ from ..schemas import (
     TicketPage,
     TicketPatch,
 )
-from ..services import escalation, linkage, pipeline, routing
+from ..services import escalation, idempotency, linkage, pipeline, routing
 from ..services.side_threads import note_transfer
 from ..services.intent_data import INTENTS, THEMES
 from ..services.sla import AT_RISK_ELAPSED, AT_RISK_REMAINING
@@ -113,7 +113,13 @@ def list_tickets(
 
 
 @router.post("", response_model=TicketDetail, status_code=status.HTTP_201_CREATED)
-def create_ticket(body: TicketCreate, p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> TicketDetail:
+def create_ticket(
+    body: TicketCreate,
+    response: Response,
+    idempotency_key: str | None = Header(None, alias="Idempotency-Key", max_length=100),
+    p: Principal = Depends(get_principal),
+    db: Session = Depends(get_db),
+) -> TicketDetail:
     if p.role == "requester":
         agency_id = p.agency_id
     elif p.is_staff:
@@ -126,6 +132,12 @@ def create_ticket(body: TicketCreate, p: Principal = Depends(get_principal), db:
     agency = db.get(Agency, agency_id)
     if agency is None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Unknown agency")
+
+    earlier = idempotency.claim(db, p, idempotency_key, "ticket.create", body.model_dump(mode="json"))
+    if earlier is not None:  # same request already handled: replay it, don't create a second ticket
+        response.status_code = status.HTTP_200_OK
+        response.headers[idempotency.REPLAY_HEADER] = "true"
+        return _detail(db, p, earlier)
 
     # 2. Enrich from the booking. RLS hides other agencies' bookings, so a foreign TBOH is "unknown".
     booking = None
@@ -155,6 +167,7 @@ def create_ticket(body: TicketCreate, p: Principal = Depends(get_principal), db:
     )
     db.add(t)
     db.flush()
+    idempotency.bind(db, t.id)
     add_event(db, t, "created", f"Ticket created by {p.name}", actor_label=p.name, actor_id=p.user_id, public=True, at=now)
     db.commit()
 
@@ -225,6 +238,7 @@ def assign(ticket_id: int, body: AssignIn, p: Principal = Depends(require_staff)
         if user is None or user.role not in ("agent", "em", "lead"):
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Assignee must be an ops agent")
         t.assignee_id = user.id
+        t.note_owner(utcnow())
         if t.status == "new":
             t.status = "open"
         who = "themselves" if user.id == p.user_id else user.name
@@ -270,20 +284,32 @@ def deescalate(
 
 
 @router.post("/{ticket_id}/comments", response_model=TicketDetail, status_code=status.HTTP_201_CREATED)
-def add_comment(ticket_id: int, body: CommentIn, p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> TicketDetail:
+def add_comment(
+    ticket_id: int,
+    body: CommentIn,
+    response: Response,
+    idempotency_key: str | None = Header(None, alias="Idempotency-Key", max_length=100),
+    p: Principal = Depends(get_principal),
+    db: Session = Depends(get_db),
+) -> TicketDetail:
     t = _load(db, ticket_id)
+    if idempotency.claim(db, p, idempotency_key, f"comment:{t.id}", body.model_dump(mode="json")) is not None:
+        response.status_code = status.HTTP_200_OK
+        response.headers[idempotency.REPLAY_HEADER] = "true"
+        return _detail(db, p, t.id)
     visibility = body.visibility if p.is_staff else "external"
-    db.add(
-        Comment(
-            agency_id=t.agency_id,
-            ticket_id=t.id,
-            author_id=p.user_id,
-            author_label=p.name,
-            visibility=visibility,
-            body=body.body.strip(),
-            created_at=utcnow(),
-        )
+    comment = Comment(
+        agency_id=t.agency_id,
+        ticket_id=t.id,
+        author_id=p.user_id,
+        author_label=p.name,
+        visibility=visibility,
+        body=body.body.strip(),
+        created_at=utcnow(),
     )
+    db.add(comment)
+    db.flush()
+    idempotency.bind(db, comment.id)
     if not p.is_staff and t.status == "pending":
         t.status = "open"
         add_event(db, t, "status", "Agency replied; status pending → open", actor_label=p.name, actor_id=p.user_id, public=True)

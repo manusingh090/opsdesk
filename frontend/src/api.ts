@@ -28,13 +28,23 @@ function errorMessage(body: unknown, fallback: string): string {
   return fallback;
 }
 
-export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+/** A fresh Idempotency-Key. Keep one per draft and reuse it for retries of that draft. */
+export function newKey(): string {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
+  return `k-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+}
+
+export async function api<T>(
+  path: string,
+  init: { method?: string; body?: unknown; idempotencyKey?: string } = {},
+): Promise<T> {
   const token = tokenStore.get();
   const res = await fetch(`/api${path}`, {
     method: init.method ?? "GET",
     headers: {
       ...(init.body !== undefined ? { "Content-Type": "application/json" } : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(init.idempotencyKey ? { "Idempotency-Key": init.idempotencyKey } : {}),
     },
     body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
   });

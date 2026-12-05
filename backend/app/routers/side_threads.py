@@ -1,10 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, status
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from ..auth import Principal, get_db, require_staff
 from ..models import Contact, User
 from ..schemas import RecipientsIn, ThreadCreate, ThreadMessageIn, ThreadPatch, TicketDetail
+from ..services import idempotency
 from ..services import side_threads as svc
 from .tickets import _detail, _load
 
@@ -31,10 +32,24 @@ def _thread(db: Session, ticket, thread_id: int):  # noqa: ANN001, ANN202
 
 
 @router.post("", response_model=TicketDetail, status_code=status.HTTP_201_CREATED)
-def start_thread(ticket_id: int, body: ThreadCreate, p: Principal = Depends(require_staff), db: Session = Depends(get_db)) -> TicketDetail:
+def start_thread(
+    ticket_id: int,
+    body: ThreadCreate,
+    response: Response,
+    idempotency_key: str | None = Header(None, alias="Idempotency-Key", max_length=100),
+    p: Principal = Depends(require_staff),
+    db: Session = Depends(get_db),
+) -> TicketDetail:
     t = _load(db, ticket_id)
+    if idempotency.claim(db, p, idempotency_key, f"thread:{t.id}", body.model_dump(mode="json")) is not None:
+        response.status_code = status.HTTP_200_OK
+        response.headers[idempotency.REPLAY_HEADER] = "true"
+        return _detail(db, p, t.id)
     try:
-        svc.start_thread(db, t, subject=body.subject, recipients=_recipients(body.recipients), body=body.body.strip(), actor=_actor(db, p))
+        thread = svc.start_thread(
+            db, t, subject=body.subject, recipients=_recipients(body.recipients), body=body.body.strip(), actor=_actor(db, p)
+        )
+        idempotency.bind(db, thread.id)
     except svc.ThreadError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
     db.commit()
@@ -43,18 +58,30 @@ def start_thread(ticket_id: int, body: ThreadCreate, p: Principal = Depends(requ
 
 @router.post("/{thread_id}/messages", response_model=TicketDetail, status_code=status.HTTP_201_CREATED)
 def post_message(
-    ticket_id: int, thread_id: int, body: ThreadMessageIn, p: Principal = Depends(require_staff), db: Session = Depends(get_db)
+    ticket_id: int,
+    thread_id: int,
+    body: ThreadMessageIn,
+    response: Response,
+    idempotency_key: str | None = Header(None, alias="Idempotency-Key", max_length=100),
+    p: Principal = Depends(require_staff),
+    db: Session = Depends(get_db),
 ) -> TicketDetail:
     t = _load(db, ticket_id)
     thread = _thread(db, t, thread_id)
+    if idempotency.claim(db, p, idempotency_key, f"thread-message:{thread.id}", body.model_dump(mode="json")) is not None:
+        response.status_code = status.HTTP_200_OK
+        response.headers[idempotency.REPLAY_HEADER] = "true"
+        return _detail(db, p, t.id)
     actor = _actor(db, p)
     try:
         if body.direction == "inbound":
             if body.from_participant_id is None:
                 raise svc.ThreadError("Choose which recipient replied")
-            svc.log_reply(db, t, thread, participant_id=body.from_participant_id, body=body.body.strip(), actor=actor)
+            msg = svc.log_reply(db, t, thread, participant_id=body.from_participant_id, body=body.body.strip(), actor=actor)
         else:
-            svc.send_message(db, t, thread, body=body.body.strip(), actor=actor)
+            msg = svc.send_message(db, t, thread, body=body.body.strip(), actor=actor)
+        db.flush()
+        idempotency.bind(db, msg.id)
     except svc.ThreadError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
     db.commit()

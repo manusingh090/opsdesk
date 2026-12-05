@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useOutletContext, useParams } from "react-router-dom";
 import { useApi } from "../api";
 import { useAuth } from "../auth";
+import { useLiveReload, usePollMs } from "../live";
 import { Empty, ErrorBox, Loading, PriorityPill, SlaBadge, StatusPill, ago, useNow } from "../components/ui";
 import type { Meta, TicketSummary } from "../types";
 
@@ -36,7 +37,8 @@ export default function QueuePage() {
   if (intent) params.set("intent", intent);
   if (priority) params.set("priority", priority);
   if (debouncedQ) params.set("q", debouncedQ);
-  const page = useApi<{ items: TicketSummary[]; total: number }>(`/tickets?${params}`, 15000);
+  const page = useApi<{ items: TicketSummary[]; total: number }>(`/tickets?${params}`, usePollMs());
+  useLiveReload(page.reload, (ev) => ev.type === "ticket");
 
   useEffect(() => {
     if (page.data) reloadStats();

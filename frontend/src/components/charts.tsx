@@ -42,12 +42,14 @@ export function Sparkline({
   width = 132,
   height = 32,
   unit = "tickets",
+  format = (v: number) => v.toLocaleString(),
 }: {
   values: number[];
   labels: string[];
   width?: number;
   height?: number;
   unit?: string;
+  format?: (v: number) => string;
 }) {
   const [active, setActive] = useState<number | null>(null);
   if (values.length === 0) return null;
@@ -87,7 +89,7 @@ export function Sparkline({
       </svg>
       {shown !== null && (
         <span className="spark-tip" style={{ left: Math.min(Math.max(x(shown), 40), width - 40) }}>
-          <strong>{values[shown].toLocaleString()}</strong> {unit}
+          <strong>{format(values[shown])}</strong> {unit}
           <span className="muted">{labels[shown]}</span>
         </span>
       )}
