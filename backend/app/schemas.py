@@ -160,6 +160,7 @@ class TicketSummary(BaseModel):
     assignee_id: int | None
     assignee_name: str | None
     check_in: datetime | None
+    channel: str = "portal"
     created_at: datetime
     updated_at: datetime
     sla: SlaOut

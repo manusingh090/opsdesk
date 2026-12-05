@@ -126,6 +126,12 @@ export default function QueuePage() {
                   <Link to={`/tickets/${t.id}`} className="ticket-title">
                     {t.title}
                   </Link>
+                  {t.channel === "email" && (
+                    <span className="muted small" title="Arrived by email">
+                      {" "}
+                      ✉
+                    </span>
+                  )}
                   <div className="muted small">{ago(t.created_at, now)}</div>
                 </td>
                 {!isRequester && (

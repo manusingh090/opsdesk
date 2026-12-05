@@ -3,7 +3,7 @@ import { tokenStore } from "./api";
 import { useAuth } from "./auth";
 
 export interface LiveEvent {
-  type: "ticket" | "agents" | "resync" | "hello";
+  type: "ticket" | "agents" | "inbox" | "automations" | "resync" | "hello";
   ticket_id?: number | null;
   agency_id?: number | null;
 }

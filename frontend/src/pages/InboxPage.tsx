@@ -1,0 +1,249 @@
+import { useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
+import { api, useApi } from "../api";
+import { Empty, ErrorBox, Loading, ago, useNow } from "../components/ui";
+import { useLiveReload } from "../live";
+import type { InboxEmail, InboxResult } from "../types";
+
+const STATUS: Record<InboxEmail["status"], { label: string; kind: string }> = {
+  ticket_created: { label: "New ticket", kind: "status-new" },
+  appended: { label: "Added to ticket", kind: "status-open" },
+  duplicate: { label: "Duplicate", kind: "status-pending" },
+  unmatched: { label: "Unknown sender", kind: "p2" },
+  held: { label: "Held (intake paused)", kind: "status-pending" },
+  converted: { label: "Placed by agent", kind: "status-resolved" },
+};
+
+interface Preset {
+  label: string;
+  email: { from_email: string; from_name: string; subject: string; body: string; in_reply_to?: string; message_id?: string };
+}
+
+function presets(lastFromSkyline: InboxEmail | undefined): Preset[] {
+  const out: Preset[] = [
+    {
+      label: "New: Skyline refund",
+      email: {
+        from_email: "ops@skyline.demo",
+        from_name: "Farah",
+        subject: "Refund still pending for TBOH 4471950",
+        body: "Hello team,\n\nThe price-difference refund for TBOH 4471950 has still not reached our wallet. Please check.\n\nThanks\n-- \nFarah\nSkyline Travels",
+      },
+    },
+    {
+      label: "Urgent: guest at reception",
+      email: {
+        from_email: "desk@globetrek.demo",
+        from_name: "Arjun",
+        subject: "URGENT guest at reception, booking not found",
+        body: "Our guest is at the front desk of Marine Lights Hotel right now and they cannot find booking 5520999. Please help asap.",
+      },
+    },
+    {
+      label: "Unknown sender",
+      email: {
+        from_email: "bookings@brightway-travel.example",
+        from_name: "Brightway Travel",
+        subject: "Cancellation request",
+        body: "Please cancel our booking for next week.",
+      },
+    },
+  ];
+  if (lastFromSkyline) {
+    out.splice(1, 0, {
+      label: "Reply to the last Skyline email",
+      email: {
+        from_email: "ops@skyline.demo",
+        from_name: "Farah",
+        subject: `Re: ${lastFromSkyline.subject}`,
+        body: "Any update on this?\n\nOn Monday, OpsDesk wrote:\n> We are looking into it.",
+        in_reply_to: lastFromSkyline.message_id,
+      },
+    });
+    out.push({
+      label: "Same email delivered twice",
+      email: {
+        from_email: lastFromSkyline.from_email,
+        from_name: lastFromSkyline.from_name,
+        subject: lastFromSkyline.subject,
+        body: lastFromSkyline.body || "(same message)",
+        message_id: lastFromSkyline.message_id,
+      },
+    });
+  }
+  return out;
+}
+
+function Simulator({ inbox, onDone }: { inbox: InboxEmail[]; onDone: (r: InboxResult) => void }) {
+  const lastSky = inbox.find((e) => e.from_email === "ops@skyline.demo" && e.ticket_id && e.status !== "duplicate");
+  const [form, setForm] = useState<Preset["email"]>(presets(undefined)[0].email);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const set = (k: keyof Preset["email"], v: string) => setForm({ ...form, [k]: v });
+
+  const send = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      onDone(await api<InboxResult>("/inbox/simulate", { method: "POST", body: form }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form className="card form" onSubmit={send}>
+      <div className="card-head">
+        <h3>Send a test email to the support mailbox</h3>
+        <span className="muted small">What a mail provider would post to /api/inbound/email</span>
+      </div>
+      <div className="suggest">
+        <span className="muted small">Try:</span>
+        {presets(lastSky).map((p) => (
+          <button key={p.label} type="button" className="suggest-btn" onClick={() => setForm(p.email)}>
+            {p.label}
+          </button>
+        ))}
+      </div>
+      <div className="row wrap">
+        <label className="grow">
+          From
+          <input value={form.from_email} onChange={(e) => set("from_email", e.target.value)} required />
+        </label>
+        <label className="grow">
+          Name
+          <input value={form.from_name} onChange={(e) => set("from_name", e.target.value)} />
+        </label>
+      </div>
+      <label>
+        Subject
+        <input value={form.subject} onChange={(e) => set("subject", e.target.value)} />
+      </label>
+      <label>
+        Body
+        <textarea rows={4} value={form.body} onChange={(e) => set("body", e.target.value)} required />
+      </label>
+      {(form.in_reply_to || form.message_id) && (
+        <p className="muted small mono">
+          {form.in_reply_to && <>In-Reply-To: {form.in_reply_to} </>}
+          {form.message_id && <>Message-ID: {form.message_id}</>}
+        </p>
+      )}
+      {error && <div className="form-error">{error}</div>}
+      <div>
+        <button className="btn btn-primary" disabled={busy}>
+          {busy ? "Delivering…" : "Deliver email"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function Convert({ email, onDone }: { email: InboxEmail; onDone: () => void }) {
+  const agencies = useApi<{ id: number; name: string }[]>("/agencies");
+  const [agency, setAgency] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const go = async () => {
+    setError(null);
+    try {
+      await api(`/inbox/${email.id}/convert`, { method: "POST", body: { agency_id: Number(agency) } });
+      onDone();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+  return (
+    <div className="row">
+      <select value={agency} onChange={(e) => setAgency(e.target.value)} aria-label="Agency">
+        <option value="">Place with agency…</option>
+        {agencies.data?.map((a) => (
+          <option key={a.id} value={a.id}>
+            {a.name}
+          </option>
+        ))}
+      </select>
+      <button className="btn btn-small" disabled={!agency} onClick={go}>
+        Create ticket
+      </button>
+      {error && <span className="form-error small">{error}</span>}
+    </div>
+  );
+}
+
+export default function InboxPage() {
+  const data = useApi<{ intake_enabled: boolean; counts: Record<string, number>; emails: InboxEmail[] }>("/inbox");
+  const [result, setResult] = useState<InboxResult | null>(null);
+  const now = useNow();
+  useLiveReload(data.reload, (ev) => ev.type === "inbox" || ev.type === "automations");
+
+  const d = data.data;
+  return (
+    <div className="page">
+      <header className="page-head">
+        <div>
+          <h1>Inbox</h1>
+          <p className="muted">
+            Emails to the support mailbox become tickets, or replies on the right ticket. The same email delivered
+            twice is recorded once (Message-ID). Unknown senders wait here; intake never guesses an agency.
+          </p>
+        </div>
+      </header>
+      {d && !d.intake_enabled && (
+        <div className="paused-banner">❚❚ Email intake is paused. New emails are held and processed when it resumes (Automations).</div>
+      )}
+      {d && <Simulator inbox={d.emails} onDone={(r) => { setResult(r); data.reload(); }} />}
+      {result && (
+        <div className="state">
+          <strong>{result.duplicate ? "Duplicate delivery ignored." : STATUS[result.status].label + "."}</strong>{" "}
+          {result.note}
+          {result.ticket_id && (
+            <Link to={`/tickets/${result.ticket_id}`} className="btn btn-small">
+              Open #{result.ticket_id}
+            </Link>
+          )}
+        </div>
+      )}
+      {data.loading && !d && <Loading />}
+      {data.error && <ErrorBox message={data.error} onRetry={data.reload} />}
+      {d && d.emails.length === 0 && <Empty title="No emails yet" />}
+      {d && d.emails.length > 0 && (
+        <table className="queue">
+          <thead>
+            <tr>
+              <th>Received</th>
+              <th>From</th>
+              <th>Subject</th>
+              <th>Result</th>
+              <th>Ticket</th>
+            </tr>
+          </thead>
+          <tbody>
+            {d.emails.map((e) => (
+              <tr key={e.id}>
+                <td className="small">{ago(e.received_at, now)}</td>
+                <td>
+                  {e.from_name || e.from_email}
+                  <div className="muted small">{e.from_email}</div>
+                  {e.agency && <div className="muted small">{e.agency}</div>}
+                </td>
+                <td>
+                  {e.subject || <span className="muted">(no subject)</span>}
+                  <div className="muted small">{e.body.slice(0, 90)}</div>
+                </td>
+                <td>
+                  <span className={`pill pill-${STATUS[e.status].kind}`}>{STATUS[e.status].label}</span>
+                  <div className="muted small">{e.note}</div>
+                  {e.status === "unmatched" && <Convert email={e} onDone={data.reload} />}
+                </td>
+                <td>{e.ticket_id ? <Link to={`/tickets/${e.ticket_id}`}>#{e.ticket_id}</Link> : "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}

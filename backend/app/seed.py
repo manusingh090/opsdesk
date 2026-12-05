@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session
 from .auth import hash_password
 from .config import get_settings
 from .db import admin_session, utcnow
-from .models import Agency, Booking, Comment, Contact, PilotSettings, RoutingConfig, Ticket, User
+from .models import Agency, Booking, Comment, Contact, InboundEmail, PilotSettings, RoutingConfig, Ticket, User
 from .schema import setup_database
 from .services import linkage, side_threads, sla
 from .services.routing import DEFAULT_WEIGHTS
@@ -277,6 +277,22 @@ def seed(db: Session, bulk: int, now: datetime | None = None, history: int = 0) 
         routing_reason="India region · P2 skill · load 0/8", routing_score=0.85,
     )
     _comment(db, t_d1, staff["a03"].name, "Called the supplier; waiting for them to reconfirm with the hotel.", now - 2 * H, internal=True)
+    # This one came in by email: the inbox keeps the original message.
+    t_d1.channel = "email"
+    db.flush()
+    db.add(InboundEmail(
+        message_id="<seed-5520417@mail.globetrek.demo>", from_email="desk@globetrek.demo", from_name="Arjun",
+        subject="URGENT: hotel cannot find booking TBOH 5520417", body=t_d1.description, received_at=now - 3 * H,
+        status="ticket_created", note=f"New ticket #{t_d1.id} for Globetrek Holidays (known agency contact), TBOH 5520417",
+        agency_id=glo.id, ticket_id=t_d1.id,
+    ))
+    # An email from a sender no agency is registered with: waits for an agent to place it.
+    db.add(InboundEmail(
+        message_id="<seed-unknown@mail.example>", from_email="reservations@sunpath-tours.example", from_name="Sunpath Tours",
+        subject="Booking 4471882 not confirmed", body="Hi team, can you confirm our booking 4471882? Thanks, Ravi",
+        received_at=now - 40 * timedelta(minutes=1), status="unmatched",
+        note="Sender not recognised; choose the agency to create a ticket",
+    ))
 
     b_d2 = _booking(db, "6610233", nor, rng, now + 5 * D, now + 90 * timedelta(minutes=1))
     _ticket(
@@ -435,7 +451,7 @@ def reset() -> None:
     with admin_session() as db:
         db.execute(
             text(
-                "TRUNCATE idempotency_keys, pilot_settings, routing_config, backlog_items, contacts, side_thread_messages, side_thread_participants, side_threads, comments, "
+                "TRUNCATE inbound_emails, automation_changes, automations, idempotency_keys, pilot_settings, routing_config, backlog_items, contacts, side_thread_messages, side_thread_participants, side_threads, comments, "
                 "timeline_events, ticket_links, tickets, bookings, users, agencies RESTART IDENTITY CASCADE"
             )
         )

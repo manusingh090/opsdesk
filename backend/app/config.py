@@ -31,6 +31,8 @@ class Settings(BaseSettings):
     seed_history_tickets: int = 50000
 
     sla_sweep_seconds: int = 30
+    # Shared secret the mail provider sends with inbound emails; empty disables the webhook.
+    inbound_secret: str = ""
     cors_origins: str = "http://localhost:5173,http://localhost:8080"
 
     @property

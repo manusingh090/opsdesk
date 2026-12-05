@@ -403,3 +403,111 @@ def test_pilot_gate():
         assert client("agent07@opsdesk.demo").put("/api/pilot/settings", json=original).status_code == 403
     finally:
         lead.put("/api/pilot/settings", json={k: original[k] for k in ("link_target", "owner_minutes_target", "breach_baseline", "baseline_note")})
+
+
+# ---------------------------------------------------------------- kill switch
+
+
+def _switch(lead, key: str, enabled: bool, reason: str = "e2e test"):
+    r = lead.put(f"/api/automations/{key}", json={"enabled": enabled, "reason": reason})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_kill_switch_pauses_routing_linking_and_classification():
+    lead = client("lead@opsdesk.demo")
+    sky = client("ops@skyline.demo")
+    try:
+        _switch(lead, "auto_route", False, "Routing weights under review")
+        _switch(lead, "auto_link", False, "Bad booking import")
+        _switch(lead, "auto_classify", False, "Model check")
+        t = sky.post("/api/tickets", json={"title": "Refund still missing", "description": "Refund for the cancelled stay", "tboh": "4471882", "priority": "P2"}).json()
+        agent = client("agent07@opsdesk.demo")
+        d = agent.get(f"/api/tickets/{t['id']}").json()
+        assert d["assignee_id"] is None and d["status"] == "new"  # waits in triage
+        assert d["case"] == [] and any(s["reason"].startswith("Same TBOH 4471882") for s in d["suggested_links"])
+        assert d["intent"] is None and d["intent_source"] == "auto_low"
+        paused = [e["summary"] for e in d["timeline"] if e["kind"] == "paused"]
+        assert len(paused) == 3
+        assert agent.post(f"/api/tickets/{t['id']}/reroute").status_code == 409
+
+        listing = lead.get("/api/automations").json()
+        state = {a["key"]: a for a in listing["automations"]}
+        assert not state["auto_route"]["enabled"] and state["auto_route"]["updated_by"].startswith("Sara")
+        assert listing["history"][0]["reason"] == "Model check"
+    finally:
+        for key in ("auto_route", "auto_link", "auto_classify"):
+            _switch(lead, key, True, "Back on after test")
+    assert client("agent07@opsdesk.demo").post(f"/api/tickets/{t['id']}/reroute").json()["assignee_id"] is not None
+
+
+def test_kill_switch_permissions():
+    assert client("agent07@opsdesk.demo").put("/api/automations/auto_route", json={"enabled": False, "reason": "nope"}).status_code == 403
+    assert client("agent07@opsdesk.demo").get("/api/automations").status_code == 200  # staff can see the state
+    assert client("ops@skyline.demo").get("/api/automations").status_code == 403
+    assert client("lead@opsdesk.demo").put("/api/automations/self_destruct", json={"enabled": False, "reason": "x y z"}).status_code == 404
+
+
+# ---------------------------------------------------------------- email intake
+
+
+def _inbound_secret() -> str:
+    if os.environ.get("OPSDESK_INBOUND_SECRET"):
+        return os.environ["OPSDESK_INBOUND_SECRET"]
+    env = os.path.join(os.path.dirname(__file__), "..", "..", ".env")
+    for line in open(env, encoding="utf-8"):
+        if line.startswith("OPSDESK_INBOUND_SECRET="):
+            return line.split("=", 1)[1].strip()
+    raise AssertionError("OPSDESK_INBOUND_SECRET not configured")
+
+
+def test_email_creates_ticket_dedupes_and_threads_replies():
+    agent = client("agent03@opsdesk.demo")
+    mid = f"<{uuid.uuid4()}@mail.skyline.demo>"
+    email = {
+        "message_id": mid, "from_email": "ops@skyline.demo", "from_name": "Farah",
+        "subject": "Refund pending for TBOH 4471950", "body": "Hello,\nThe refund is still pending.\n-- \nFarah",
+    }
+    first = httpx.post(f"{API}/api/inbound/email", json=email, headers={"X-Inbound-Secret": _inbound_secret()}).json()
+    assert first["status"] == "ticket_created" and first["ticket_id"]
+    t = agent.get(f"/api/tickets/{first['ticket_id']}").json()
+    assert t["channel"] == "email" and t["tboh"] == "4471950" and t["requester_name"].startswith("Farah")
+    assert t["description"] == "Hello,\nThe refund is still pending."  # signature stripped
+    assert t["intent"] == "refund_delay"
+
+    # The provider retries the same email: recorded once, no second ticket.
+    again = agent.post("/api/inbox/simulate", json=email).json()
+    assert again["duplicate"] and again["ticket_id"] == first["ticket_id"]
+
+    # A reply (In-Reply-To) lands on the same ticket as an agency reply.
+    reply = agent.post("/api/inbox/simulate", json={**email, "message_id": None, "in_reply_to": mid, "subject": "Re: Refund pending", "body": "Any update?\n> The refund is still pending."}).json()
+    assert reply["status"] == "appended" and reply["ticket_id"] == first["ticket_id"]
+    t = agent.get(f"/api/tickets/{first['ticket_id']}").json()
+    assert any(c["body"] == "Any update?" and c["visibility"] == "external" for c in t["comments"])
+
+    # Another agency can't append to Skyline's ticket by quoting its number.
+    sneaky = agent.post("/api/inbox/simulate", json={"from_email": "desk@globetrek.demo", "subject": f"[OpsDesk #{first['ticket_id']}] hello", "body": "hi"}).json()
+    assert sneaky["status"] == "ticket_created" and sneaky["ticket_id"] != first["ticket_id"]
+
+
+def test_email_unknown_sender_paused_intake_and_webhook_auth():
+    lead = client("lead@opsdesk.demo")
+    agent = client("agent03@opsdesk.demo")
+    unknown = agent.post("/api/inbox/simulate", json={"from_email": "info@nobody.example", "subject": "Help", "body": "Booking issue"}).json()
+    assert unknown["status"] == "unmatched" and unknown["ticket_id"] is None
+    globetrek = next(a["id"] for a in agent.get("/api/agencies").json() if a["name"].startswith("Globetrek"))
+    placed = agent.post(f"/api/inbox/{unknown['id']}/convert", json={"agency_id": globetrek}).json()
+    assert placed["status"] == "converted" and placed["ticket_id"]
+
+    try:
+        _switch(lead, "email_intake", False, "Mailbox migration")
+        held = agent.post("/api/inbox/simulate", json={"from_email": "desk@globetrek.demo", "subject": "Rate mismatch", "body": "Rate differs from the hotel"}).json()
+        assert held["status"] == "held" and held["ticket_id"] is None
+    finally:
+        out = _switch(lead, "email_intake", True, "Migration done")
+    assert out["released"] >= 1
+    rows = {e["id"]: e for e in agent.get("/api/inbox").json()["emails"]}
+    assert rows[held["id"]]["status"] == "ticket_created"
+
+    assert httpx.post(f"{API}/api/inbound/email", json={"from_email": "a@b.example", "body": "x"}, headers={"X-Inbound-Secret": "wrong"}).status_code == 401
+    assert client("ops@skyline.demo").post("/api/inbox/simulate", json={"from_email": "a@b.example", "body": "x"}).status_code == 403

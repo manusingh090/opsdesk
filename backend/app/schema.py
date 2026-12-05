@@ -46,6 +46,9 @@ _POLICIES: dict[str, str] = {
     "routing_config": "app_is_staff()",
     "pilot_settings": "app_is_staff()",
     "idempotency_keys": "app_is_staff() OR agency_id = app_agency()",
+    "automations": "app_is_staff()",
+    "automation_changes": "app_is_staff()",
+    "inbound_emails": "app_is_staff()",
 }
 
 # Additive, idempotent changes for databases created before a column existed.
@@ -62,6 +65,7 @@ _MIGRATIONS = [
     "CREATE INDEX IF NOT EXISTS ix_tickets_updated_at ON tickets (updated_at)",
     "ALTER TABLE tickets ADD COLUMN IF NOT EXISTS first_assigned_at timestamptz",
     "CREATE INDEX IF NOT EXISTS ix_tickets_agency_tboh ON tickets (agency_id, tboh)",
+    "ALTER TABLE tickets ADD COLUMN IF NOT EXISTS channel varchar(10) NOT NULL DEFAULT 'portal'",
 ]
 
 

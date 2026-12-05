@@ -69,6 +69,7 @@ def summary(t: Ticket, now: datetime) -> TicketSummary:
         assignee_id=t.assignee_id,
         assignee_name=t.assignee.name if t.assignee else None,
         check_in=t.check_in,
+        channel=t.channel,
         created_at=t.created_at,
         updated_at=t.updated_at,
         sla=sla_out(t, now),

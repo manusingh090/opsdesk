@@ -2,7 +2,7 @@ import { NavLink, Outlet } from "react-router-dom";
 import { useApi } from "../api";
 import { useAuth } from "../auth";
 import { useLive, useLiveReload, usePollMs } from "../live";
-import type { Role } from "../types";
+import type { Automations, Role } from "../types";
 
 interface NavItem {
   to: string;
@@ -22,16 +22,19 @@ const NAV: Record<Role, NavItem[]> = {
     { to: "/queue/at_risk", label: "SLA at risk", stat: "at_risk" },
     { to: "/queue/open", label: "All open", stat: "open" },
     { to: "/queue/escalations", label: "Escalations", stat: "escalations" },
+    { to: "/inbox", label: "Inbox", stat: "inbox" },
     { to: "/new", label: "New ticket" },
   ],
   em: [
     { to: "/queue/escalations", label: "Escalation queue", stat: "escalations" },
     { to: "/queue/at_risk", label: "SLA at risk", stat: "at_risk" },
     { to: "/queue/open", label: "All open", stat: "open" },
+    { to: "/inbox", label: "Inbox", stat: "inbox" },
     { to: "/insights", label: "Insights" },
     { to: "/pilot", label: "Pilot gate" },
     { to: "/export", label: "Data export" },
     { to: "/routing", label: "Routing" },
+    { to: "/automations", label: "Automations" },
     { to: "/agents", label: "Team" },
   ],
   lead: [
@@ -40,10 +43,12 @@ const NAV: Record<Role, NavItem[]> = {
     { to: "/queue/at_risk", label: "SLA at risk", stat: "at_risk" },
     { to: "/queue/escalations", label: "Escalations", stat: "escalations" },
     { to: "/queue/all", label: "All tickets", stat: "all" },
+    { to: "/inbox", label: "Inbox", stat: "inbox" },
     { to: "/insights", label: "Insights" },
     { to: "/pilot", label: "Pilot gate" },
     { to: "/export", label: "Data export" },
     { to: "/routing", label: "Routing" },
+    { to: "/automations", label: "Automations" },
     { to: "/agents", label: "Team" },
   ],
 };
@@ -59,7 +64,11 @@ export default function Layout() {
   const { user, logout } = useAuth();
   const stats = useApi<Record<string, number>>("/stats", usePollMs());
   const { connected } = useLive();
-  useLiveReload(stats.reload, (ev) => ev.type === "ticket");
+  useLiveReload(stats.reload, (ev) => ev.type === "ticket" || ev.type === "inbox");
+  const staff = !!user && user.role !== "requester";
+  const autos = useApi<Automations>(staff ? "/automations" : null, 120_000);
+  useLiveReload(autos.reload, (ev) => ev.type === "automations");
+  const paused = (autos.data?.automations ?? []).filter((a) => !a.enabled);
   if (!user) return null;
 
   return (
@@ -80,6 +89,11 @@ export default function Layout() {
             </NavLink>
           ))}
         </nav>
+        {paused.length > 0 && (
+          <NavLink to="/automations" className="paused-note" title="An ops lead paused these automations">
+            <span aria-hidden>❚❚</span> Paused: {paused.map((a) => a.name).join(", ")}
+          </NavLink>
+        )}
         <div className={`live-status ${connected ? "on" : ""}`} title={connected ? "Changes appear as they happen" : "Reconnecting; refreshing every 15 seconds meanwhile"}>
           <span className="live-dot" aria-hidden /> {connected ? "Live" : "Reconnecting…"}
         </div>
@@ -95,7 +109,7 @@ export default function Layout() {
         </div>
       </aside>
       <main className="main">
-        <Outlet context={{ reloadStats: stats.reload }} />
+        <Outlet context={{ reloadStats: stats.reload, paused: paused.map((a) => a.key) }} />
       </main>
     </div>
   );

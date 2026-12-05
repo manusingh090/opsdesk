@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from ..db import SYSTEM, session_for, utcnow
 from ..models import WORKABLE_STATUSES, Ticket, User
+from . import automations
 from .idempotency import purge_expired as purge_expired_keys
 from .side_threads import note_transfer
 from .timeline import add_event
@@ -97,6 +98,8 @@ def sweep_breaches() -> int:
     """Auto-escalate every workable ticket whose travel-clock deadline has passed."""
     now = utcnow()
     with session_for(SYSTEM) as db:
+        if not automations.is_enabled(db, "sla_escalation"):
+            return 0  # paused: breaches stay flagged in the queues, nobody is escalated automatically
         breached = db.scalars(
             select(Ticket)
             .where(Ticket.status.in_(WORKABLE_STATUSES), Ticket.sla_due_at < now)

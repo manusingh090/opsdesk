@@ -84,6 +84,8 @@ Reseed (or set Priya back to available) before running Journey A again.
 
 - **Live updates:** open two browser windows, the lead on **Escalations** and an agent on a ticket. Escalate in one; the other updates within a second (watch the **● Live** dot in the sidebar).
 - **Pilot gate:** as the lead, open **Pilot gate**: *Go, 3 of 3 gates passing*, with repeat contacts linked into one case, time to owner (about 20s) and SLA breach rate against the baseline. Change a target to show the verdict flip to *Hold*.
+- **Email intake:** as an agent or the lead, open **Inbox** → **Deliver email** (the Skyline refund preset). A ticket appears *via email*, with the TBOH found in the text and the signature stripped. Try **Reply to the last Skyline email** (it lands on the same ticket) and **Same email delivered twice** (recorded once, no second ticket). The **Unknown sender** row waits for an agent to place it with an agency.
+- **Kill switch:** as the lead, **Automations** → **Pause** auto-routing with a reason. A sidebar notice appears for every staff member, new tickets (try an email) stay in Triage with *Auto-routing is paused* on the timeline, and the Auto-route button is disabled. **Resume** puts it back; the change log shows both.
 - **No double tickets:** the API test suite fires the same ticket four times at once with one `Idempotency-Key` and gets one ticket back.
 
 - **Agency isolation:** as Skyline, search TBOH 5520417 (Globetrek's booking); it doesn't exist for them. Isolation is enforced by Postgres row-level security, not just the UI.

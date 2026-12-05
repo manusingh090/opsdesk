@@ -42,28 +42,35 @@ def add_link(db: Session, t1: Ticket, t2: Ticket, kind: str, status: str, reason
     return link
 
 
-def link_on_create(db: Session, ticket: Ticket) -> tuple[list[Ticket], list[Ticket]]:
-    """Returns (auto-linked tickets, suggested tickets)."""
-    already = existing_partner_ids(db, ticket.id)
-    auto: list[Ticket] = []
-    if ticket.tboh:
-        auto = list(
-            db.scalars(
-                select(Ticket)
-                .where(
-                    Ticket.agency_id == ticket.agency_id,
-                    Ticket.tboh == ticket.tboh,
-                    Ticket.id != ticket.id,
-                )
-                .order_by(Ticket.created_at)
-            )
-        )
-        for other in auto:
-            if other.id not in already:
-                add_link(db, ticket, other, "tboh", "auto", f"Same TBOH {ticket.tboh}")
-                already.add(other.id)
+def link_on_create(db: Session, ticket: Ticket, auto: bool = True) -> tuple[list[Ticket], list[Ticket]]:
+    """Returns (auto-linked tickets, suggested tickets).
 
+    With ``auto=False`` (auto-linking paused) same-booking matches are only suggested.
+    """
+    already = existing_partner_ids(db, ticket.id)
+    linked: list[Ticket] = []
     suggested: list[Ticket] = []
+    if ticket.tboh:
+        same_booking = db.scalars(
+            select(Ticket)
+            .where(
+                Ticket.agency_id == ticket.agency_id,
+                Ticket.tboh == ticket.tboh,
+                Ticket.id != ticket.id,
+            )
+            .order_by(Ticket.created_at)
+        )
+        for other in same_booking:
+            if other.id in already:
+                continue
+            if auto:
+                add_link(db, ticket, other, "tboh", "auto", f"Same TBOH {ticket.tboh}")
+                linked.append(other)
+            else:
+                add_link(db, ticket, other, "tboh", "suggested", f"Same TBOH {ticket.tboh} (auto-linking paused)")
+                suggested.append(other)
+            already.add(other.id)
+
     if ticket.intent:
         stmt = (
             select(Ticket)
@@ -78,9 +85,11 @@ def link_on_create(db: Session, ticket: Ticket) -> tuple[list[Ticket], list[Tick
         )
         if ticket.tboh:
             stmt = stmt.where(or_(Ticket.tboh.is_(None), Ticket.tboh != ticket.tboh))
+        intent_suggestions = 0
         for other in db.scalars(stmt):
-            if other.id in already or len(suggested) >= MAX_SUGGESTIONS:
+            if other.id in already or intent_suggestions >= MAX_SUGGESTIONS:
                 continue
+            intent_suggestions += 1
             add_link(
                 db,
                 ticket,
@@ -91,7 +100,7 @@ def link_on_create(db: Session, ticket: Ticket) -> tuple[list[Ticket], list[Tick
             )
             already.add(other.id)
             suggested.append(other)
-    return auto, suggested
+    return linked, suggested
 
 
 def case_ticket_ids(db: Session, ticket_id: int) -> set[int]:

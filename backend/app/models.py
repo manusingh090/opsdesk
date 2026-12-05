@@ -132,6 +132,7 @@ class Ticket(Base):
     updated_at: Mapped[datetime] = mapped_column(TS, server_default=func.now(), onupdate=func.now(), index=True)
     resolved_at: Mapped[datetime | None] = mapped_column(TS)
     first_assigned_at: Mapped[datetime | None] = mapped_column(TS)  # for "time to owner"
+    channel: Mapped[str] = mapped_column(String(10), default="portal", server_default="portal")  # portal | email | api
 
     agency: Mapped[Agency] = relationship()
     requester: Mapped[User | None] = relationship(foreign_keys=[requester_id])
@@ -326,3 +327,54 @@ class PilotSettings(Base):
     baseline_note: Mapped[str] = mapped_column(String(300), default="Illustrative. Replace with the week-1 Zendesk measurement.")
     updated_by_label: Mapped[str] = mapped_column(String(200), default="default")
     updated_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+
+
+class Automation(Base):
+    """Kill switch: one row per automation that acts on tickets without a human."""
+
+    __tablename__ = "automations"
+
+    key: Mapped[str] = mapped_column(String(30), primary_key=True)
+    enabled: Mapped[bool] = mapped_column(default=True)
+    reason: Mapped[str] = mapped_column(String(300), default="")
+    updated_by_label: Mapped[str] = mapped_column(String(200), default="default")
+    updated_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+
+
+class AutomationChange(Base):
+    """Audit trail of every kill-switch change."""
+
+    __tablename__ = "automation_changes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    key: Mapped[str] = mapped_column(String(30), index=True)
+    enabled: Mapped[bool]
+    reason: Mapped[str] = mapped_column(String(300), default="")
+    actor_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    actor_label: Mapped[str] = mapped_column(String(200))
+    at: Mapped[datetime] = mapped_column(TS, server_default=func.now(), index=True)
+
+
+class InboundEmail(Base):
+    """Every email that reached the support mailbox, and what intake did with it."""
+
+    __tablename__ = "inbound_emails"
+    __table_args__ = (
+        CheckConstraint(
+            "status in ('ticket_created','appended','duplicate','unmatched','held','converted')",
+            name="inbound_emails_status_ck",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    message_id: Mapped[str] = mapped_column(String(300), unique=True)
+    in_reply_to: Mapped[str | None] = mapped_column(String(300))
+    from_email: Mapped[str] = mapped_column(String(200))
+    from_name: Mapped[str] = mapped_column(String(200), default="")
+    subject: Mapped[str] = mapped_column(String(300))
+    body: Mapped[str] = mapped_column(Text)
+    received_at: Mapped[datetime] = mapped_column(TS, server_default=func.now(), index=True)
+    status: Mapped[str] = mapped_column(String(20))
+    note: Mapped[str] = mapped_column(String(300), default="")
+    agency_id: Mapped[int | None] = mapped_column(ForeignKey("agencies.id"))
+    ticket_id: Mapped[int | None] = mapped_column(ForeignKey("tickets.id", ondelete="SET NULL"))

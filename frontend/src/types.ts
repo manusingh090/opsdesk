@@ -31,6 +31,7 @@ export interface TicketSummary {
   assignee_id: number | null;
   assignee_name: string | null;
   check_in: string | null;
+  channel: string;
   created_at: string;
   updated_at: string;
   sla: Sla;
@@ -259,4 +260,45 @@ export interface Pilot {
     updated_by: string;
     updated_at: string | null;
   };
+}
+
+export interface AutomationState {
+  key: string;
+  name: string;
+  does: string;
+  when_paused: string;
+  enabled: boolean;
+  reason: string;
+  updated_by: string;
+  updated_at: string | null;
+}
+
+export interface Automations {
+  automations: AutomationState[];
+  history: { key: string; name: string; enabled: boolean; reason: string; actor: string; at: string }[];
+  released?: number;
+}
+
+export interface InboxEmail {
+  id: number;
+  message_id: string;
+  in_reply_to: string | null;
+  from_email: string;
+  from_name: string;
+  subject: string;
+  body: string;
+  received_at: string;
+  status: "ticket_created" | "appended" | "duplicate" | "unmatched" | "held" | "converted";
+  note: string;
+  ticket_id: number | null;
+  agency: string | null;
+}
+
+export interface InboxResult {
+  id: number;
+  message_id: string;
+  status: InboxEmail["status"];
+  note: string;
+  ticket_id: number | null;
+  duplicate: boolean;
 }

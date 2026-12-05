@@ -4,7 +4,18 @@ from sqlalchemy.orm import Session
 
 from ..auth import Principal, get_db, get_principal, require_staff
 from ..db import utcnow
-from ..models import ACTIVE_STATUSES, PRIORITIES, REGIONS, STATUSES, WORKABLE_STATUSES, Agency, Booking, Ticket, User
+from ..models import (
+    ACTIVE_STATUSES,
+    PRIORITIES,
+    REGIONS,
+    STATUSES,
+    WORKABLE_STATUSES,
+    Agency,
+    Booking,
+    InboundEmail,
+    Ticket,
+    User,
+)
 from ..schemas import AgentOut, AgentPatch, IntentSuggestIn
 from ..services import intent as intent_svc
 from ..services import routing
@@ -122,5 +133,8 @@ def stats(p: Principal = Depends(get_principal), db: Session = Depends(get_db)) 
             ),
         ),
         "escalations": count(Ticket.status == "escalated"),
+        "inbox": db.scalar(
+            select(func.count(InboundEmail.id)).where(InboundEmail.status.in_(("unmatched", "held")))
+        ) or 0,
         "all": count(),
     }

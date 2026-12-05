@@ -19,7 +19,7 @@ export default function TicketPage() {
   const { id } = useParams();
   const { user } = useAuth();
   const staff = isStaff(user);
-  const { reloadStats } = useOutletContext<{ reloadStats: () => void }>();
+  const { reloadStats, paused = [] } = useOutletContext<{ reloadStats: () => void; paused?: string[] }>();
   const ticket = useApi<TicketDetail>(`/tickets/${id}`, usePollMs());
   useLiveReload(ticket.reload, (ev) => ev.type === "ticket" && ev.ticket_id === Number(id));
   const meta = useApi<Meta>("/meta");
@@ -73,6 +73,7 @@ export default function TicketPage() {
                 {t.intent_source === "auto_low" && <span className="warn-text"> · needs review</span>}
               </span>
             )}
+            {t.channel === "email" && <span className="chip">✉ via email</span>}
             {t.themes.map((th) => (
               <span key={th} className="chip chip-theme">
                 #{th}
@@ -160,7 +161,14 @@ export default function TicketPage() {
           </div>
 
           {staff && (
-            <Ownership t={t} busy={busy} userId={user!.id} act={act} onExplain={() => setShowRouting(true)} />
+            <Ownership
+              t={t}
+              busy={busy}
+              userId={user!.id}
+              act={act}
+              onExplain={() => setShowRouting(true)}
+              routingPaused={paused.includes("auto_route")}
+            />
           )}
 
           {staff && (t.can_escalate || t.can_deescalate || t.allowed_transitions.length > 0) && (
@@ -238,12 +246,14 @@ function Ownership({
   userId,
   act,
   onExplain,
+  routingPaused,
 }: {
   t: TicketDetail;
   busy: boolean;
   userId: number;
   act: Act;
   onExplain: () => void;
+  routingPaused: boolean;
 }) {
   const workable = ["new", "open", "pending"].includes(t.status);
   const agents = useApi<Agent[]>(workable ? "/agents" : null);
@@ -274,8 +284,13 @@ function Ownership({
               Assign to me
             </button>
           )}
-          <button className="btn btn-small" disabled={busy} onClick={() => act("/reroute")}>
-            Auto-route
+          <button
+            className="btn btn-small"
+            disabled={busy || routingPaused}
+            title={routingPaused ? "Auto-routing is paused by the ops lead; assign by hand" : undefined}
+            onClick={() => act("/reroute")}
+          >
+            {routingPaused ? "Auto-route paused" : "Auto-route"}
           </button>
           {t.assignee_id !== null && (
             <button className="btn btn-small btn-ghost" disabled={busy} onClick={() => act("/assign", { assignee_id: null })}>

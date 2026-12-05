@@ -19,8 +19,9 @@ from ..schemas import (
     TicketPage,
     TicketPatch,
 )
-from ..services import escalation, idempotency, linkage, pipeline, routing
+from ..services import automations, escalation, idempotency, linkage, pipeline, routing
 from ..services.side_threads import note_transfer
+from ..services.ticket_factory import new_ticket
 from ..services.intent_data import INTENTS, THEMES
 from ..services.sla import AT_RISK_ELAPSED, AT_RISK_REMAINING
 from ..services.timeline import add_event
@@ -146,29 +147,22 @@ def create_ticket(
         if booking is None or booking.agency_id != agency_id:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"TBOH {body.tboh} not found for this agency")
 
-    now = utcnow()
-    t = Ticket(
-        agency_id=agency_id,
+    t = new_ticket(
+        db,
+        agency=agency,
+        booking=booking,
         requester_id=p.user_id if p.role == "requester" else None,
         title=body.title,
         description=body.description,
-        tboh=body.tboh,
-        hotel_name=booking.hotel_name if booking else None,
-        supplier_name=booking.supplier_name if booking else None,
-        check_in=body.check_in or (booking.check_in if booking else None),
-        lcd=body.lcd or (booking.lcd if booking else None),
-        hotel_tz=booking.hotel_tz if booking else None,
-        region=agency.region,
         priority=body.priority,
         intent=body.intent,
-        status="new",
-        created_at=now,
-        updated_at=now,
+        channel="portal",
+        actor_label=p.name,
+        actor_id=p.user_id,
+        check_in=body.check_in,
+        lcd=body.lcd,
     )
-    db.add(t)
-    db.flush()
     idempotency.bind(db, t.id)
-    add_event(db, t, "created", f"Ticket created by {p.name}", actor_label=p.name, actor_id=p.user_id, public=True, at=now)
     db.commit()
 
     with session_for(SYSTEM) as sysdb:
@@ -254,6 +248,8 @@ def reroute(ticket_id: int, p: Principal = Depends(require_staff), db: Session =
     t = _load(db, ticket_id)
     if t.status not in WORKABLE_STATUSES:
         raise HTTPException(status.HTTP_409_CONFLICT, f"A {t.status} ticket cannot be rerouted")
+    if not automations.is_enabled(db, "auto_route"):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Auto-routing is paused by the ops lead; assign this ticket by hand")
     routing.route_ticket(db, t, linkage.case_ticket_ids(db, t.id), actor_label=f"Router (requested by {p.name})")
     db.commit()
     return _detail(db, p, t.id)

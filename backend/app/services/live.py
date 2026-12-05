@@ -28,7 +28,7 @@ from sqlalchemy.orm import Session
 
 from ..auth import Principal
 from ..config import get_settings
-from ..models import Ticket, User
+from ..models import Automation, InboundEmail, Ticket, User
 
 log = logging.getLogger(__name__)
 CHANNEL = "opsdesk_events"
@@ -41,6 +41,12 @@ def collect_events(objects) -> list[dict[str, Any]]:  # noqa: ANN001
         if isinstance(obj, Ticket):
             if obj.id is not None:
                 seen.add(("ticket", obj.id, obj.agency_id))
+        elif isinstance(obj, InboundEmail):
+            seen.add(("inbox", None, None))
+            if obj.ticket_id is not None:
+                seen.add(("ticket", obj.ticket_id, obj.agency_id))
+        elif isinstance(obj, Automation):
+            seen.add(("automations", None, None))
         elif isinstance(obj, User):
             if obj.role in ("agent", "em"):
                 seen.add(("agents", None, None))
