@@ -174,3 +174,62 @@ export interface ExportLink {
   filename: string;
   expires_in: number;
 }
+
+export type RoutingTerm = "region" | "skill" | "load" | "owner";
+export type Weights = Record<RoutingTerm, number>;
+
+export interface RoutingCandidate {
+  agent_id: number;
+  name: string;
+  regions: string[];
+  priority_skills: string[];
+  load: number;
+  capacity: number;
+  shift: string;
+  terms: Weights;
+  contributions: Weights;
+  score: number;
+  reason: string;
+}
+
+export interface RoutingExplain {
+  ticket: { id: number; region: string; priority: string; status: string };
+  current_owner_id: number | null;
+  current_owner: string | null;
+  stored_reason: string | null;
+  stored_score: number | null;
+  routable: boolean;
+  evaluated_at: string;
+  weights: Weights;
+  winner_id: number | null;
+  reason: string;
+  candidates: RoutingCandidate[];
+  excluded: { agent_id: number; name: string; regions: string[]; load: number; capacity: number; shift: string; why: string }[];
+}
+
+export interface RoutingConfigOut {
+  weights: Weights;
+  defaults: Weights;
+  updated_by: string;
+  updated_at: string | null;
+}
+
+export interface RoutingPreview {
+  current: Weights;
+  proposed: Weights;
+  changed: number;
+  tickets: {
+    id: number;
+    title: string;
+    agency: string;
+    region: string;
+    priority: string;
+    owner: string | null;
+    current_pick: string | null;
+    current_score: number | null;
+    proposed_pick: string | null;
+    proposed_score: number | null;
+    proposed_reason: string;
+    changed: boolean;
+  }[];
+}

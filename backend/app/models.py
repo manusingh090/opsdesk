@@ -276,3 +276,17 @@ class BacklogItem(Base):
     @property
     def ref(self) -> str:
         return f"OPS-{self.id}"
+
+
+class RoutingConfig(Base):
+    """Routing weights an ops lead can tune (single row, id = 1). Normalised to sum to 1."""
+
+    __tablename__ = "routing_config"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    region: Mapped[float] = mapped_column(Float)
+    skill: Mapped[float] = mapped_column(Float)
+    load: Mapped[float] = mapped_column(Float)
+    owner: Mapped[float] = mapped_column(Float)
+    updated_by_label: Mapped[str] = mapped_column(String(200), default="default")
+    updated_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())

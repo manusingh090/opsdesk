@@ -43,6 +43,7 @@ _POLICIES: dict[str, str] = {
     "side_thread_messages": "app_is_staff()",
     "contacts": "app_is_staff()",
     "backlog_items": "app_is_staff()",
+    "routing_config": "app_is_staff()",
 }
 
 # Additive, idempotent changes for databases created before a column existed.

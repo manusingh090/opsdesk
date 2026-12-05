@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useOutletContext, useParams } from "react-router-dom";
 import { api, useApi } from "../api";
 import { isStaff, useAuth } from "../auth";
+import RoutingBreakdown from "../components/RoutingBreakdown";
 import SideThreads from "../components/SideThreads";
 import { ErrorBox, Loading, PriorityPill, SlaBadge, StatusPill, ago, fmt, useNow } from "../components/ui";
 import type { Agent, Meta, TicketDetail } from "../types";
@@ -23,6 +24,7 @@ export default function TicketPage() {
   const now = useNow(10000);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [showRouting, setShowRouting] = useState(false);
 
   const act = async (path: string, body?: unknown, method = "POST") => {
     setBusy(true);
@@ -92,6 +94,18 @@ export default function TicketPage() {
             <p className="pre">{t.description}</p>
           </div>
 
+          {staff && showRouting && (
+            <div className="card">
+              <div className="card-head">
+                <h3>Who should own this, and why</h3>
+                <button className="btn btn-small btn-ghost" onClick={() => setShowRouting(false)}>
+                  Close
+                </button>
+              </div>
+              <RoutingBreakdown ticketId={t.id} version={`${t.updated_at}-${t.assignee_id}`} />
+            </div>
+          )}
+
           <Conversation t={t} staff={staff} busy={busy} onSend={(body, visibility) => act("/comments", { body, visibility })} now={now} />
 
           {staff && <SideThreads t={t} busy={busy} act={act} now={now} />}
@@ -144,7 +158,7 @@ export default function TicketPage() {
           </div>
 
           {staff && (
-            <Ownership t={t} busy={busy} userId={user!.id} act={act} />
+            <Ownership t={t} busy={busy} userId={user!.id} act={act} onExplain={() => setShowRouting(true)} />
           )}
 
           {staff && (t.can_escalate || t.can_deescalate || t.allowed_transitions.length > 0) && (
@@ -216,7 +230,19 @@ export default function TicketPage() {
 
 type Act = (path: string, body?: unknown, method?: string) => Promise<boolean>;
 
-function Ownership({ t, busy, userId, act }: { t: TicketDetail; busy: boolean; userId: number; act: Act }) {
+function Ownership({
+  t,
+  busy,
+  userId,
+  act,
+  onExplain,
+}: {
+  t: TicketDetail;
+  busy: boolean;
+  userId: number;
+  act: Act;
+  onExplain: () => void;
+}) {
   const workable = ["new", "open", "pending"].includes(t.status);
   const agents = useApi<Agent[]>(workable ? "/agents" : null);
   const others = (agents.data ?? []).filter((a) => a.role === "agent" && a.id !== t.assignee_id);
@@ -230,6 +256,9 @@ function Ownership({ t, busy, userId, act }: { t: TicketDetail; busy: boolean; u
           {t.routing_reason}
         </div>
       )}
+      <button className="linkish small" onClick={onExplain}>
+        See every agent's score
+      </button>
       {t.escalation_reason && (
         <div className="why why-esc">
           <span className="why-label">Escalated {fmt(t.escalated_at)}</span>

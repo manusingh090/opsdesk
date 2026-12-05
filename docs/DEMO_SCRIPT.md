@@ -1,4 +1,4 @@
-# OpsDesk demo script (Journeys A, C, D and E, about 5½ minutes)
+# OpsDesk demo script (Journeys A–E, about 7 minutes)
 
 Before you present, reseed so every clock is fresh:
 
@@ -25,6 +25,22 @@ Wait 30 seconds after reseeding so the SLA monitor has auto-escalated the breach
    - **Linked case:** the two earlier tickets on the same TBOH, linked automatically, with no third-party app.
    - **Suggested:** other Skyline refund tickets on different bookings. "Exact TBOH matches link automatically; looser matches are only suggested. Click **Link** or **Dismiss**."
    - **Timeline:** classified, auto-linked, SLA set, routed, all internal and timestamped.
+
+## Journey B: routing by region, priority and availability (Problem 2), about 75 seconds
+
+**Say:** "Today routing is hardcoded FIFO/LIFO triggers. Here every ticket goes to the best eligible agent, and the reason is on screen."
+
+1. Sign in as **Sara Kapoor (Ops Lead)** (`lead@opsdesk.demo`). Open **Triage** → **Guest refused check-in: hotel says it is overbooked** (Globetrek, P1, TBOH 5520660).
+2. **Ownership → See every agent's score.** Point out:
+   - The formula with live weights, and one stacked bar per agent showing what each term contributed.
+   - **Priya** leads (India region + P1 skill); **Rohan** is in-region but not cleared for P1.
+   - **Not eligible:** Omar *Unavailable*, Wei *Off shift (works …)*. Eligibility is checked before scoring, so it can't be outweighed.
+3. **Auto-route.** Owner: **Priya**, *Why: India region · P1 skill · load 2/4*. Ownership is clear and the reason is on the ticket and the timeline.
+4. **Team** → click Priya's **On shift** to mark her **Unavailable**. Back on the ticket, **Auto-route**: it goes to **Rohan**, *India region · no P1 skill*. The timeline keeps both decisions.
+5. **Routing** page: drag **Free capacity** up. The what-if table shows which urgent tickets would change owner, before anything is saved. "The lead tunes routing without a code change and sees the effect first."
+6. Optional: the Lotus Trails (APAC) ticket in triage follows the sun to an agent in another region because Wei is off shift.
+
+Reseed (or set Priya back to available) before running Journey A again.
 
 ## Journey C: a supplier thread survives a transfer (Problem 3), about 75 seconds
 
@@ -68,4 +84,3 @@ Wait 30 seconds after reseeding so the SLA monitor has auto-escalated the breach
 
 - **Agency isolation:** as Skyline, search TBOH 5520417 (Globetrek's booking); it doesn't exist for them. Isolation is enforced by Postgres row-level security, not just the UI.
 - **Internal notes:** as an agent, add an *Internal note*; sign in as the agency and it isn't there.
-- **Routing reacts to availability:** as the lead (`lead@opsdesk.demo`), **Team** → mark Aisha unavailable → on a Skyline ticket click **Auto-route**; it goes to Priya with the new reason.

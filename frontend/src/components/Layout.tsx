@@ -29,6 +29,7 @@ const NAV: Record<Role, NavItem[]> = {
     { to: "/queue/open", label: "All open", stat: "open" },
     { to: "/insights", label: "Insights" },
     { to: "/export", label: "Data export" },
+    { to: "/routing", label: "Routing" },
     { to: "/agents", label: "Team" },
   ],
   lead: [
@@ -39,6 +40,7 @@ const NAV: Record<Role, NavItem[]> = {
     { to: "/queue/all", label: "All tickets", stat: "all" },
     { to: "/insights", label: "Insights" },
     { to: "/export", label: "Data export" },
+    { to: "/routing", label: "Routing" },
     { to: "/agents", label: "Team" },
   ],
 };

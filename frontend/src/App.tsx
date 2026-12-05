@@ -8,6 +8,7 @@ import InsightsPage from "./pages/InsightsPage";
 import LoginPage from "./pages/LoginPage";
 import NewTicketPage from "./pages/NewTicketPage";
 import QueuePage from "./pages/QueuePage";
+import RoutingPage from "./pages/RoutingPage";
 import TicketPage from "./pages/TicketPage";
 import type { Role } from "./types";
 
@@ -38,6 +39,7 @@ function AppRoutes() {
         <Route path="/agents" element={<AgentsPage />} />
         <Route path="/insights" element={<InsightsPage />} />
         <Route path="/export" element={<ExportPage />} />
+        <Route path="/routing" element={<RoutingPage />} />
         <Route path="*" element={<Navigate to={HOME[user.role]} replace />} />
       </Route>
     </Routes>

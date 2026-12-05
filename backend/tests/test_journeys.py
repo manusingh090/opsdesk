@@ -238,3 +238,55 @@ def test_export_respects_roles_and_isolation():
     # The export link token cannot be used as a session, and a tampered link is refused.
     assert httpx.get(f"{API}/api/tickets", headers={"Authorization": f"Bearer {token}"}).status_code == 401
     assert httpx.get(f"{API}/api/exports/download", params={"token": token[:-3] + "abc"}).status_code == 401
+
+
+def test_journey_b_routing_by_region_priority_and_availability():
+    lead = client("lead@opsdesk.demo")
+    agent = client("agent03@opsdesk.demo")
+    triage = agent.get("/api/tickets", params={"view": "triage"}).json()["items"]
+    t = next(i for i in triage if i["tboh"] == "5520660")
+    assert t["assignee_id"] is None and t["priority"] == "P1"
+
+    # Breakdown before routing: Wei (APAC) is off shift and Omar unavailable, with reasons.
+    ex = agent.get(f"/api/tickets/{t['id']}/routing").json()
+    why = {e["name"].split(" (")[0]: e["why"] for e in ex["excluded"]}
+    assert why["Omar Farouk"] == "Unavailable" and why["Wei Lim"].startswith("Off shift")
+    top = ex["candidates"][0]
+    assert top["name"].startswith("Priya") and top["terms"]["region"] == 1 and top["terms"]["skill"] == 1
+    assert abs(sum(top["contributions"].values()) - top["score"]) < 0.002
+
+    r = agent.post(f"/api/tickets/{t['id']}/reroute")
+    d = r.json()
+    assert d["assignee_name"].startswith("Priya")
+    assert "India region · P1 skill" in d["routing_reason"]
+
+    priya_id = d["assignee_id"]
+    try:
+        assert lead.patch(f"/api/agents/{priya_id}", json={"available": False}).status_code == 200
+        d = agent.post(f"/api/tickets/{t['id']}/reroute").json()
+        assert d["assignee_name"].startswith("Rohan")
+        assert "India region · no P1 skill" in d["routing_reason"]
+        ex = agent.get(f"/api/tickets/{t['id']}/routing").json()
+        assert any(e["agent_id"] == priya_id and e["why"] == "Unavailable" for e in ex["excluded"])
+    finally:
+        lead.patch(f"/api/agents/{priya_id}", json={"available": True})
+
+
+def test_routing_weights_preview_and_save():
+    lead = client("lead@opsdesk.demo")
+    original = lead.get("/api/routing/config").json()["weights"]
+    try:
+        heavy = {"region": 0.1, "skill": 0.1, "load": 0.8, "owner": 0.0}
+        p = lead.post("/api/routing/preview", json=heavy).json()
+        assert p["current"] == original and abs(sum(p["proposed"].values()) - 1) < 1e-9
+        assert p["tickets"] and p["changed"] == sum(r["changed"] for r in p["tickets"])
+        assert lead.get("/api/routing/config").json()["weights"] == original  # preview saves nothing
+
+        saved = lead.put("/api/routing/config", json={"region": 2 / 10, "skill": 2 / 10, "load": 2 / 10, "owner": 2 / 10}).json()
+        assert saved["weights"] == {"region": 0.25, "skill": 0.25, "load": 0.25, "owner": 0.25}
+        assert saved["updated_by"].startswith("Sara")
+        assert lead.put("/api/routing/config", json={"region": 0, "skill": 0, "load": 0, "owner": 0}).status_code == 422
+        assert client("agent07@opsdesk.demo").put("/api/routing/config", json=heavy).status_code == 403
+        assert client("ops@skyline.demo").get("/api/routing/config").status_code == 403
+    finally:
+        lead.put("/api/routing/config", json=original)

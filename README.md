@@ -60,8 +60,11 @@ Demo script: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
 | P1 | Status flow New → Open → Pending → Resolved → Closed, Escalated branch | ✅ |
 | P1 | Activity timeline: status, assignment, links, intent, SLA, escalations | ✅ |
 | **P2 / MVP-2** | Assign / reassign / unassign; auto-route on create and on demand | ✅ |
-| P2 | Routing on region + priority skill + load + linked-case owner, gated by shift window and availability | ✅ |
-| P2 | Routing reason and score on the ticket and timeline | ✅ |
+| P2 | Routing on region + priority skill + load + linked-case owner, gated by shift window (time-based), availability and capacity | ✅ |
+| P2 | Routing reason and score on the ticket; the full per-agent breakdown is saved on the timeline at decision time | ✅ |
+| P2 | "See every agent's score": live breakdown per term (stacked bar + table), with the reason each ineligible agent was skipped | ✅ |
+| P2 | Follow-the-sun: when a region is off shift, tickets go to the best out-of-region agent instead of waiting | ✅ |
+| P2 | Routing page: lead tunes the weights, previews who the 25 most urgent open tickets would go to, then saves (logged with name and time) | ✅ |
 | P2 | Views: triage, my queue, by region, by intent, linked case, at risk | ✅ |
 | P2 | Team page: toggle availability and watch routing change | ✅ |
 | **P3 / MVP-3** | Internal notes vs external replies (DB-enforced: agencies never receive internal notes) | ✅ |
@@ -104,7 +107,7 @@ React + TypeScript (Vite)  ──/api──►  FastAPI  ──►  PostgreSQL 1
 - **Least privilege.** The API connects as `opsdesk_app` (no superuser, no BYPASSRLS). At the start of every transaction it sets `app.role` and `app.agency_id`; policies on all 10 tables read them. With no context, the role sees nothing. The owner account is only used for schema setup and seeding.
 - **Agency-visible vs internal.** Agencies see only public timeline events and external replies, enforced by the same policies. Routing reasons are internal.
 - **The pipeline runs in a system context** after the agency's insert commits, because it writes internal records (routing reasons, link suggestions). Every pipeline query filters on the ticket's own agency, and links refuse to cross agencies.
-- **Routing is a transparent weighted score, not a model:** `0.35·region + 0.25·priority skill + 0.25·(1 − load/cap) + 0.15·owns linked case`, over on-shift agents under capacity.
+- **Routing is a transparent weighted score, not a model:** `0.35·region + 0.25·priority skill + 0.25·(1 − load/cap) + 0.15·owns linked case` by default, over agents who are available, inside their shift window and under capacity. An ops lead can retune the weights on the Routing page (stored in `routing_config`, normalised to sum to 1).
 - **Intent model** trains in under a second at startup on synthetic labelled examples (`backend/app/services/intent_data.py`). It is applied automatically at confidence ≥ 0.45; below that the ticket is flagged "needs review".
 
 ### Differences from the pitch deck (on purpose, for the 48-hour build)
@@ -119,7 +122,8 @@ React + TypeScript (Vite)  ──/api──►  FastAPI  ──►  PostgreSQL 1
 
 - Demo login with signed JWTs; production would use TBO's identity provider.
 - Single TBO organisation; agencies isolated from each other by RLS.
-- Agent availability and shift windows (UTC) are simulated and editable on the Team page.
+- Agent availability and shift windows (UTC) are simulated; availability is editable on the Team page. The seed sets Wei Lim's APAC shift to start 3 hours after seeding, so he is off shift during a demo.
+- Agent "ranking" in the brief is modelled as priority skill (which agents are cleared for P1, P2, …).
 - Intent model is lightweight ML on synthetic data; corrections are captured for retraining.
 - TBO Booking API is mocked by the `bookings` table.
 - The SLA clock keeps running while a ticket is Pending (no pause rules yet).
@@ -166,12 +170,12 @@ backend/app/
   main.py            FastAPI app, startup (schema, seed, SLA monitor)
   schema.py          tables, app role, grants, RLS policies
   auth.py            demo login, JWT, role guards, RLS-scoped DB session
-  routers/           auth, core (meta, bookings, agents, stats), tickets, side_threads (+ contacts), insights, exports
+  routers/           auth, core (meta, bookings, agents, stats), tickets, side_threads (+ contacts), insights, exports, routing
   services/          sla, routing, intent, linkage, escalation, side_threads, insights, history, pipeline, timeline
   seed.py            synthetic data built around the demo journeys
 frontend/src/
-  pages/             Login, Queue, Ticket, New ticket, Team, Insights, Data export
-  components/        Layout, SideThreads (recipient picker, threads), charts (stat tile, sparkline), shared UI
+  pages/             Login, Queue, Ticket, New ticket, Team, Insights, Data export, Routing
+  components/        Layout, SideThreads, RoutingBreakdown, charts (stat tile, sparkline), shared UI
 ```
 
 ## AI tools used

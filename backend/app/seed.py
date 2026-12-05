@@ -24,9 +24,10 @@ from sqlalchemy.orm import Session
 from .auth import hash_password
 from .config import get_settings
 from .db import admin_session, utcnow
-from .models import Agency, Booking, Comment, Contact, Ticket, User
+from .models import Agency, Booking, Comment, Contact, RoutingConfig, Ticket, User
 from .schema import setup_database
 from .services import linkage, side_threads, sla
+from .services.routing import DEFAULT_WEIGHTS
 from .services.history import CONTEXT, generate_history
 from .services.intent_data import INTENTS, THEMES, TRAINING_EXAMPLES
 from .services.timeline import add_event
@@ -191,6 +192,11 @@ def seed(db: Session, bulk: int, now: datetime | None = None, history: int = 0) 
             shift_start_hour=start, shift_end_hour=end, available=available, password_hash=password_hash,
         )
         db.add(staff[key])
+    # Journey B (time-based routing): Wei's APAC shift starts 3h after seeding, so he is
+    # off shift during the demo and APAC tickets follow the sun to another region.
+    staff["a15"].shift_start_hour = (now.hour + 3) % 24
+    staff["a15"].shift_end_hour = (now.hour + 11) % 24
+    db.add(RoutingConfig(id=1, **DEFAULT_WEIGHTS, updated_by_label="default"))
     db.flush()
 
     sky, glo, nor, lot = agencies["ME"], agencies["IN"], agencies["EU"], agencies["APAC"]
@@ -303,6 +309,20 @@ def seed(db: Session, bulk: int, now: datetime | None = None, history: int = 0) 
         created_at=now - 30 * timedelta(minutes=1), status="new", assignee=None,
     )
 
+    # ---------------- Journey B: urgent ticket waiting in triage ----------------
+    # Auto-route picks Priya (India region + P1 skill) over Rohan (India, no P1 skill).
+    # Mark Priya unavailable and re-route: it goes to Rohan, and the reason says why.
+    b_b = _booking(db, "5520660", glo, rng, now + 5 * H, now - 1 * D)
+    b_b.hotel_name, b_b.city, b_b.hotel_tz, b_b.supplier_name = (
+        "Marine Lights Hotel", "Mumbai", "Asia/Kolkata", "Meridian Supply Co",
+    )
+    _ticket(
+        db, agency=glo, requester=requesters["IN"], booking=b_b, intent="supplier_no_show", priority="P1",
+        title="Guest refused check-in: hotel says it is overbooked",
+        description="Family of four at the Marine Lights front desk. The hotel says it is overbooked and is refusing check-in. Need a solution now.",
+        created_at=now - 10 * timedelta(minutes=1), status="new", assignee=None,
+    )
+
     # ---------------- Journey C: supplier thread survives a transfer ----------------
     contacts = _contacts(db)
     b_c = _booking(db, "4472610", sky, rng, now + 20 * H, now + 8 * H)
@@ -413,7 +433,7 @@ def reset() -> None:
     with admin_session() as db:
         db.execute(
             text(
-                "TRUNCATE backlog_items, contacts, side_thread_messages, side_thread_participants, side_threads, comments, "
+                "TRUNCATE routing_config, backlog_items, contacts, side_thread_messages, side_thread_participants, side_threads, comments, "
                 "timeline_events, ticket_links, tickets, bookings, users, agencies RESTART IDENTITY CASCADE"
             )
         )
