@@ -1,0 +1,51 @@
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { AuthProvider, useAuth } from "./auth";
+import Layout from "./components/Layout";
+import { Loading } from "./components/ui";
+import AgentsPage from "./pages/AgentsPage";
+import LoginPage from "./pages/LoginPage";
+import NewTicketPage from "./pages/NewTicketPage";
+import QueuePage from "./pages/QueuePage";
+import TicketPage from "./pages/TicketPage";
+import type { Role } from "./types";
+
+const HOME: Record<Role, string> = {
+  requester: "/queue/all",
+  agent: "/queue/mine",
+  em: "/queue/escalations",
+  lead: "/queue/open",
+};
+
+function AppRoutes() {
+  const { user, ready } = useAuth();
+  if (!ready) return <Loading label="Starting OpsDesk…" />;
+  if (!user) {
+    return (
+      <Routes>
+        <Route path="*" element={<LoginPage />} />
+      </Routes>
+    );
+  }
+  return (
+    <Routes>
+      <Route element={<Layout />}>
+        <Route path="/" element={<Navigate to={HOME[user.role]} replace />} />
+        <Route path="/queue/:view" element={<QueuePage />} />
+        <Route path="/tickets/:id" element={<TicketPage />} />
+        <Route path="/new" element={<NewTicketPage />} />
+        <Route path="/agents" element={<AgentsPage />} />
+        <Route path="*" element={<Navigate to={HOME[user.role]} replace />} />
+      </Route>
+    </Routes>
+  );
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <BrowserRouter>
+        <AppRoutes />
+      </BrowserRouter>
+    </AuthProvider>
+  );
+}

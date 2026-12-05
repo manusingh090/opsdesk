@@ -1,0 +1,114 @@
+"""Case graph (Problem 1): tickets linked by TBOH, agency and intent.
+
+Conservative by design:
+  * exact TBOH match within the same agency  -> linked automatically
+  * same agency + same intent within 14 days -> only *suggested*; an agent confirms
+Links never cross agencies.
+"""
+
+from collections import deque
+from datetime import timedelta
+
+from sqlalchemy import or_, select
+from sqlalchemy.orm import Session
+
+from ..models import Ticket, TicketLink
+from .intent_data import INTENTS
+
+SUGGEST_WINDOW = timedelta(days=14)
+MAX_SUGGESTIONS = 3
+CASE_STATUSES = ("auto", "confirmed")
+
+
+def _pair(x: int, y: int) -> tuple[int, int]:
+    return (x, y) if x < y else (y, x)
+
+
+def existing_partner_ids(db: Session, ticket_id: int) -> set[int]:
+    rows = db.execute(
+        select(TicketLink.a_id, TicketLink.b_id).where(
+            or_(TicketLink.a_id == ticket_id, TicketLink.b_id == ticket_id)
+        )
+    ).all()
+    return {b if a == ticket_id else a for a, b in rows}
+
+
+def add_link(db: Session, t1: Ticket, t2: Ticket, kind: str, status: str, reason: str) -> TicketLink:
+    if t1.agency_id != t2.agency_id:
+        raise ValueError("Tickets from different agencies cannot be linked")
+    a, b = _pair(t1.id, t2.id)
+    link = TicketLink(agency_id=t1.agency_id, a_id=a, b_id=b, kind=kind, status=status, reason=reason)
+    db.add(link)
+    return link
+
+
+def link_on_create(db: Session, ticket: Ticket) -> tuple[list[Ticket], list[Ticket]]:
+    """Returns (auto-linked tickets, suggested tickets)."""
+    already = existing_partner_ids(db, ticket.id)
+    auto: list[Ticket] = []
+    if ticket.tboh:
+        auto = list(
+            db.scalars(
+                select(Ticket)
+                .where(
+                    Ticket.agency_id == ticket.agency_id,
+                    Ticket.tboh == ticket.tboh,
+                    Ticket.id != ticket.id,
+                )
+                .order_by(Ticket.created_at)
+            )
+        )
+        for other in auto:
+            if other.id not in already:
+                add_link(db, ticket, other, "tboh", "auto", f"Same TBOH {ticket.tboh}")
+                already.add(other.id)
+
+    suggested: list[Ticket] = []
+    if ticket.intent:
+        stmt = (
+            select(Ticket)
+            .where(
+                Ticket.agency_id == ticket.agency_id,
+                Ticket.intent == ticket.intent,
+                Ticket.id != ticket.id,
+                Ticket.created_at >= ticket.created_at - SUGGEST_WINDOW,
+            )
+            .order_by(Ticket.created_at.desc())
+            .limit(MAX_SUGGESTIONS + len(already))
+        )
+        if ticket.tboh:
+            stmt = stmt.where(or_(Ticket.tboh.is_(None), Ticket.tboh != ticket.tboh))
+        for other in db.scalars(stmt):
+            if other.id in already or len(suggested) >= MAX_SUGGESTIONS:
+                continue
+            add_link(
+                db,
+                ticket,
+                other,
+                "intent",
+                "suggested",
+                f"Same agency and intent ({INTENTS.get(ticket.intent, ticket.intent)}) within 14 days",
+            )
+            already.add(other.id)
+            suggested.append(other)
+    return auto, suggested
+
+
+def case_ticket_ids(db: Session, ticket_id: int) -> set[int]:
+    """All tickets connected to ``ticket_id`` through auto or confirmed links."""
+    seen = {ticket_id}
+    queue = deque([ticket_id])
+    while queue:
+        current = queue.popleft()
+        rows = db.execute(
+            select(TicketLink.a_id, TicketLink.b_id).where(
+                TicketLink.status.in_(CASE_STATUSES),
+                or_(TicketLink.a_id == current, TicketLink.b_id == current),
+            )
+        ).all()
+        for a, b in rows:
+            other = b if a == current else a
+            if other not in seen:
+                seen.add(other)
+                queue.append(other)
+    return seen

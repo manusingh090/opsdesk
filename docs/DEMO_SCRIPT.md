@@ -1,0 +1,46 @@
+# OpsDesk demo script (Journeys A and D, about 3 minutes)
+
+Before you present, reseed so every clock is fresh:
+
+```powershell
+docker compose exec api python -m app.seed --reset
+```
+
+Wait 30 seconds after reseeding so the SLA monitor has auto-escalated the breached Northwind ticket. Open http://localhost:8080. Password for every account: the `OPSDESK_DEMO_PASSWORD` value (default `opsdesk-demo`).
+
+---
+
+## Journey A: one refund, three contacts (Problem 1, plus routing from Problem 2), about 90 seconds
+
+**Say:** "Skyline Travels in Dubai cancelled a booking. They asked for the refund four days ago; the ticket was closed too early. They followed up this morning. Now they're writing a third time."
+
+1. Sign in as **Skyline Travels** (`ops@skyline.demo`). Point out the agency sees only its own tickets.
+2. **New ticket.** Enter TBOH **4471882** and tab out: hotel, supplier, check-in tomorrow and LCD fill in from the booking.
+3. Subject: *Refund not received for cancelled stay*. Description: *Third time asking: the refund is still not credited and the guest was due to check in tomorrow.* Priority **P1**.
+   - The intent box already says **Auto-detect: Refund delay (~89%)**. Leave it on auto.
+4. **Create ticket.** The agency sees the **linked case: 3**, both earlier contacts, and a clean public timeline with no internal routing detail.
+5. Sign out; sign in as **Aisha Khan (Agent 07)** (`agent07@opsdesk.demo`). Open the new ticket (top of **My queue**).
+6. Point out:
+   - **Ownership → Why · 0.97:** *Middle East region · P1 skill · load 1/8 · owns #…*. "It came back to the agent who already owns this case, and the reason is on screen."
+   - **Linked case:** the two earlier tickets on the same TBOH, linked automatically, with no third-party app.
+   - **Suggested:** other Skyline refund tickets on different bookings. "Exact TBOH matches link automatically; looser matches are only suggested. Click **Link** or **Dismiss**."
+   - **Timeline:** classified, auto-linked, SLA set, routed, all internal and timestamped.
+
+## Journey D: travel clock and escalation (Problem 4), about 90 seconds
+
+**Say:** "A Globetrek guest lands in three hours and the hotel says it has no booking."
+
+1. Sign in as **Rohan Mehta (Agent 03)** (`agent03@opsdesk.demo`). Open **SLA at risk** (amber count in the sidebar).
+2. Open **Hotel cannot find booking, guest arriving tonight** (TBOH 5520417).
+   - **Travel clock:** about *1h left · at risk*, basis **check-in − 2h**. "A generic P2 SLA would give us 8 hours, which is after the guest is standing at reception."
+3. **Escalate to Escalation Manager** → reason *Guest lands in 3h; supplier has not reconfirmed* → **Escalate**. Ownership moves to **Daniel Ortiz (EM)** and the reason shows in red.
+4. Sign in as **Daniel Ortiz** (`em.global@opsdesk.demo`). The **Escalation queue** shows:
+   - the ticket just escalated, and
+   - **Change guest name before the last cancellation date** (Northwind), **auto-escalated by the SLA monitor**: its LCD − 2h deadline passed. Open it and show the timeline line *Auto-escalated … SLA breached*.
+5. Optional: on the Globetrek ticket, **Return to agent queue** with a note. Ownership goes back to Rohan.
+
+## Optional extras (30 seconds each)
+
+- **Agency isolation:** as Skyline, search TBOH 5520417 (Globetrek's booking); it doesn't exist for them. Isolation is enforced by Postgres row-level security, not just the UI.
+- **Internal notes:** as an agent, add an *Internal note*; sign in as the agency and it isn't there.
+- **Routing reacts to availability:** as the lead (`lead@opsdesk.demo`), **Team** → mark Aisha unavailable → on a Skyline ticket click **Auto-route**; it goes to Priya with the new reason.

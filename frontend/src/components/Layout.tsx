@@ -1,0 +1,87 @@
+import { NavLink, Outlet } from "react-router-dom";
+import { useApi } from "../api";
+import { useAuth } from "../auth";
+import type { Role } from "../types";
+
+interface NavItem {
+  to: string;
+  label: string;
+  stat?: string;
+}
+
+const NAV: Record<Role, NavItem[]> = {
+  requester: [
+    { to: "/queue/all", label: "Our tickets", stat: "open" },
+    { to: "/new", label: "New ticket" },
+  ],
+  agent: [
+    { to: "/queue/mine", label: "My queue", stat: "mine" },
+    { to: "/queue/triage", label: "Triage", stat: "triage" },
+    { to: "/queue/at_risk", label: "SLA at risk", stat: "at_risk" },
+    { to: "/queue/open", label: "All open", stat: "open" },
+    { to: "/queue/escalations", label: "Escalations", stat: "escalations" },
+    { to: "/new", label: "New ticket" },
+  ],
+  em: [
+    { to: "/queue/escalations", label: "Escalation queue", stat: "escalations" },
+    { to: "/queue/at_risk", label: "SLA at risk", stat: "at_risk" },
+    { to: "/queue/open", label: "All open", stat: "open" },
+    { to: "/agents", label: "Team" },
+  ],
+  lead: [
+    { to: "/queue/open", label: "All open", stat: "open" },
+    { to: "/queue/triage", label: "Triage", stat: "triage" },
+    { to: "/queue/at_risk", label: "SLA at risk", stat: "at_risk" },
+    { to: "/queue/escalations", label: "Escalations", stat: "escalations" },
+    { to: "/queue/all", label: "All tickets", stat: "all" },
+    { to: "/agents", label: "Team" },
+  ],
+};
+
+const ROLE_LABEL: Record<Role, string> = {
+  requester: "Agency",
+  agent: "Ops agent",
+  em: "Escalation Manager",
+  lead: "Ops lead",
+};
+
+export default function Layout() {
+  const { user, logout } = useAuth();
+  const stats = useApi<Record<string, number>>("/stats", 15000);
+  if (!user) return null;
+
+  return (
+    <div className="shell">
+      <aside className="sidebar">
+        <div className="brand">
+          Ops<span>Desk</span>
+        </div>
+        <nav>
+          {NAV[user.role].map((item) => (
+            <NavLink key={item.to} to={item.to} className={({ isActive }) => (isActive ? "nav active" : "nav")}>
+              <span>{item.label}</span>
+              {item.stat && stats.data && (
+                <span className={`count ${item.stat === "at_risk" && stats.data.at_risk ? "count-warn" : ""}`}>
+                  {stats.data[item.stat]}
+                </span>
+              )}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="whoami">
+          <div className="who-name">{user.name}</div>
+          <div className="who-role">
+            {ROLE_LABEL[user.role]}
+            {user.agency_name ? ` · ${user.agency_name}` : ""}
+          </div>
+          <button className="btn btn-ghost btn-small" onClick={logout}>
+            Sign out
+          </button>
+        </div>
+      </aside>
+      <main className="main">
+        <Outlet context={{ reloadStats: stats.reload }} />
+      </main>
+    </div>
+  );
+}

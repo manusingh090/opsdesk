@@ -1,0 +1,167 @@
+# OpsDesk
+
+**Context-first operations ticketing for TBO's B2B travel desk.** Team Cache Me, TBO Hackathon 2026 (Zendesk problem statement).
+
+Three contacts about one refund should be one case, not three tickets. OpsDesk links tickets by agency, TBOH and intent; routes them with a visible reason; sets SLAs from check-in and LCD; and escalates to Escalation Managers as a first-class action.
+
+> Status: scaffold + Journeys **A** (context & linkage) and **D** (travel-aware SLA & escalation) working end to end. Journeys B, C and E are partly in place (see the checklist).
+
+## Quick start
+
+Needs Docker Desktop.
+
+```powershell
+Copy-Item .env.example .env   # then replace every change-me value
+```
+
+```powershell
+docker compose up -d --build
+```
+
+Open http://localhost:8080. The API is on http://localhost:8000 (OpenAPI docs at `/docs`).
+
+The database seeds itself on first start. To reset the demo (timestamps are relative to "now", so reseed before presenting):
+
+```powershell
+docker compose exec api python -m app.seed --reset
+```
+
+## Demo accounts
+
+Every account uses the password in `OPSDESK_DEMO_PASSWORD` (default in `.env.example`: `opsdesk-demo`). The login page lists them.
+
+| Role | Email | Notes |
+|---|---|---|
+| Agency | `ops@skyline.demo` | Skyline Travels, Dubai (Journey A) |
+| Agency | `desk@globetrek.demo` | Globetrek Holidays, Mumbai |
+| Agency | `help@northwind.demo` | Northwind Journeys, London |
+| Agency | `team@lotus.demo` | Lotus Trails, Singapore |
+| Ops agent | `agent07@opsdesk.demo` | Aisha Khan, Middle East, all priorities |
+| Ops agent | `agent22@opsdesk.demo` | Priya Nair, Middle East + India, capacity 4 |
+| Ops agent | `agent19@opsdesk.demo` | Omar Farouk, marked unavailable (routing skips him) |
+| Ops agent | `agent03@opsdesk.demo` | Rohan Mehta, India (Journey D) |
+| Ops agent | `agent11@opsdesk.demo` | Clara Jensen, Europe |
+| Ops agent | `agent15@opsdesk.demo` | Wei Lim, Asia Pacific |
+| Escalation Manager | `em.dubai@opsdesk.demo` | Layla Haddad, Middle East |
+| Escalation Manager | `em.global@opsdesk.demo` | Daniel Ortiz, India / Europe / APAC / Americas |
+| Ops lead | `lead@opsdesk.demo` | Sara Kapoor |
+
+Demo script: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
+
+## Feature checklist (mapped to the brief)
+
+| Brief | Feature | Status |
+|---|---|---|
+| **P1 / MVP-1** | Tickets with title, description, agency, TBOH, priority, intent, check-in, LCD | ✅ |
+| P1 | TBOH lookup enriches hotel, supplier, check-in, LCD, hotel time zone (mock TBO Booking API) | ✅ |
+| P1 | Exact TBOH match within an agency → auto-linked; linked case shown on the ticket | ✅ |
+| P1 | Same agency + intent within 14 days → *suggested* link; agent confirms or dismisses | ✅ |
+| P1 | Intent taxonomy (8 intents): manual select + ML auto-suggest (live while typing) | ✅ |
+| P1 | Status flow New → Open → Pending → Resolved → Closed, Escalated branch | ✅ |
+| P1 | Activity timeline: status, assignment, links, intent, SLA, escalations | ✅ |
+| **P2 / MVP-2** | Assign / reassign / unassign; auto-route on create and on demand | ✅ |
+| P2 | Routing on region + priority skill + load + linked-case owner, gated by shift window and availability | ✅ |
+| P2 | Routing reason and score on the ticket and timeline | ✅ |
+| P2 | Views: triage, my queue, by region, by intent, linked case, at risk | ✅ |
+| P2 | Team page: toggle availability and watch routing change | ✅ |
+| **P3 / MVP-3** | Internal notes vs external replies (DB-enforced: agencies never receive internal notes) | ✅ |
+| P3 | Supplier side conversations with thread-owned recipients that survive transfer | 🟡 schema + RLS in place, API/UI next (Journey C) |
+| **P4 / MVP-4** | Travel clock: `due = min(created + target[priority], check-in − 2h, LCD − 2h)` | ✅ |
+| P4 | At-risk (70% elapsed or < 2h left) and breached flags in every queue, live countdown | ✅ |
+| P4 | One-click escalate to an Escalation Manager (region-matched, least loaded); EM queue; return to agent | ✅ |
+| P4 | SLA monitor auto-escalates breaches every 30s | ✅ |
+| **P5 / MVP-5** | Theme tag on every ticket (from intent); 300 seeded historical tickets | 🟡 tags stored; Insights view next (Journey E) |
+| P5 | Agent intent corrections logged (`intent_corrected`) as retraining data | ✅ logged; retraining loop next |
+| **P6 / MVP-6** | Durable Postgres storage; refresh never wipes the queue | ✅ |
+| P6 | Uncapped streamed export, near-realtime sync | 🟡 next (Journey E); queues poll every 15s today |
+| **MVP-7** | Roles: requester, agent, Escalation Manager, lead | ✅ |
+| MVP-7 | Strict agency isolation in Postgres row-level security (FORCE RLS), not just app code | ✅ |
+
+## Architecture
+
+```
+React + TypeScript (Vite)  ──/api──►  FastAPI  ──►  PostgreSQL 16 (+ pgvector)
+                                        │              row-level security on agency_id
+                                        ├─ pipeline: enrich → classify → link → travel clock → route
+                                        ├─ SLA monitor (background task, auto-escalates breaches)
+                                        └─ intent model: TF-IDF (word + char) → logistic regression
+```
+
+- **Least privilege.** The API connects as `opsdesk_app` (no superuser, no BYPASSRLS). At the start of every transaction it sets `app.role` and `app.agency_id`; policies on all 10 tables read them. With no context, the role sees nothing. The owner account is only used for schema setup and seeding.
+- **Agency-visible vs internal.** Agencies see only public timeline events and external replies, enforced by the same policies. Routing reasons are internal.
+- **The pipeline runs in a system context** after the agency's insert commits, because it writes internal records (routing reasons, link suggestions). Every pipeline query filters on the ticket's own agency, and links refuse to cross agencies.
+- **Routing is a transparent weighted score, not a model:** `0.35·region + 0.25·priority skill + 0.25·(1 − load/cap) + 0.15·owns linked case`, over on-shift agents under capacity.
+- **Intent model** trains in under a second at startup on synthetic labelled examples (`backend/app/services/intent_data.py`). It is applied automatically at confidence ≥ 0.45; below that the ticket is flagged "needs review".
+
+### Differences from the pitch deck (on purpose, for the 48-hour build)
+
+| Deck | Now | Why |
+|---|---|---|
+| Valkey for cache / queues | Postgres only | One less moving part; Postgres handles the load at demo scale |
+| WebSocket live updates | 15s polling | Same user-visible effect for the demo; WebSocket is a drop-in later |
+| pgvector semantic link suggestions | Extension installed; suggestions use agency + intent | Rules are explainable and enough for Journey A; embeddings are a stretch |
+
+## Assumptions
+
+- Demo login with signed JWTs; production would use TBO's identity provider.
+- Single TBO organisation; agencies isolated from each other by RLS.
+- Agent availability and shift windows (UTC) are simulated and editable on the Team page.
+- Intent model is lightweight ML on synthetic data; corrections are captured for retraining.
+- TBO Booking API is mocked by the `bookings` table.
+- The SLA clock keeps running while a ticket is Pending (no pause rules yet).
+- Retention (proposed): Postgres is the system of record; closed cases archived to object storage after 12 months and still exportable. Not implemented yet.
+
+## Security basics
+
+- No secrets in code: all come from `.env` (git-ignored). `.env.example` has placeholders only.
+- Input validated by Pydantic (lengths, TBOH format, known intents, enum values).
+- Passwords hashed with PBKDF2-SHA256 (210k iterations); constant-time comparison; same work for unknown emails.
+- Role checks on every write endpoint, plus database-level isolation.
+- API container runs as a non-root user.
+
+## Tests
+
+```powershell
+cd backend; .venv\Scripts\python -m pytest -q tests
+```
+
+Unit tests cover the travel clock, routing score and intent classifier. `tests/test_journeys.py` drives Journeys A and D, agency isolation and internal-note hiding over HTTP. Set `OPSDESK_TEST_API` to a freshly seeded API, for example `http://localhost:8080`.
+
+## Local development (without the API container)
+
+```powershell
+docker compose up -d db
+```
+
+```powershell
+cd backend; uv venv .venv; $env:UV_LINK_MODE="copy"; uv pip install --python .venv -r requirements-dev.txt; .venv\Scripts\python -m uvicorn app.main:app --reload --port 8000
+```
+
+```powershell
+cd frontend; npm install; npm run dev
+```
+
+Then open http://localhost:5173. (`UV_LINK_MODE=copy` is needed when the repo is inside OneDrive.)
+
+## Project layout
+
+```
+backend/app/
+  main.py            FastAPI app, startup (schema, seed, SLA monitor)
+  schema.py          tables, app role, grants, RLS policies
+  auth.py            demo login, JWT, role guards, RLS-scoped DB session
+  routers/           auth, core (meta, bookings, agents, stats), tickets
+  services/          sla, routing, intent, linkage, escalation, pipeline, timeline
+  seed.py            synthetic data built around the demo journeys
+frontend/src/
+  pages/             Login, Queue, Ticket, New ticket, Team
+  components/        Layout, shared UI (SLA badge, pills, loading/empty/error states)
+```
+
+## AI tools used
+
+- **Claude Code** (Anthropic): scaffolding, backend and frontend implementation, tests. *(Team: add any others you use and what for.)*
+
+## Licences
+
+All dependencies allow commercial use: React, React Router, Vite (MIT); TypeScript (Apache-2.0); FastAPI, Pydantic, SQLAlchemy, PyJWT, Uvicorn (MIT / BSD); psycopg (LGPL-3.0); scikit-learn (BSD-3); PostgreSQL (PostgreSQL licence); pgvector (PostgreSQL licence); nginx (BSD-2).

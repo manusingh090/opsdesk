@@ -1,0 +1,211 @@
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field, field_validator
+
+from .services.intent_data import INTENTS
+
+Priority = Literal["P1", "P2", "P3", "P4"]
+Status = Literal["new", "open", "pending", "escalated", "resolved", "closed"]
+
+
+# ---- auth ----
+class LoginIn(BaseModel):
+    email: str = Field(min_length=3, max_length=200)
+    password: str = Field(min_length=1, max_length=200)
+
+
+class UserOut(BaseModel):
+    id: int
+    name: str
+    email: str
+    role: str
+    agency_id: int | None
+    agency_name: str | None = None
+
+
+class TokenOut(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    user: UserOut
+
+
+class DemoAccount(BaseModel):
+    email: str
+    name: str
+    role: str
+    agency_name: str | None
+
+
+# ---- tickets ----
+class TicketCreate(BaseModel):
+    title: str = Field(min_length=3, max_length=200)
+    description: str = Field(min_length=1, max_length=5000)
+    tboh: str | None = Field(None, pattern=r"^\d{5,12}$")
+    priority: Priority = "P3"
+    intent: str | None = None
+    check_in: datetime | None = None
+    lcd: datetime | None = None
+    agency_id: int | None = None  # staff creating on behalf of an agency
+
+    @field_validator("intent")
+    @classmethod
+    def known_intent(cls, v: str | None) -> str | None:
+        if v is not None and v not in INTENTS:
+            raise ValueError("Unknown intent")
+        return v
+
+    @field_validator("title", "description")
+    @classmethod
+    def strip(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("Must not be blank")
+        return v
+
+
+class TicketPatch(BaseModel):
+    status: Status | None = None
+    priority: Priority | None = None
+    intent: str | None = None
+
+    @field_validator("intent")
+    @classmethod
+    def known_intent(cls, v: str | None) -> str | None:
+        if v is not None and v not in INTENTS:
+            raise ValueError("Unknown intent")
+        return v
+
+
+class AssignIn(BaseModel):
+    assignee_id: int | None
+
+
+class EscalateIn(BaseModel):
+    reason: str = Field(min_length=3, max_length=1000)
+
+
+class DeescalateIn(BaseModel):
+    note: str = Field(min_length=3, max_length=1000)
+
+
+class CommentIn(BaseModel):
+    body: str = Field(min_length=1, max_length=5000)
+    visibility: Literal["external", "internal"] = "external"
+
+
+class LinkIn(BaseModel):
+    target_id: int
+
+
+class LinkAction(BaseModel):
+    action: Literal["confirm", "dismiss"]
+
+
+class IntentSuggestIn(BaseModel):
+    text: str = Field(min_length=1, max_length=5000)
+
+
+class AgentPatch(BaseModel):
+    available: bool
+
+
+# ---- responses ----
+class SlaOut(BaseModel):
+    due_at: datetime | None
+    basis: str | None
+    state: str
+    remaining_seconds: int | None
+    elapsed_fraction: float | None
+
+
+class TicketSummary(BaseModel):
+    id: int
+    title: str
+    agency_id: int
+    agency_name: str
+    tboh: str | None
+    region: str
+    priority: str
+    intent: str | None
+    intent_label: str | None
+    status: str
+    assignee_id: int | None
+    assignee_name: str | None
+    check_in: datetime | None
+    created_at: datetime
+    updated_at: datetime
+    sla: SlaOut
+
+
+class TicketPage(BaseModel):
+    items: list[TicketSummary]
+    total: int
+
+
+class LinkedTicket(BaseModel):
+    id: int
+    title: str
+    status: str
+    intent_label: str | None
+    created_at: datetime
+    assignee_name: str | None
+
+
+class SuggestedLink(BaseModel):
+    link_id: int
+    ticket: LinkedTicket
+    reason: str
+
+
+class EventOut(BaseModel):
+    id: int
+    at: datetime
+    kind: str
+    summary: str
+    actor_label: str
+    public: bool
+
+
+class CommentOut(BaseModel):
+    id: int
+    at: datetime
+    author_label: str
+    visibility: str
+    body: str
+
+
+class TicketDetail(TicketSummary):
+    description: str
+    hotel_name: str | None
+    supplier_name: str | None
+    lcd: datetime | None
+    hotel_tz: str | None
+    intent_confidence: float | None
+    intent_source: str | None
+    themes: list[str]
+    requester_name: str | None
+    routing_score: float | None = None
+    routing_reason: str | None = None
+    escalated_at: datetime | None = None
+    escalation_reason: str | None = None
+    case: list[LinkedTicket]
+    suggested_links: list[SuggestedLink]
+    timeline: list[EventOut]
+    comments: list[CommentOut]
+    allowed_transitions: list[str]
+    can_escalate: bool
+    can_deescalate: bool
+
+
+class AgentOut(BaseModel):
+    id: int
+    name: str
+    role: str
+    regions: list[str]
+    priority_skills: list[str]
+    capacity: int
+    load: int
+    available: bool
+    on_shift: bool
+    shift: str

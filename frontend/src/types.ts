@@ -1,0 +1,101 @@
+export type Role = "requester" | "agent" | "em" | "lead";
+
+export interface User {
+  id: number;
+  name: string;
+  email: string;
+  role: Role;
+  agency_id: number | null;
+  agency_name: string | null;
+}
+
+export interface Sla {
+  due_at: string | null;
+  basis: string | null;
+  state: "on_track" | "at_risk" | "breached" | "met" | "missed" | "none";
+  remaining_seconds: number | null;
+  elapsed_fraction: number | null;
+}
+
+export interface TicketSummary {
+  id: number;
+  title: string;
+  agency_id: number;
+  agency_name: string;
+  tboh: string | null;
+  region: string;
+  priority: string;
+  intent: string | null;
+  intent_label: string | null;
+  status: string;
+  assignee_id: number | null;
+  assignee_name: string | null;
+  check_in: string | null;
+  created_at: string;
+  updated_at: string;
+  sla: Sla;
+}
+
+export interface LinkedTicket {
+  id: number;
+  title: string;
+  status: string;
+  intent_label: string | null;
+  created_at: string;
+  assignee_name: string | null;
+}
+
+export interface TicketDetail extends TicketSummary {
+  description: string;
+  hotel_name: string | null;
+  supplier_name: string | null;
+  lcd: string | null;
+  hotel_tz: string | null;
+  intent_confidence: number | null;
+  intent_source: string | null;
+  themes: string[];
+  requester_name: string | null;
+  routing_score: number | null;
+  routing_reason: string | null;
+  escalated_at: string | null;
+  escalation_reason: string | null;
+  case: LinkedTicket[];
+  suggested_links: { link_id: number; ticket: LinkedTicket; reason: string }[];
+  timeline: { id: number; at: string; kind: string; summary: string; actor_label: string; public: boolean }[];
+  comments: { id: number; at: string; author_label: string; visibility: "external" | "internal"; body: string }[];
+  allowed_transitions: string[];
+  can_escalate: boolean;
+  can_deescalate: boolean;
+}
+
+export interface Meta {
+  intents: { key: string; label: string }[];
+  priorities: string[];
+  statuses: string[];
+  regions: { code: string; label: string }[];
+  sla: { at_risk_elapsed: number; at_risk_remaining_seconds: number };
+}
+
+export interface Booking {
+  tboh: string;
+  hotel_name: string;
+  city: string;
+  supplier_name: string;
+  check_in: string;
+  lcd: string | null;
+  hotel_tz: string;
+  status: string;
+}
+
+export interface Agent {
+  id: number;
+  name: string;
+  role: string;
+  regions: string[];
+  priority_skills: string[];
+  capacity: number;
+  load: number;
+  available: boolean;
+  on_shift: boolean;
+  shift: string;
+}

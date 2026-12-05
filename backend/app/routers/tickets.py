@@ -1,0 +1,323 @@
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import func, or_, select
+from sqlalchemy.orm import Session, selectinload
+
+from ..auth import Principal, get_db, get_principal, require_roles, require_staff
+from ..db import SYSTEM, session_for, utcnow
+from ..models import ACTIVE_STATUSES, WORKABLE_STATUSES, Agency, Booking, Comment, Ticket, TicketLink, User
+from ..schemas import (
+    AssignIn,
+    CommentIn,
+    DeescalateIn,
+    EscalateIn,
+    LinkAction,
+    LinkIn,
+    TicketCreate,
+    TicketDetail,
+    TicketPage,
+    TicketPatch,
+)
+from ..services import escalation, linkage, pipeline, routing
+from ..services.intent_data import INTENTS, THEMES
+from ..services.sla import AT_RISK_ELAPSED, AT_RISK_REMAINING
+from ..services.timeline import add_event
+from ..views import allowed_transitions, detail, summary
+
+router = APIRouter(prefix="/api/tickets", tags=["tickets"])
+
+View = Literal["triage", "mine", "open", "at_risk", "escalations", "all"]
+
+
+def _load(db: Session, ticket_id: int) -> Ticket:
+    t = db.scalar(
+        select(Ticket)
+        .options(selectinload(Ticket.agency), selectinload(Ticket.assignee), selectinload(Ticket.requester))
+        .where(Ticket.id == ticket_id)
+    )
+    if t is None:  # also what another agency's ticket looks like under RLS
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Ticket not found")
+    return t
+
+
+def _detail(db: Session, p: Principal, ticket_id: int) -> TicketDetail:
+    db.expire_all()
+    return detail(db, p, _load(db, ticket_id), utcnow())
+
+
+@router.get("", response_model=TicketPage)
+def list_tickets(
+    view: View = "open",
+    region: str | None = Query(None, max_length=8),
+    intent: str | None = Query(None, max_length=40),
+    priority: str | None = Query(None, max_length=2),
+    status_: str | None = Query(None, alias="status", max_length=12),
+    tboh: str | None = Query(None, max_length=20),
+    q: str | None = Query(None, max_length=100),
+    limit: int = Query(100, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+    p: Principal = Depends(get_principal),
+    db: Session = Depends(get_db),
+) -> TicketPage:
+    now = utcnow()
+    conds = []
+    if not p.is_staff:
+        view = "all"  # RLS already limits agencies to their own tickets
+    if view == "triage":
+        conds += [Ticket.assignee_id.is_(None), Ticket.status.in_(WORKABLE_STATUSES)]
+    elif view == "mine":
+        conds += [Ticket.assignee_id == p.user_id, Ticket.status.in_(ACTIVE_STATUSES)]
+    elif view == "open":
+        conds.append(Ticket.status.in_(ACTIVE_STATUSES))
+    elif view == "at_risk":
+        conds += [
+            Ticket.status.in_(WORKABLE_STATUSES),
+            or_(
+                Ticket.sla_due_at < now + AT_RISK_REMAINING,
+                (now - Ticket.created_at) >= (Ticket.sla_due_at - Ticket.created_at) * AT_RISK_ELAPSED,
+            ),
+        ]
+    elif view == "escalations":
+        conds.append(Ticket.status == "escalated")
+    if region:
+        conds.append(Ticket.region == region)
+    if intent:
+        conds.append(Ticket.intent == intent)
+    if priority:
+        conds.append(Ticket.priority == priority)
+    if status_:
+        conds.append(Ticket.status == status_)
+    if tboh:
+        conds.append(Ticket.tboh == tboh)
+    if q:
+        escaped = q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        conds.append(or_(Ticket.title.ilike(f"%{escaped}%"), Ticket.tboh == q.strip()))
+
+    total = db.scalar(select(func.count(Ticket.id)).where(*conds)) or 0
+    order = (
+        (Ticket.created_at.desc(),)
+        if view == "all"
+        else (Ticket.sla_due_at.asc().nulls_last(), Ticket.id)  # most urgent first, not FIFO
+    )
+    rows = db.scalars(
+        select(Ticket)
+        .options(selectinload(Ticket.agency), selectinload(Ticket.assignee))
+        .where(*conds)
+        .order_by(*order)
+        .limit(limit)
+        .offset(offset)
+    ).all()
+    return TicketPage(items=[summary(t, now) for t in rows], total=total)
+
+
+@router.post("", response_model=TicketDetail, status_code=status.HTTP_201_CREATED)
+def create_ticket(body: TicketCreate, p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> TicketDetail:
+    if p.role == "requester":
+        agency_id = p.agency_id
+    elif p.is_staff:
+        if body.agency_id is None:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Choose the agency this ticket is for")
+        agency_id = body.agency_id
+    else:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Your role cannot create tickets")
+
+    agency = db.get(Agency, agency_id)
+    if agency is None:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Unknown agency")
+
+    # 2. Enrich from the booking. RLS hides other agencies' bookings, so a foreign TBOH is "unknown".
+    booking = None
+    if body.tboh:
+        booking = db.get(Booking, body.tboh)
+        if booking is None or booking.agency_id != agency_id:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"TBOH {body.tboh} not found for this agency")
+
+    now = utcnow()
+    t = Ticket(
+        agency_id=agency_id,
+        requester_id=p.user_id if p.role == "requester" else None,
+        title=body.title,
+        description=body.description,
+        tboh=body.tboh,
+        hotel_name=booking.hotel_name if booking else None,
+        supplier_name=booking.supplier_name if booking else None,
+        check_in=body.check_in or (booking.check_in if booking else None),
+        lcd=body.lcd or (booking.lcd if booking else None),
+        hotel_tz=booking.hotel_tz if booking else None,
+        region=agency.region,
+        priority=body.priority,
+        intent=body.intent,
+        status="new",
+        created_at=now,
+        updated_at=now,
+    )
+    db.add(t)
+    db.flush()
+    add_event(db, t, "created", f"Ticket created by {p.name}", actor_label=p.name, actor_id=p.user_id, public=True, at=now)
+    db.commit()
+
+    with session_for(SYSTEM) as sysdb:
+        pipeline.on_ticket_created(sysdb, t.id)
+        sysdb.commit()
+    return _detail(db, p, t.id)
+
+
+@router.get("/{ticket_id}", response_model=TicketDetail)
+def get_ticket(ticket_id: int, p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> TicketDetail:
+    return detail(db, p, _load(db, ticket_id), utcnow())
+
+
+@router.patch("/{ticket_id}", response_model=TicketDetail)
+def update_ticket(
+    ticket_id: int, body: TicketPatch, p: Principal = Depends(require_staff), db: Session = Depends(get_db)
+) -> TicketDetail:
+    t = _load(db, ticket_id)
+    actor = {"actor_label": p.name, "actor_id": p.user_id}
+
+    if body.intent is not None and body.intent != t.intent:
+        previous = t.intent
+        add_event(
+            db,
+            t,
+            "intent_corrected",
+            f"Intent changed from {INTENTS.get(previous or '', 'none')} to {INTENTS[body.intent]}",
+            data={"from": previous, "to": body.intent, "model_confidence": t.intent_confidence},
+            **actor,
+        )
+        t.intent, t.intent_source, t.intent_confidence = body.intent, "agent", None
+        t.themes = [THEMES[body.intent]]
+
+    if body.priority is not None and body.priority != t.priority:
+        old = t.priority
+        t.priority = body.priority
+        deadline = pipeline.apply_deadline(t)
+        add_event(
+            db, t, "priority", f"Priority {old} → {t.priority}; SLA now due {deadline.due_at:%d %b %H:%M} UTC ({deadline.basis})", **actor
+        )
+
+    if body.status is not None and body.status != t.status:
+        if body.status not in allowed_transitions(p, t):
+            raise HTTPException(status.HTTP_409_CONFLICT, f"Cannot move a {t.status} ticket to {body.status}")
+        old = t.status
+        t.status = body.status
+        t.resolved_at = utcnow() if body.status == "resolved" else (t.resolved_at if body.status == "closed" else None)
+        add_event(db, t, "status", f"Status {old} → {t.status}", public=True, **actor)
+
+    db.commit()
+    return _detail(db, p, t.id)
+
+
+@router.post("/{ticket_id}/assign", response_model=TicketDetail)
+def assign(ticket_id: int, body: AssignIn, p: Principal = Depends(require_staff), db: Session = Depends(get_db)) -> TicketDetail:
+    t = _load(db, ticket_id)
+    if t.status not in WORKABLE_STATUSES:
+        raise HTTPException(status.HTTP_409_CONFLICT, f"A {t.status} ticket cannot be reassigned here")
+    if body.assignee_id is None:
+        t.assignee_id = None
+        add_event(db, t, "assigned", f"Unassigned by {p.name}; back to triage", actor_label=p.name, actor_id=p.user_id)
+    else:
+        user = db.get(User, body.assignee_id)
+        if user is None or user.role not in ("agent", "em", "lead"):
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Assignee must be an ops agent")
+        t.assignee_id = user.id
+        if t.status == "new":
+            t.status = "open"
+        who = "themselves" if user.id == p.user_id else user.name
+        add_event(db, t, "assigned", f"Assigned to {who} by {p.name} (manual)", actor_label=p.name, actor_id=p.user_id)
+    db.commit()
+    return _detail(db, p, t.id)
+
+
+@router.post("/{ticket_id}/reroute", response_model=TicketDetail)
+def reroute(ticket_id: int, p: Principal = Depends(require_staff), db: Session = Depends(get_db)) -> TicketDetail:
+    t = _load(db, ticket_id)
+    if t.status not in WORKABLE_STATUSES:
+        raise HTTPException(status.HTTP_409_CONFLICT, f"A {t.status} ticket cannot be rerouted")
+    routing.route_ticket(db, t, linkage.case_ticket_ids(db, t.id), actor_label=f"Router (requested by {p.name})")
+    db.commit()
+    return _detail(db, p, t.id)
+
+
+@router.post("/{ticket_id}/escalate", response_model=TicketDetail)
+def escalate(ticket_id: int, body: EscalateIn, p: Principal = Depends(require_staff), db: Session = Depends(get_db)) -> TicketDetail:
+    t = _load(db, ticket_id)
+    try:
+        escalation.escalate(db, t, reason=body.reason.strip(), actor_label=p.name, actor_id=p.user_id)
+    except escalation.EscalationError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    db.commit()
+    return _detail(db, p, t.id)
+
+
+@router.post("/{ticket_id}/deescalate", response_model=TicketDetail)
+def deescalate(
+    ticket_id: int, body: DeescalateIn, p: Principal = Depends(require_roles("em", "lead")), db: Session = Depends(get_db)
+) -> TicketDetail:
+    t = _load(db, ticket_id)
+    try:
+        escalation.deescalate(db, t, note=body.note.strip(), actor_label=p.name, actor_id=p.user_id)
+    except escalation.EscalationError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    db.commit()
+    return _detail(db, p, t.id)
+
+
+@router.post("/{ticket_id}/comments", response_model=TicketDetail, status_code=status.HTTP_201_CREATED)
+def add_comment(ticket_id: int, body: CommentIn, p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> TicketDetail:
+    t = _load(db, ticket_id)
+    visibility = body.visibility if p.is_staff else "external"
+    db.add(
+        Comment(
+            agency_id=t.agency_id,
+            ticket_id=t.id,
+            author_id=p.user_id,
+            author_label=p.name,
+            visibility=visibility,
+            body=body.body.strip(),
+            created_at=utcnow(),
+        )
+    )
+    if not p.is_staff and t.status == "pending":
+        t.status = "open"
+        add_event(db, t, "status", "Agency replied; status pending → open", actor_label=p.name, actor_id=p.user_id, public=True)
+    elif visibility == "external":
+        add_event(db, t, "reply", f"{p.name} replied", actor_label=p.name, actor_id=p.user_id, public=True)
+    else:
+        add_event(db, t, "note", f"Internal note by {p.name}", actor_label=p.name, actor_id=p.user_id)
+    db.commit()
+    return _detail(db, p, t.id)
+
+
+@router.post("/{ticket_id}/links", response_model=TicketDetail, status_code=status.HTTP_201_CREATED)
+def link_ticket(ticket_id: int, body: LinkIn, p: Principal = Depends(require_staff), db: Session = Depends(get_db)) -> TicketDetail:
+    t = _load(db, ticket_id)
+    other = _load(db, body.target_id)
+    if other.id == t.id:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "A ticket cannot link to itself")
+    if other.agency_id != t.agency_id:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Tickets from different agencies cannot be linked")
+    if other.id in linkage.existing_partner_ids(db, t.id):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Already linked or suggested")
+    linkage.add_link(db, t, other, "manual", "confirmed", f"Linked manually by {p.name}")
+    add_event(db, t, "linked", f"Linked to #{other.id} by {p.name}", actor_label=p.name, actor_id=p.user_id)
+    db.commit()
+    return _detail(db, p, t.id)
+
+
+@router.post("/{ticket_id}/links/{link_id}", response_model=TicketDetail)
+def act_on_link(
+    ticket_id: int, link_id: int, body: LinkAction, p: Principal = Depends(require_staff), db: Session = Depends(get_db)
+) -> TicketDetail:
+    t = _load(db, ticket_id)
+    link = db.get(TicketLink, link_id)
+    if link is None or ticket_id not in (link.a_id, link.b_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Link not found")
+    if link.status != "suggested":
+        raise HTTPException(status.HTTP_409_CONFLICT, "Only suggested links can be confirmed or dismissed")
+    link.status = "confirmed" if body.action == "confirm" else "dismissed"
+    other = link.b_id if link.a_id == ticket_id else link.a_id
+    verb = "Confirmed link to" if body.action == "confirm" else "Dismissed suggested link to"
+    add_event(db, t, "linked", f"{verb} #{other}", actor_label=p.name, actor_id=p.user_id, data={"link_id": link.id})
+    db.commit()
+    return _detail(db, p, t.id)

@@ -1,0 +1,82 @@
+"""Schema setup: tables, the least-privilege app role, grants and row-level security.
+
+Runs as the owner on every API start; every statement is idempotent.
+"""
+
+import logging
+
+from sqlalchemy import make_url, text
+
+from .config import get_settings
+from .db import admin_engine
+from .models import Base
+
+log = logging.getLogger(__name__)
+
+_FUNCTIONS = [
+    """
+    CREATE OR REPLACE FUNCTION app_is_staff() RETURNS boolean LANGUAGE sql STABLE AS $$
+      SELECT coalesce(current_setting('app.role', true), '') IN ('agent', 'em', 'lead', 'system')
+    $$
+    """,
+    """
+    CREATE OR REPLACE FUNCTION app_agency() RETURNS integer LANGUAGE sql STABLE AS $$
+      SELECT nullif(current_setting('app.agency_id', true), '')::integer
+    $$
+    """,
+]
+
+# table -> USING expression. With no WITH CHECK clause, Postgres applies USING to writes too,
+# so a requester can neither read nor write another agency's rows.
+_POLICIES: dict[str, str] = {
+    "agencies": "app_is_staff() OR id = app_agency()",
+    "users": "app_is_staff() OR agency_id = app_agency() OR agency_id IS NULL",
+    "bookings": "app_is_staff() OR agency_id = app_agency()",
+    "tickets": "app_is_staff() OR agency_id = app_agency()",
+    "ticket_links": "app_is_staff() OR agency_id = app_agency()",
+    # Agencies only see public timeline events and external replies, never internal notes.
+    "timeline_events": "app_is_staff() OR (agency_id = app_agency() AND public)",
+    "comments": "app_is_staff() OR (agency_id = app_agency() AND visibility = 'external')",
+    # Supplier side conversations are internal to TBO ops.
+    "side_threads": "app_is_staff()",
+    "side_thread_participants": "app_is_staff()",
+    "side_thread_messages": "app_is_staff()",
+}
+
+
+def _quote_literal(value: str) -> str:
+    return "'" + value.replace("'", "''") + "'"
+
+
+def setup_database() -> None:
+    s = get_settings()
+    app_user = s.db_app_user  # validated against ^[a-z_][a-z0-9_]*$ in Settings
+    engine = admin_engine()
+
+    with engine.begin() as conn:
+        conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))  # for semantic linking (stretch)
+        exists = conn.execute(text("SELECT 1 FROM pg_roles WHERE rolname = :r"), {"r": app_user}).scalar()
+        verb = "ALTER" if exists else "CREATE"
+        conn.execute(
+            text(
+                f'{verb} ROLE "{app_user}" WITH LOGIN NOSUPERUSER NOBYPASSRLS '
+                f"PASSWORD {_quote_literal(s.db_app_password)}"
+            )
+        )
+
+    Base.metadata.create_all(engine)
+
+    with engine.begin() as conn:
+        for fn in _FUNCTIONS:
+            conn.execute(text(fn))
+        db_name = make_url(str(engine.url)).database
+        conn.execute(text(f'GRANT CONNECT ON DATABASE "{db_name}" TO "{app_user}"'))
+        conn.execute(text(f'GRANT USAGE ON SCHEMA public TO "{app_user}"'))
+        conn.execute(text(f'GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "{app_user}"'))
+        conn.execute(text(f'GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO "{app_user}"'))
+        for table, using in _POLICIES.items():
+            conn.execute(text(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY"))
+            conn.execute(text(f"ALTER TABLE {table} FORCE ROW LEVEL SECURITY"))
+            conn.execute(text(f"DROP POLICY IF EXISTS agency_isolation ON {table}"))
+            conn.execute(text(f"CREATE POLICY agency_isolation ON {table} USING ({using})"))
+    log.info("schema ready; RLS enforced on %d tables", len(_POLICIES))

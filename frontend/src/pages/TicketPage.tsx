@@ -1,0 +1,377 @@
+import { useState, type FormEvent } from "react";
+import { Link, useOutletContext, useParams } from "react-router-dom";
+import { api, useApi } from "../api";
+import { isStaff, useAuth } from "../auth";
+import { ErrorBox, Loading, PriorityPill, SlaBadge, StatusPill, ago, fmt, useNow } from "../components/ui";
+import type { Meta, TicketDetail } from "../types";
+
+const STATUS_ACTION: Record<string, string> = {
+  open: "Mark open",
+  pending: "Pending agency",
+  resolved: "Resolve",
+  closed: "Close",
+};
+
+export default function TicketPage() {
+  const { id } = useParams();
+  const { user } = useAuth();
+  const staff = isStaff(user);
+  const { reloadStats } = useOutletContext<{ reloadStats: () => void }>();
+  const ticket = useApi<TicketDetail>(`/tickets/${id}`, 15000);
+  const meta = useApi<Meta>("/meta");
+  const now = useNow(10000);
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const act = async (path: string, body?: unknown, method = "POST") => {
+    setBusy(true);
+    setActionError(null);
+    try {
+      const updated = await api<TicketDetail>(`/tickets/${id}${path}`, { method, body });
+      ticket.setData(updated);
+      reloadStats();
+      return true;
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : String(e));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (ticket.loading && !ticket.data) return <Loading />;
+  if (ticket.error && !ticket.data) return <ErrorBox message={ticket.error} onRetry={ticket.reload} />;
+  const t = ticket.data;
+  if (!t) return null;
+
+  return (
+    <div className="page ticket">
+      <header className="page-head">
+        <div>
+          <div className="crumbs muted small">
+            #{t.id} · {t.agency_name} · {t.region}
+            {t.tboh && (
+              <>
+                {" "}
+                · TBOH <span className="mono">{t.tboh}</span>
+              </>
+            )}
+          </div>
+          <h1>{t.title}</h1>
+          <div className="chips">
+            <StatusPill s={t.status} />
+            <PriorityPill p={t.priority} />
+            {t.intent_label && (
+              <span className="chip">
+                {t.intent_label}
+                {t.intent_confidence != null && staff && <span className="muted"> · {t.intent_confidence.toFixed(2)}</span>}
+                {t.intent_source === "auto_low" && <span className="warn-text"> · needs review</span>}
+              </span>
+            )}
+            {t.themes.map((th) => (
+              <span key={th} className="chip chip-theme">
+                #{th}
+              </span>
+            ))}
+          </div>
+        </div>
+      </header>
+
+      {actionError && <ErrorBox message={actionError} />}
+
+      <div className="ticket-grid">
+        <section className="col-main">
+          <div className="card">
+            <div className="card-head">
+              <h3>Request</h3>
+              <span className="muted small">
+                {t.requester_name ?? "Raised by ops"} · {fmt(t.created_at)}
+              </span>
+            </div>
+            <p className="pre">{t.description}</p>
+          </div>
+
+          <Conversation t={t} staff={staff} busy={busy} onSend={(body, visibility) => act("/comments", { body, visibility })} now={now} />
+
+          <div className="card">
+            <h3>Timeline</h3>
+            <ol className="timeline">
+              {t.timeline.map((e) => (
+                <li key={e.id} className={`tl tl-${e.kind}`}>
+                  <span className="tl-dot" />
+                  <div>
+                    <div>{e.summary}</div>
+                    <div className="muted small">
+                      {e.actor_label} · {fmt(e.at)}
+                      {staff && !e.public && " · internal"}
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        <aside className="col-side">
+          <div className="card">
+            <h3>Travel clock</h3>
+            <div className="clock">
+              <SlaBadge sla={t.sla} createdAt={t.created_at} status={t.status} now={now} />
+            </div>
+            <dl className="facts">
+              <dt>Due</dt>
+              <dd>{fmt(t.sla.due_at)}</dd>
+              <dt>Basis</dt>
+              <dd>{t.sla.basis ?? "—"}</dd>
+              <dt>Check-in</dt>
+              <dd>{fmt(t.check_in)}</dd>
+              <dt>LCD</dt>
+              <dd>{fmt(t.lcd)}</dd>
+              {t.hotel_name && (
+                <>
+                  <dt>Hotel</dt>
+                  <dd>{t.hotel_name}</dd>
+                  <dt>Supplier</dt>
+                  <dd>{t.supplier_name}</dd>
+                  <dt>Hotel TZ</dt>
+                  <dd>{t.hotel_tz}</dd>
+                </>
+              )}
+            </dl>
+          </div>
+
+          {staff && (
+            <Ownership t={t} busy={busy} userId={user!.id} act={act} />
+          )}
+
+          {staff && (t.can_escalate || t.can_deescalate || t.allowed_transitions.length > 0) && (
+            <Actions t={t} busy={busy} act={act} />
+          )}
+
+          <div className="card">
+            <h3>Linked case {t.case.length > 0 && <span className="count">{t.case.length + 1}</span>}</h3>
+            {t.case.length === 0 && <p className="muted small">No linked tickets.</p>}
+            <ul className="links">
+              {t.case.map((c) => (
+                <li key={c.id}>
+                  <Link to={`/tickets/${c.id}`}>#{c.id}</Link> {c.title}
+                  <div className="muted small">
+                    {c.intent_label} · {fmt(c.created_at)} · <StatusPill s={c.status} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+            {staff && t.suggested_links.length > 0 && (
+              <>
+                <h4>Suggested</h4>
+                <ul className="links">
+                  {t.suggested_links.map((s) => (
+                    <li key={s.link_id}>
+                      <Link to={`/tickets/${s.ticket.id}`}>#{s.ticket.id}</Link> {s.ticket.title}
+                      <div className="muted small">{s.reason}</div>
+                      <div className="row">
+                        <button className="btn btn-small" disabled={busy} onClick={() => act(`/links/${s.link_id}`, { action: "confirm" })}>
+                          Link
+                        </button>
+                        <button className="btn btn-small btn-ghost" disabled={busy} onClick={() => act(`/links/${s.link_id}`, { action: "dismiss" })}>
+                          Dismiss
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
+
+          {staff && meta.data && (
+            <div className="card">
+              <h3>Intent</h3>
+              <select
+                value={t.intent ?? ""}
+                disabled={busy}
+                onChange={(e) => act("", { intent: e.target.value }, "PATCH")}
+                aria-label="Intent"
+              >
+                {meta.data.intents.map((i) => (
+                  <option key={i.key} value={i.key}>
+                    {i.label}
+                  </option>
+                ))}
+              </select>
+              <p className="muted small">
+                Source: {t.intent_source === "agent" ? "agent correction" : t.intent_source === "manual" ? "chosen by agency" : "model"}.
+                Corrections are logged to retrain the classifier.
+              </p>
+            </div>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+type Act = (path: string, body?: unknown, method?: string) => Promise<boolean>;
+
+function Ownership({ t, busy, userId, act }: { t: TicketDetail; busy: boolean; userId: number; act: Act }) {
+  const workable = ["new", "open", "pending"].includes(t.status);
+  return (
+    <div className="card">
+      <h3>Ownership</h3>
+      <div className="owner">{t.assignee_name ?? <span className="muted">Unassigned (triage)</span>}</div>
+      {t.routing_reason && (
+        <div className="why">
+          <span className="why-label">Why{t.routing_score != null ? ` · ${t.routing_score.toFixed(2)}` : ""}</span>
+          {t.routing_reason}
+        </div>
+      )}
+      {t.escalation_reason && (
+        <div className="why why-esc">
+          <span className="why-label">Escalated {fmt(t.escalated_at)}</span>
+          {t.escalation_reason}
+        </div>
+      )}
+      {workable && (
+        <div className="row">
+          {t.assignee_id !== userId && (
+            <button className="btn btn-small" disabled={busy} onClick={() => act("/assign", { assignee_id: userId })}>
+              Assign to me
+            </button>
+          )}
+          <button className="btn btn-small" disabled={busy} onClick={() => act("/reroute")}>
+            Auto-route
+          </button>
+          {t.assignee_id !== null && (
+            <button className="btn btn-small btn-ghost" disabled={busy} onClick={() => act("/assign", { assignee_id: null })}>
+              Unassign
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Actions({ t, busy, act }: { t: TicketDetail; busy: boolean; act: Act }) {
+  const [mode, setMode] = useState<"escalate" | "deescalate" | null>(null);
+  const [text, setText] = useState("");
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const ok =
+      mode === "escalate"
+        ? await act("/escalate", { reason: text })
+        : await act("/deescalate", { note: text });
+    if (ok) {
+      setMode(null);
+      setText("");
+    }
+  };
+
+  return (
+    <div className="card">
+      <h3>Actions</h3>
+      <div className="row wrap">
+        {t.allowed_transitions.map((s) => (
+          <button key={s} className="btn btn-small" disabled={busy} onClick={() => act("", { status: s }, "PATCH")}>
+            {STATUS_ACTION[s] ?? s}
+          </button>
+        ))}
+      </div>
+      {t.can_escalate && mode === null && (
+        <button className="btn btn-danger btn-block" disabled={busy} onClick={() => setMode("escalate")}>
+          Escalate to Escalation Manager
+        </button>
+      )}
+      {t.can_deescalate && mode === null && (
+        <button className="btn btn-block" disabled={busy} onClick={() => setMode("deescalate")}>
+          Return to agent queue
+        </button>
+      )}
+      {mode && (
+        <form onSubmit={submit} className="form">
+          <label>
+            {mode === "escalate" ? "Why does this need an Escalation Manager?" : "Note for the agent"}
+            <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} minLength={3} required autoFocus />
+          </label>
+          <div className="row">
+            <button className={`btn ${mode === "escalate" ? "btn-danger" : "btn-primary"}`} disabled={busy}>
+              {mode === "escalate" ? "Escalate" : "Return"}
+            </button>
+            <button type="button" className="btn btn-ghost" onClick={() => setMode(null)}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}
+
+function Conversation({
+  t,
+  staff,
+  busy,
+  onSend,
+  now,
+}: {
+  t: TicketDetail;
+  staff: boolean;
+  busy: boolean;
+  onSend: (body: string, visibility: "external" | "internal") => Promise<boolean>;
+  now: number;
+}) {
+  const [body, setBody] = useState("");
+  const [visibility, setVisibility] = useState<"external" | "internal">("external");
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (await onSend(body, visibility)) setBody("");
+  };
+
+  return (
+    <div className="card">
+      <h3>Conversation</h3>
+      {t.comments.length === 0 && <p className="muted small">No replies yet.</p>}
+      <ul className="comments">
+        {t.comments.map((c) => (
+          <li key={c.id} className={c.visibility === "internal" ? "comment internal" : "comment"}>
+            <div className="comment-head">
+              <strong>{c.author_label}</strong>
+              {c.visibility === "internal" && <span className="pill pill-internal">Internal note</span>}
+              <span className="muted small">{ago(c.at, now)}</span>
+            </div>
+            <p className="pre">{c.body}</p>
+          </li>
+        ))}
+      </ul>
+      {t.status !== "closed" && (
+        <form onSubmit={submit} className="form">
+          {staff && (
+            <div className="toggle" role="radiogroup" aria-label="Reply type">
+              <button type="button" className={visibility === "external" ? "on" : ""} onClick={() => setVisibility("external")}>
+                Reply to agency
+              </button>
+              <button type="button" className={visibility === "internal" ? "on" : ""} onClick={() => setVisibility("internal")}>
+                Internal note
+              </button>
+            </div>
+          )}
+          <textarea
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+            rows={3}
+            placeholder={visibility === "internal" ? "Only TBO staff will see this" : "Visible to the agency"}
+            className={visibility === "internal" ? "internal" : ""}
+            required
+          />
+          <div>
+            <button className="btn btn-primary" disabled={busy || !body.trim()}>
+              {visibility === "internal" ? "Add note" : "Send reply"}
+            </button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}

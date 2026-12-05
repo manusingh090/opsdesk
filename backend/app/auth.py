@@ -1,0 +1,114 @@
+"""Demo authentication (signed JWT) and role checks.
+
+Demo login is an accepted hackathon assumption; production would swap in the TBO IdP.
+"""
+
+import base64
+import hashlib
+import hmac
+import secrets
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass
+from datetime import timedelta
+
+import jwt
+from fastapi import Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy.orm import Session
+
+from .config import get_settings
+from .db import RlsContext, session_for, utcnow
+from .models import User
+
+_ITERATIONS = 210_000
+STAFF_ROLES = ("agent", "em", "lead")
+
+
+def _b64(b: bytes) -> str:
+    return base64.urlsafe_b64encode(b).decode().rstrip("=")
+
+
+def _unb64(s: str) -> bytes:
+    return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
+
+
+def hash_password(password: str) -> str:
+    salt = secrets.token_bytes(16)
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, _ITERATIONS)
+    return f"pbkdf2_sha256${_ITERATIONS}${_b64(salt)}${_b64(dk)}"
+
+
+def verify_password(password: str, stored: str) -> bool:
+    try:
+        algo, iterations, salt, digest = stored.split("$")
+    except ValueError:
+        return False
+    if algo != "pbkdf2_sha256":
+        return False
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode(), _unb64(salt), int(iterations))
+    return hmac.compare_digest(dk, _unb64(digest))
+
+
+# Used to spend the same time on unknown emails as on wrong passwords.
+_DUMMY_HASH = hash_password(secrets.token_hex(8))
+
+
+@dataclass(frozen=True)
+class Principal:
+    user_id: int
+    role: str
+    agency_id: int | None
+    name: str
+
+    @property
+    def is_staff(self) -> bool:
+        return self.role in STAFF_ROLES
+
+    @property
+    def rls(self) -> RlsContext:
+        return RlsContext(self.role, self.agency_id)
+
+
+def issue_token(user: User) -> str:
+    s = get_settings()
+    now = utcnow()
+    payload = {
+        "sub": str(user.id),
+        "role": user.role,
+        "agency_id": user.agency_id,
+        "name": user.name,
+        "iat": now,
+        "exp": now + timedelta(minutes=s.jwt_ttl_minutes),
+    }
+    return jwt.encode(payload, s.jwt_secret, algorithm="HS256")
+
+
+_bearer = HTTPBearer(auto_error=False)
+
+
+def get_principal(creds: HTTPAuthorizationCredentials | None = Depends(_bearer)) -> Principal:
+    if creds is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not signed in")
+    try:
+        data = jwt.decode(creds.credentials, get_settings().jwt_secret, algorithms=["HS256"])
+        return Principal(int(data["sub"]), data["role"], data.get("agency_id"), data["name"])
+    except (jwt.PyJWTError, KeyError, ValueError) as exc:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired session") from exc
+
+
+def require_roles(*roles: str) -> Callable[[Principal], Principal]:
+    def dep(p: Principal = Depends(get_principal)) -> Principal:
+        if p.role not in roles:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Your role cannot do this")
+        return p
+
+    return dep
+
+
+require_staff = require_roles(*STAFF_ROLES)
+
+
+def get_db(p: Principal = Depends(get_principal)) -> Iterator[Session]:
+    """Session scoped to the caller by Postgres row-level security."""
+    with session_for(p.rls) as session:
+        yield session

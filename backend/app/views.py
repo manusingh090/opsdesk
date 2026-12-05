@@ -1,0 +1,152 @@
+"""Turn ORM rows into API responses, hiding internal fields from agencies."""
+
+from datetime import datetime
+
+from sqlalchemy import or_, select
+from sqlalchemy.orm import Session, selectinload
+
+from .auth import Principal
+from .models import Comment, Ticket, TicketLink, TimelineEvent
+from .schemas import (
+    CommentOut,
+    EventOut,
+    LinkedTicket,
+    SlaOut,
+    SuggestedLink,
+    TicketDetail,
+    TicketSummary,
+)
+from .services import linkage, sla
+from .services.intent_data import INTENTS
+
+# Status changes available from the status buttons. Escalation has its own action.
+TRANSITIONS: dict[str, tuple[str, ...]] = {
+    "new": ("open", "pending", "resolved"),
+    "open": ("pending", "resolved"),
+    "pending": ("open", "resolved"),
+    "escalated": ("resolved",),
+    "resolved": ("closed", "open"),
+    "closed": (),
+}
+
+
+def allowed_transitions(p: Principal, t: Ticket) -> list[str]:
+    if not p.is_staff:
+        return []
+    if t.status == "escalated" and p.role not in ("em", "lead"):
+        return []
+    return list(TRANSITIONS[t.status])
+
+
+def sla_out(t: Ticket, now: datetime) -> SlaOut:
+    if t.sla_due_at is None:
+        return SlaOut(due_at=None, basis=None, state="none", remaining_seconds=None, elapsed_fraction=None)
+    st = sla.status_at(t.created_at, t.sla_due_at, now, t.status, t.resolved_at)
+    return SlaOut(
+        due_at=t.sla_due_at,
+        basis=t.sla_basis,
+        state=st.state,
+        remaining_seconds=st.remaining_seconds,
+        elapsed_fraction=st.elapsed_fraction,
+    )
+
+
+def summary(t: Ticket, now: datetime) -> TicketSummary:
+    return TicketSummary(
+        id=t.id,
+        title=t.title,
+        agency_id=t.agency_id,
+        agency_name=t.agency.name,
+        tboh=t.tboh,
+        region=t.region,
+        priority=t.priority,
+        intent=t.intent,
+        intent_label=INTENTS.get(t.intent) if t.intent else None,
+        status=t.status,
+        assignee_id=t.assignee_id,
+        assignee_name=t.assignee.name if t.assignee else None,
+        check_in=t.check_in,
+        created_at=t.created_at,
+        updated_at=t.updated_at,
+        sla=sla_out(t, now),
+    )
+
+
+def _linked(t: Ticket) -> LinkedTicket:
+    return LinkedTicket(
+        id=t.id,
+        title=t.title,
+        status=t.status,
+        intent_label=INTENTS.get(t.intent) if t.intent else None,
+        created_at=t.created_at,
+        assignee_name=t.assignee.name if t.assignee else None,
+    )
+
+
+def detail(db: Session, p: Principal, t: Ticket, now: datetime) -> TicketDetail:
+    case_ids = linkage.case_ticket_ids(db, t.id) - {t.id}
+    case = (
+        db.scalars(
+            select(Ticket).options(selectinload(Ticket.assignee)).where(Ticket.id.in_(case_ids)).order_by(Ticket.created_at)
+        ).all()
+        if case_ids
+        else []
+    )
+
+    suggestions: list[SuggestedLink] = []
+    if p.is_staff:
+        links = db.scalars(
+            select(TicketLink).where(
+                TicketLink.status == "suggested", or_(TicketLink.a_id == t.id, TicketLink.b_id == t.id)
+            )
+        ).all()
+        other_ids = {lk.b_id if lk.a_id == t.id else lk.a_id for lk in links}
+        others = {
+            o.id: o
+            for o in db.scalars(
+                select(Ticket).options(selectinload(Ticket.assignee)).where(Ticket.id.in_(other_ids))
+            )
+        }
+        for lk in links:
+            other = others.get(lk.b_id if lk.a_id == t.id else lk.a_id)
+            if other is not None:
+                suggestions.append(SuggestedLink(link_id=lk.id, ticket=_linked(other), reason=lk.reason))
+
+    # RLS already hides internal notes and non-public events from agencies.
+    events = db.scalars(
+        select(TimelineEvent).where(TimelineEvent.ticket_id == t.id).order_by(TimelineEvent.at, TimelineEvent.id)
+    ).all()
+    comments = db.scalars(select(Comment).where(Comment.ticket_id == t.id).order_by(Comment.created_at, Comment.id)).all()
+
+    base = summary(t, now).model_dump()
+    out = TicketDetail(
+        **base,
+        description=t.description,
+        hotel_name=t.hotel_name,
+        supplier_name=t.supplier_name,
+        lcd=t.lcd,
+        hotel_tz=t.hotel_tz,
+        intent_confidence=t.intent_confidence,
+        intent_source=t.intent_source,
+        themes=list(t.themes or []),
+        requester_name=t.requester.name if t.requester else None,
+        case=[_linked(c) for c in case],
+        suggested_links=suggestions,
+        timeline=[
+            EventOut(id=e.id, at=e.at, kind=e.kind, summary=e.summary, actor_label=e.actor_label, public=e.public)
+            for e in events
+        ],
+        comments=[
+            CommentOut(id=c.id, at=c.created_at, author_label=c.author_label, visibility=c.visibility, body=c.body)
+            for c in comments
+        ],
+        allowed_transitions=allowed_transitions(p, t),
+        can_escalate=p.is_staff and t.status in ("new", "open", "pending"),
+        can_deescalate=p.role in ("em", "lead") and t.status == "escalated",
+    )
+    if p.is_staff:
+        out.routing_score = t.routing_score
+        out.routing_reason = t.routing_reason
+        out.escalated_at = t.escalated_at
+        out.escalation_reason = t.escalation_reason
+    return out

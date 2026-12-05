@@ -1,0 +1,177 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { useNavigate } from "react-router-dom";
+import { ApiError, api, useApi } from "../api";
+import { isStaff, useAuth } from "../auth";
+import { fmt } from "../components/ui";
+import type { Booking, Meta, TicketDetail } from "../types";
+
+interface Suggestion {
+  intent: string;
+  label: string;
+  confidence: number;
+}
+
+export default function NewTicketPage() {
+  const { user } = useAuth();
+  const staff = isStaff(user);
+  const navigate = useNavigate();
+  const meta = useApi<Meta>("/meta");
+  const agencies = useApi<{ id: number; name: string; region: string }[]>(staff ? "/agencies" : null);
+
+  const [agencyId, setAgencyId] = useState("");
+  const [tboh, setTboh] = useState("");
+  const [booking, setBooking] = useState<Booking | null>(null);
+  const [bookingMsg, setBookingMsg] = useState<string | null>(null);
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [priority, setPriority] = useState("P3");
+  const [intent, setIntent] = useState("");
+  const [suggestion, setSuggestion] = useState<Suggestion | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  // Live intent suggestion while typing.
+  useEffect(() => {
+    const text = `${title}\n${description}`.trim();
+    if (text.length < 12) {
+      setSuggestion(null);
+      return;
+    }
+    const id = window.setTimeout(() => {
+      api<Suggestion[]>("/intents/suggest", { method: "POST", body: { text } })
+        .then((s) => setSuggestion(s[0] ?? null))
+        .catch(() => setSuggestion(null));
+    }, 400);
+    return () => window.clearTimeout(id);
+  }, [title, description]);
+
+  const lookup = async () => {
+    setBooking(null);
+    setBookingMsg(null);
+    const ref = tboh.trim();
+    if (!ref) return;
+    if (!/^\d{5,12}$/.test(ref)) {
+      setBookingMsg("A TBOH is 5–12 digits.");
+      return;
+    }
+    try {
+      setBooking(await api<Booking>(`/bookings/${ref}`));
+    } catch (e) {
+      setBookingMsg(e instanceof ApiError && e.status === 404 ? "No booking with this TBOH for your agency." : String(e));
+    }
+  };
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const t = await api<TicketDetail>("/tickets", {
+        method: "POST",
+        body: {
+          title,
+          description,
+          priority,
+          tboh: tboh.trim() || null,
+          intent: intent || null,
+          agency_id: staff ? Number(agencyId) || null : null,
+        },
+      });
+      navigate(`/tickets/${t.id}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="page narrow">
+      <header className="page-head">
+        <div>
+          <h1>New ticket</h1>
+          <p className="muted">Give us the TBOH and we pull the hotel, check-in and last cancellation date for you.</p>
+        </div>
+      </header>
+
+      <form onSubmit={submit} className="card form">
+        {staff && (
+          <label>
+            Agency
+            <select value={agencyId} onChange={(e) => setAgencyId(e.target.value)} required>
+              <option value="">Choose an agency…</option>
+              {agencies.data?.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name} ({a.region})
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+
+        <label>
+          Booking reference (TBOH)
+          <input
+            value={tboh}
+            onChange={(e) => setTboh(e.target.value)}
+            onBlur={lookup}
+            inputMode="numeric"
+            placeholder="e.g. 4471882"
+          />
+        </label>
+        {bookingMsg && <div className="form-error">{bookingMsg}</div>}
+        {booking && (
+          <div className="booking">
+            <strong>{booking.hotel_name}</strong>, {booking.city} · {booking.supplier_name}
+            <div className="muted small">
+              Check-in {fmt(booking.check_in)} · LCD {fmt(booking.lcd)} · {booking.hotel_tz} · booking {booking.status}
+            </div>
+          </div>
+        )}
+
+        <label>
+          Subject
+          <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} required />
+        </label>
+        <label>
+          What happened?
+          <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={5} maxLength={5000} required />
+        </label>
+
+        <div className="row">
+          <label className="grow">
+            Intent
+            <select value={intent} onChange={(e) => setIntent(e.target.value)}>
+              <option value="">Auto-detect{suggestion ? `: ${suggestion.label}` : ""}</option>
+              {meta.data?.intents.map((i) => (
+                <option key={i.key} value={i.key}>
+                  {i.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Priority
+            <select value={priority} onChange={(e) => setPriority(e.target.value)}>
+              {meta.data?.priorities.map((p) => (
+                <option key={p}>{p}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+        {suggestion && !intent && (
+          <div className="muted small">
+            Looks like <strong>{suggestion.label}</strong> ({Math.round(suggestion.confidence * 100)}% confident).
+          </div>
+        )}
+
+        {error && <div className="form-error">{error}</div>}
+        <div>
+          <button className="btn btn-primary" disabled={busy}>
+            {busy ? "Creating…" : "Create ticket"}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}

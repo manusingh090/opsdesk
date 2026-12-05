@@ -1,0 +1,154 @@
+import { useEffect, useState } from "react";
+import { Link, useOutletContext, useParams } from "react-router-dom";
+import { useApi } from "../api";
+import { useAuth } from "../auth";
+import { Empty, ErrorBox, Loading, PriorityPill, SlaBadge, StatusPill, ago, useNow } from "../components/ui";
+import type { Meta, TicketSummary } from "../types";
+
+const TITLES: Record<string, { title: string; hint: string }> = {
+  mine: { title: "My queue", hint: "Tickets you own, most urgent travel deadline first." },
+  triage: { title: "Triage", hint: "Unassigned tickets. Auto-route them or pick one up." },
+  at_risk: { title: "SLA at risk", hint: "Under 2 hours left, or 70% of the window used. Breaches auto-escalate." },
+  open: { title: "All open", hint: "Every active ticket across regions, sorted by travel deadline, not FIFO." },
+  escalations: { title: "Escalation queue", hint: "Escalated to an Escalation Manager, by hand or by the SLA monitor." },
+  all: { title: "All tickets", hint: "Newest first." },
+};
+
+export default function QueuePage() {
+  const { view = "open" } = useParams();
+  const { user } = useAuth();
+  const { reloadStats } = useOutletContext<{ reloadStats: () => void }>();
+  const meta = useApi<Meta>("/meta");
+  const now = useNow();
+  const [region, setRegion] = useState("");
+  const [intent, setIntent] = useState("");
+  const [priority, setPriority] = useState("");
+  const [q, setQ] = useState("");
+  const [debouncedQ, setDebouncedQ] = useState("");
+
+  useEffect(() => {
+    const id = window.setTimeout(() => setDebouncedQ(q.trim()), 300);
+    return () => window.clearTimeout(id);
+  }, [q]);
+
+  const params = new URLSearchParams({ view, limit: "200" });
+  if (region) params.set("region", region);
+  if (intent) params.set("intent", intent);
+  if (priority) params.set("priority", priority);
+  if (debouncedQ) params.set("q", debouncedQ);
+  const page = useApi<{ items: TicketSummary[]; total: number }>(`/tickets?${params}`, 15000);
+
+  useEffect(() => {
+    if (page.data) reloadStats();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page.data]);
+
+  const isRequester = user?.role === "requester";
+  const heading = isRequester
+    ? { title: `${user?.agency_name ?? "Our"} tickets`, hint: "Every ticket raised by your agency." }
+    : TITLES[view] ?? TITLES.open;
+  const filtered = region || intent || priority || debouncedQ;
+
+  return (
+    <div className="page">
+      <header className="page-head">
+        <div>
+          <h1>{heading.title}</h1>
+          <p className="muted">{heading.hint}</p>
+        </div>
+        {isRequester && (
+          <Link to="/new" className="btn btn-primary">
+            New ticket
+          </Link>
+        )}
+      </header>
+
+      <div className="filters">
+        <input placeholder="Search title or TBOH…" value={q} onChange={(e) => setQ(e.target.value)} />
+        {!isRequester && (
+          <select value={region} onChange={(e) => setRegion(e.target.value)} aria-label="Region">
+            <option value="">All regions</option>
+            {meta.data?.regions.map((r) => (
+              <option key={r.code} value={r.code}>
+                {r.label}
+              </option>
+            ))}
+          </select>
+        )}
+        <select value={intent} onChange={(e) => setIntent(e.target.value)} aria-label="Intent">
+          <option value="">All intents</option>
+          {meta.data?.intents.map((i) => (
+            <option key={i.key} value={i.key}>
+              {i.label}
+            </option>
+          ))}
+        </select>
+        <select value={priority} onChange={(e) => setPriority(e.target.value)} aria-label="Priority">
+          <option value="">All priorities</option>
+          {meta.data?.priorities.map((p) => (
+            <option key={p}>{p}</option>
+          ))}
+        </select>
+        {page.data && <span className="muted small">{page.data.total} tickets</span>}
+      </div>
+
+      {page.loading && !page.data && <Loading />}
+      {page.error && <ErrorBox message={page.error} onRetry={page.reload} />}
+      {page.data && page.data.items.length === 0 && (
+        <Empty title={filtered ? "No tickets match these filters" : "Nothing here right now"}>
+          {filtered ? "Clear a filter to see more." : view === "triage" ? "Every ticket has an owner." : null}
+        </Empty>
+      )}
+      {page.data && page.data.items.length > 0 && (
+        <table className="queue">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Ticket</th>
+              {!isRequester && <th>Agency</th>}
+              <th>TBOH</th>
+              <th>Intent</th>
+              <th>Pri</th>
+              <th>Travel clock</th>
+              <th>Status</th>
+              <th>Owner</th>
+            </tr>
+          </thead>
+          <tbody>
+            {page.data.items.map((t) => (
+              <tr key={t.id}>
+                <td className="mono">
+                  <Link to={`/tickets/${t.id}`}>#{t.id}</Link>
+                </td>
+                <td>
+                  <Link to={`/tickets/${t.id}`} className="ticket-title">
+                    {t.title}
+                  </Link>
+                  <div className="muted small">{ago(t.created_at, now)}</div>
+                </td>
+                {!isRequester && (
+                  <td>
+                    {t.agency_name}
+                    <div className="muted small">{t.region}</div>
+                  </td>
+                )}
+                <td className="mono">{t.tboh ?? "—"}</td>
+                <td>{t.intent_label ?? "—"}</td>
+                <td>
+                  <PriorityPill p={t.priority} />
+                </td>
+                <td>
+                  <SlaBadge sla={t.sla} createdAt={t.created_at} status={t.status} now={now} />
+                </td>
+                <td>
+                  <StatusPill s={t.status} />
+                </td>
+                <td>{t.assignee_name ?? <span className="muted">Unassigned</span>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}
