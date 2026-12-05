@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from ..db import utcnow
 from ..models import REGIONS, WORKABLE_STATUSES, Ticket, User
+from .side_threads import note_transfer
 from .timeline import add_event
 
 WEIGHTS = {"region": 0.35, "skill": 0.25, "load": 0.25, "owner": 0.15}
@@ -138,6 +139,7 @@ def route_ticket(db: Session, ticket: Ticket, case_ids: set[int], actor_label: s
         ]
 
     now = utcnow()
+    previous_owner = ticket.assignee_id
     decision = score_agents(ticket.region, ticket.priority, set(linked_owner), linked_owner, agents, now)
     ticket.routing_reason = decision.reason
     ticket.routing_score = decision.score
@@ -157,4 +159,5 @@ def route_ticket(db: Session, ticket: Ticket, case_ids: set[int], actor_label: s
     else:
         ticket.assignee_id = None
         add_event(db, ticket, "routing", decision.reason, actor_label=actor_label, data={"candidates": top})
+    note_transfer(db, ticket, previous_owner, ticket.assignee_id, actor_label=actor_label)
     return decision

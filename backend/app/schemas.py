@@ -110,6 +110,33 @@ class AgentPatch(BaseModel):
     available: bool
 
 
+# ---- side conversations ----
+class RecipientIn(BaseModel):
+    name: str = Field(max_length=200)
+    email: str = Field(min_length=3, max_length=200)
+    kind: Literal["supplier", "hotel", "agency", "internal"] = "supplier"
+
+
+class ThreadCreate(BaseModel):
+    subject: str = Field(min_length=3, max_length=200)
+    recipients: list[RecipientIn] = Field(min_length=1, max_length=10)
+    body: str = Field(min_length=1, max_length=5000)
+
+
+class ThreadMessageIn(BaseModel):
+    body: str = Field(min_length=1, max_length=5000)
+    direction: Literal["outbound", "inbound"] = "outbound"
+    from_participant_id: int | None = None  # required for inbound (logged supplier reply)
+
+
+class RecipientsIn(BaseModel):
+    recipients: list[RecipientIn] = Field(min_length=1, max_length=10)
+
+
+class ThreadPatch(BaseModel):
+    status: Literal["open", "closed"]
+
+
 # ---- responses ----
 class SlaOut(BaseModel):
     due_at: datetime | None
@@ -175,6 +202,33 @@ class CommentOut(BaseModel):
     body: str
 
 
+class ParticipantOut(BaseModel):
+    id: int
+    name: str
+    email: str
+    kind: str
+
+
+class ThreadMessageOut(BaseModel):
+    id: int
+    at: datetime
+    direction: str
+    author_label: str
+    from_email: str | None
+    recipients: list[dict[str, str]]
+    body: str
+
+
+class ThreadOut(BaseModel):
+    id: int
+    subject: str
+    status: str
+    created_at: datetime
+    updated_at: datetime
+    participants: list[ParticipantOut]
+    messages: list[ThreadMessageOut]
+
+
 class TicketDetail(TicketSummary):
     description: str
     hotel_name: str | None
@@ -196,6 +250,7 @@ class TicketDetail(TicketSummary):
     allowed_transitions: list[str]
     can_escalate: bool
     can_deescalate: bool
+    side_threads: list[ThreadOut] = []
 
 
 class AgentOut(BaseModel):

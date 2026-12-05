@@ -185,39 +185,74 @@ class Comment(Base):
     created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
 
 
-# --- Side conversations (Journey C, Problem 3). Schema in place; API comes next. ---
+# --- Side conversations (Journey C, Problem 3) ---
 
 
 class SideThread(Base):
+    """A conversation with suppliers, hotels or other parties, attached to a ticket.
+
+    Recipients belong to the thread, not to the ticket's owner or group, so a
+    transfer or escalation never changes who receives the next message.
+    """
+
     __tablename__ = "side_threads"
+    __table_args__ = (CheckConstraint("status in ('open','closed')", name="side_threads_status_ck"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     agency_id: Mapped[int] = mapped_column(ForeignKey("agencies.id"), index=True)
     ticket_id: Mapped[int] = mapped_column(ForeignKey("tickets.id", ondelete="CASCADE"), index=True)
     subject: Mapped[str] = mapped_column(String(200))
+    status: Mapped[str] = mapped_column(String(10), default="open", server_default="open")
     created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+
+    participants: Mapped[list["SideThreadParticipant"]] = relationship(
+        order_by="SideThreadParticipant.id", cascade="all, delete-orphan"
+    )
+    messages: Mapped[list["SideThreadMessage"]] = relationship(
+        order_by="(SideThreadMessage.at, SideThreadMessage.id)", cascade="all, delete-orphan"
+    )
 
 
 class SideThreadParticipant(Base):
-    """Recipients belong to the thread, not the ticket group, so they survive transfers."""
-
     __tablename__ = "side_thread_participants"
+    __table_args__ = (UniqueConstraint("thread_id", "email", name="side_thread_participants_email_uq"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     agency_id: Mapped[int] = mapped_column(ForeignKey("agencies.id"), index=True)
     thread_id: Mapped[int] = mapped_column(ForeignKey("side_threads.id", ondelete="CASCADE"), index=True)
-    kind: Mapped[str] = mapped_column(String(12))  # supplier | agency | internal
+    kind: Mapped[str] = mapped_column(String(12))  # supplier | hotel | agency | internal
     name: Mapped[str] = mapped_column(String(200))
     email: Mapped[str] = mapped_column(String(200))
 
 
 class SideThreadMessage(Base):
     __tablename__ = "side_thread_messages"
+    __table_args__ = (CheckConstraint("direction in ('outbound','inbound')", name="side_thread_messages_dir_ck"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     agency_id: Mapped[int] = mapped_column(ForeignKey("agencies.id"), index=True)
     thread_id: Mapped[int] = mapped_column(ForeignKey("side_threads.id", ondelete="CASCADE"), index=True)
+    direction: Mapped[str] = mapped_column(String(10), default="outbound", server_default="outbound")
+    author_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     author_label: Mapped[str] = mapped_column(String(200))
+    from_email: Mapped[str | None] = mapped_column(String(200))
+    # Snapshot of who an outbound message was delivered to (mock outbox).
+    recipients: Mapped[list[dict[str, str]]] = mapped_column(JSONB, default=list, server_default="[]")
     body: Mapped[str] = mapped_column(Text)
     at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+
+
+class Contact(Base):
+    """Directory of supplier, hotel and TBO desk contacts (mock)."""
+
+    __tablename__ = "contacts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(12))  # supplier | hotel | internal
+    name: Mapped[str] = mapped_column(String(200))
+    email: Mapped[str] = mapped_column(String(200), unique=True)
+    supplier_name: Mapped[str | None] = mapped_column(String(200), index=True)
+    hotel_name: Mapped[str | None] = mapped_column(String(200), index=True)
+    region: Mapped[str | None] = mapped_column(String(8))

@@ -4,7 +4,7 @@
 
 Three contacts about one refund should be one case, not three tickets. OpsDesk links tickets by agency, TBOH and intent; routes them with a visible reason; sets SLAs from check-in and LCD; and escalates to Escalation Managers as a first-class action.
 
-> Status: scaffold + Journeys **A** (context & linkage) and **D** (travel-aware SLA & escalation) working end to end. Journeys B, C and E are partly in place (see the checklist).
+> Status: Journeys **A** (context & linkage), **C** (side conversations) and **D** (travel-aware SLA & escalation) work end to end. Journeys B and E are partly in place (see the checklist).
 
 ## Quick start
 
@@ -65,7 +65,12 @@ Demo script: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
 | P2 | Views: triage, my queue, by region, by intent, linked case, at risk | ✅ |
 | P2 | Team page: toggle availability and watch routing change | ✅ |
 | **P3 / MVP-3** | Internal notes vs external replies (DB-enforced: agencies never receive internal notes) | ✅ |
-| P3 | Supplier side conversations with thread-owned recipients that survive transfer | 🟡 schema + RLS in place, API/UI next (Journey C) |
+| P3 | Side conversations with an explicit recipient list (supplier, hotel, agency, TBO desk), not tied to the ticket's owner or group | ✅ |
+| P3 | Recipients survive transfer, reroute, escalation and de-escalation; each transfer logs "kept their recipients" on the timeline | ✅ |
+| P3 | Every outbound message stores who it was delivered to; recipient edits are explicit and logged with added/removed | ✅ |
+| P3 | Recipient suggestions from the booking's supplier and hotel, the regional TBO desk and the agency; any address can be added | ✅ |
+| P3 | Supplier replies logged against a recipient; threads close and reopen | ✅ (replies logged by agents; inbound email parsing next) |
+| P2 | Transfer to a named agent (shows region, load, availability) | ✅ |
 | **P4 / MVP-4** | Travel clock: `due = min(created + target[priority], check-in − 2h, LCD − 2h)` | ✅ |
 | P4 | At-risk (70% elapsed or < 2h left) and breached flags in every queue, live countdown | ✅ |
 | P4 | One-click escalate to an Escalation Manager (region-matched, least loaded); EM queue; return to agent | ✅ |
@@ -109,6 +114,7 @@ React + TypeScript (Vite)  ──/api──►  FastAPI  ──►  PostgreSQL 1
 - Intent model is lightweight ML on synthetic data; corrections are captured for retraining.
 - TBO Booking API is mocked by the `bookings` table.
 - The SLA clock keeps running while a ticket is Pending (no pause rules yet).
+- Side conversations use a mock outbox: messages are recorded with their recipients but no email leaves the system. Supplier replies are logged by an agent. Side conversations are internal to TBO; agencies don't see them in the portal.
 - Retention (proposed): Postgres is the system of record; closed cases archived to object storage after 12 months and still exportable. Not implemented yet.
 
 ## Security basics
@@ -125,7 +131,7 @@ React + TypeScript (Vite)  ──/api──►  FastAPI  ──►  PostgreSQL 1
 cd backend; .venv\Scripts\python -m pytest -q tests
 ```
 
-Unit tests cover the travel clock, routing score and intent classifier. `tests/test_journeys.py` drives Journeys A and D, agency isolation and internal-note hiding over HTTP. Set `OPSDESK_TEST_API` to a freshly seeded API, for example `http://localhost:8080`.
+Unit tests cover the travel clock, routing score, intent classifier and recipient validation. `tests/test_journeys.py` drives Journeys A, C and D, agency isolation, and hiding internal notes and side conversations from agencies, over HTTP. Set `OPSDESK_TEST_API` to a freshly seeded API, for example `http://localhost:8080`.
 
 ## Local development (without the API container)
 
@@ -150,12 +156,12 @@ backend/app/
   main.py            FastAPI app, startup (schema, seed, SLA monitor)
   schema.py          tables, app role, grants, RLS policies
   auth.py            demo login, JWT, role guards, RLS-scoped DB session
-  routers/           auth, core (meta, bookings, agents, stats), tickets
-  services/          sla, routing, intent, linkage, escalation, pipeline, timeline
+  routers/           auth, core (meta, bookings, agents, stats), tickets, side_threads (+ contacts)
+  services/          sla, routing, intent, linkage, escalation, side_threads, pipeline, timeline
   seed.py            synthetic data built around the demo journeys
 frontend/src/
   pages/             Login, Queue, Ticket, New ticket, Team
-  components/        Layout, shared UI (SLA badge, pills, loading/empty/error states)
+  components/        Layout, SideThreads (recipient picker, threads), shared UI
 ```
 
 ## AI tools used

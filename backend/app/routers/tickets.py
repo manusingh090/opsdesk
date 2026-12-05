@@ -20,6 +20,7 @@ from ..schemas import (
     TicketPatch,
 )
 from ..services import escalation, linkage, pipeline, routing
+from ..services.side_threads import note_transfer
 from ..services.intent_data import INTENTS, THEMES
 from ..services.sla import AT_RISK_ELAPSED, AT_RISK_REMAINING
 from ..services.timeline import add_event
@@ -213,8 +214,11 @@ def assign(ticket_id: int, body: AssignIn, p: Principal = Depends(require_staff)
     t = _load(db, ticket_id)
     if t.status not in WORKABLE_STATUSES:
         raise HTTPException(status.HTTP_409_CONFLICT, f"A {t.status} ticket cannot be reassigned here")
+    previous_owner = t.assignee_id
+    t.routing_score = None
     if body.assignee_id is None:
         t.assignee_id = None
+        t.routing_reason = f"Unassigned by {p.name}; back to triage"
         add_event(db, t, "assigned", f"Unassigned by {p.name}; back to triage", actor_label=p.name, actor_id=p.user_id)
     else:
         user = db.get(User, body.assignee_id)
@@ -224,7 +228,9 @@ def assign(ticket_id: int, body: AssignIn, p: Principal = Depends(require_staff)
         if t.status == "new":
             t.status = "open"
         who = "themselves" if user.id == p.user_id else user.name
+        t.routing_reason = f"Assigned manually by {p.name}"
         add_event(db, t, "assigned", f"Assigned to {who} by {p.name} (manual)", actor_label=p.name, actor_id=p.user_id)
+    note_transfer(db, t, previous_owner, t.assignee_id, actor_label=p.name)
     db.commit()
     return _detail(db, p, t.id)
 

@@ -66,6 +66,37 @@ export interface TicketDetail extends TicketSummary {
   allowed_transitions: string[];
   can_escalate: boolean;
   can_deescalate: boolean;
+  side_threads: SideThread[];
+}
+
+export type RecipientKind = "supplier" | "hotel" | "agency" | "internal";
+
+export interface Recipient {
+  name: string;
+  email: string;
+  kind: RecipientKind;
+}
+
+export interface SideThread {
+  id: number;
+  subject: string;
+  status: "open" | "closed";
+  created_at: string;
+  updated_at: string;
+  participants: (Recipient & { id: number })[];
+  messages: {
+    id: number;
+    at: string;
+    direction: "outbound" | "inbound";
+    author_label: string;
+    from_email: string | null;
+    recipients: Recipient[];
+    body: string;
+  }[];
+}
+
+export interface ContactSuggestion extends Recipient {
+  why: string;
 }
 
 export interface Meta {

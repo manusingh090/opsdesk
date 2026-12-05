@@ -101,3 +101,81 @@ def test_internal_notes_hidden_from_agency():
     agent.post(f"/api/tickets/{t['id']}/comments", json={"body": "Internal: supplier is slow", "visibility": "internal"})
     seen = client("ops@skyline.demo").get(f"/api/tickets/{t['id']}").json()
     assert all(c["visibility"] == "external" for c in seen["comments"])
+
+
+def test_journey_c_side_conversation_survives_transfer():
+    agent = client("agent07@opsdesk.demo")
+    seeded = agent.get("/api/tickets", params={"view": "mine", "tboh": "4472610"}).json()["items"][0]
+    d = agent.get(f"/api/tickets/{seeded['id']}").json()
+    thread = d["side_threads"][0]
+    recipients = sorted(p["email"] for p in thread["participants"])
+    assert recipients == ["frontoffice@cornichepearlhotel.example", "reservations@bluewavebeds.example"]
+    # Seeded history: Omar -> Aisha transfer is on the timeline, recipients unchanged.
+    assert any(e["kind"] == "side_transfer" for e in d["timeline"])
+    assert all(
+        sorted(x["email"] for x in m["recipients"]) == recipients
+        for m in thread["messages"] if m["direction"] == "outbound"
+    )
+
+    # Suggestions include the booking's supplier and hotel.
+    sugg = agent.get("/api/contacts", params={"ticket_id": seeded["id"]}).json()
+    assert {"Booking supplier", "Booking hotel", "Regional TBO desk", "Agency contact"} <= {s["why"] for s in sugg}
+
+    # Live: transfer to Priya, then Priya sends. Delivery goes to the same thread recipients.
+    priya_id = next(a["id"] for a in agent.get("/api/agents").json() if a["name"].startswith("Priya"))
+    r = agent.post(f"/api/tickets/{seeded['id']}/assign", json={"assignee_id": priya_id})
+    assert r.status_code == 200, r.text
+    assert r.json()["timeline"][-1]["kind"] == "side_transfer"
+
+    priya = client("agent22@opsdesk.demo")
+    r = priya.post(f"/api/tickets/{seeded['id']}/threads/{thread['id']}/messages", json={"body": "Any update on the HCN?"})
+    assert r.status_code == 201, r.text
+    last = r.json()["side_threads"][0]["messages"][-1]
+    assert last["author_label"].startswith("Priya")
+    assert sorted(x["email"] for x in last["recipients"]) == recipients
+
+
+def test_side_conversation_lifecycle_and_validation():
+    agent = client("agent03@opsdesk.demo")
+    t = agent.get("/api/tickets", params={"view": "open", "limit": 1}).json()["items"][0]
+    bad = agent.post(f"/api/tickets/{t['id']}/threads", json={"subject": "Hi there", "recipients": [{"name": "x", "email": "nope", "kind": "supplier"}], "body": "x"})
+    assert bad.status_code == 422
+
+    r = agent.post(
+        f"/api/tickets/{t['id']}/threads",
+        json={
+            "subject": "Rate check",
+            "recipients": [{"name": "Supplier desk", "email": "Desk@Supplier.example", "kind": "supplier"}],
+            "body": "Please confirm the contracted rate.",
+        },
+    )
+    assert r.status_code == 201, r.text
+    th = r.json()["side_threads"][-1]
+    assert th["participants"][0]["email"] == "desk@supplier.example"
+
+    # Explicit edit: add the hotel, remove nobody.
+    r = agent.put(
+        f"/api/tickets/{t['id']}/threads/{th['id']}/recipients",
+        json={"recipients": [
+            {"name": "Supplier desk", "email": "desk@supplier.example", "kind": "supplier"},
+            {"name": "Hotel FO", "email": "fo@hotel.example", "kind": "hotel"},
+        ]},
+    )
+    assert r.status_code == 200 and len(r.json()["side_threads"][-1]["participants"]) == 2
+    assert r.json()["timeline"][-1]["kind"] == "side_recipients"
+
+    # Log a supplier reply, close, and sending is refused until reopened.
+    pid = r.json()["side_threads"][-1]["participants"][0]["id"]
+    r = agent.post(f"/api/tickets/{t['id']}/threads/{th['id']}/messages", json={"body": "Rate is correct.", "direction": "inbound", "from_participant_id": pid})
+    assert r.status_code == 201 and r.json()["side_threads"][-1]["messages"][-1]["direction"] == "inbound"
+    assert agent.patch(f"/api/tickets/{t['id']}/threads/{th['id']}", json={"status": "closed"}).status_code == 200
+    assert agent.post(f"/api/tickets/{t['id']}/threads/{th['id']}/messages", json={"body": "x"}).status_code == 409
+
+
+def test_side_conversations_hidden_from_agency():
+    agent = client("agent07@opsdesk.demo")
+    seeded = agent.get("/api/tickets", params={"view": "open", "tboh": "4472610"}).json()["items"][0]
+    sky = client("ops@skyline.demo")
+    assert sky.get(f"/api/tickets/{seeded['id']}").json()["side_threads"] == []
+    assert sky.post(f"/api/tickets/{seeded['id']}/threads", json={"subject": "abc", "recipients": [{"name": "a", "email": "a@b.example"}], "body": "x"}).status_code == 403
+    assert sky.get("/api/contacts", params={"ticket_id": seeded["id"]}).status_code == 403

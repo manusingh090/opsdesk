@@ -41,7 +41,20 @@ _POLICIES: dict[str, str] = {
     "side_threads": "app_is_staff()",
     "side_thread_participants": "app_is_staff()",
     "side_thread_messages": "app_is_staff()",
+    "contacts": "app_is_staff()",
 }
+
+# Additive, idempotent changes for databases created before a column existed.
+# (create_all only creates missing tables, never missing columns.)
+_MIGRATIONS = [
+    "ALTER TABLE side_threads ADD COLUMN IF NOT EXISTS status varchar(10) NOT NULL DEFAULT 'open'",
+    "ALTER TABLE side_threads ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now()",
+    "ALTER TABLE side_thread_messages ADD COLUMN IF NOT EXISTS direction varchar(10) NOT NULL DEFAULT 'outbound'",
+    "ALTER TABLE side_thread_messages ADD COLUMN IF NOT EXISTS author_id integer REFERENCES users(id)",
+    "ALTER TABLE side_thread_messages ADD COLUMN IF NOT EXISTS from_email varchar(200)",
+    "ALTER TABLE side_thread_messages ADD COLUMN IF NOT EXISTS recipients jsonb NOT NULL DEFAULT '[]'",
+    "CREATE UNIQUE INDEX IF NOT EXISTS side_thread_participants_email_uq ON side_thread_participants (thread_id, email)",
+]
 
 
 def _quote_literal(value: str) -> str:
@@ -67,6 +80,8 @@ def setup_database() -> None:
     Base.metadata.create_all(engine)
 
     with engine.begin() as conn:
+        for stmt in _MIGRATIONS:
+            conn.execute(text(stmt))
         for fn in _FUNCTIONS:
             conn.execute(text(fn))
         db_name = make_url(str(engine.url)).database

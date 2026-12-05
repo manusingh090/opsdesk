@@ -2,8 +2,9 @@ import { useState, type FormEvent } from "react";
 import { Link, useOutletContext, useParams } from "react-router-dom";
 import { api, useApi } from "../api";
 import { isStaff, useAuth } from "../auth";
+import SideThreads from "../components/SideThreads";
 import { ErrorBox, Loading, PriorityPill, SlaBadge, StatusPill, ago, fmt, useNow } from "../components/ui";
-import type { Meta, TicketDetail } from "../types";
+import type { Agent, Meta, TicketDetail } from "../types";
 
 const STATUS_ACTION: Record<string, string> = {
   open: "Mark open",
@@ -92,6 +93,8 @@ export default function TicketPage() {
           </div>
 
           <Conversation t={t} staff={staff} busy={busy} onSend={(body, visibility) => act("/comments", { body, visibility })} now={now} />
+
+          {staff && <SideThreads t={t} busy={busy} act={act} now={now} />}
 
           <div className="card">
             <h3>Timeline</h3>
@@ -215,6 +218,8 @@ type Act = (path: string, body?: unknown, method?: string) => Promise<boolean>;
 
 function Ownership({ t, busy, userId, act }: { t: TicketDetail; busy: boolean; userId: number; act: Act }) {
   const workable = ["new", "open", "pending"].includes(t.status);
+  const agents = useApi<Agent[]>(workable ? "/agents" : null);
+  const others = (agents.data ?? []).filter((a) => a.role === "agent" && a.id !== t.assignee_id);
   return (
     <div className="card">
       <h3>Ownership</h3>
@@ -247,6 +252,23 @@ function Ownership({ t, busy, userId, act }: { t: TicketDetail; busy: boolean; u
             </button>
           )}
         </div>
+      )}
+      {workable && others.length > 0 && (
+        <select
+          className="transfer"
+          value=""
+          disabled={busy}
+          onChange={(e) => e.target.value && act("/assign", { assignee_id: Number(e.target.value) })}
+          aria-label="Transfer to"
+        >
+          <option value="">Transfer to…</option>
+          {others.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.name} · {a.regions.join("/")} · {a.load}/{a.capacity}
+              {a.available ? "" : " · unavailable"}
+            </option>
+          ))}
+        </select>
       )}
     </div>
   );

@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from ..db import SYSTEM, session_for, utcnow
 from ..models import WORKABLE_STATUSES, Ticket, User
+from .side_threads import note_transfer
 from .timeline import add_event
 
 log = logging.getLogger(__name__)
@@ -67,6 +68,7 @@ def escalate(
         actor_label="OpsDesk",
         public=True,
     )
+    note_transfer(db, ticket, ticket.escalated_from_id, em.id, actor_label=actor_label)
     return em
 
 
@@ -74,6 +76,7 @@ def deescalate(db: Session, ticket: Ticket, *, note: str, actor_label: str, acto
     if ticket.status != "escalated":
         raise EscalationError("Only escalated tickets can be returned to the agent queue")
     back_to = ticket.escalated_from_id
+    em_id = ticket.assignee_id
     ticket.status = "open"
     ticket.assignee_id = back_to
     add_event(
@@ -85,6 +88,7 @@ def deescalate(db: Session, ticket: Ticket, *, note: str, actor_label: str, acto
         actor_id=actor_id,
         data={"assignee_id": back_to},
     )
+    note_transfer(db, ticket, em_id, back_to, actor_label=actor_label)
 
 
 def sweep_breaches() -> int:

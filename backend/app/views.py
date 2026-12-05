@@ -12,11 +12,14 @@ from .schemas import (
     EventOut,
     LinkedTicket,
     SlaOut,
+    ParticipantOut,
     SuggestedLink,
+    ThreadMessageOut,
+    ThreadOut,
     TicketDetail,
     TicketSummary,
 )
-from .services import linkage, sla
+from .services import linkage, side_threads, sla
 from .services.intent_data import INTENTS
 
 # Status changes available from the status buttons. Escalation has its own action.
@@ -83,6 +86,24 @@ def _linked(t: Ticket) -> LinkedTicket:
     )
 
 
+def thread_out(th) -> ThreadOut:  # noqa: ANN001
+    return ThreadOut(
+        id=th.id,
+        subject=th.subject,
+        status=th.status,
+        created_at=th.created_at,
+        updated_at=th.updated_at,
+        participants=[ParticipantOut(id=p.id, name=p.name, email=p.email, kind=p.kind) for p in th.participants],
+        messages=[
+            ThreadMessageOut(
+                id=m.id, at=m.at, direction=m.direction, author_label=m.author_label,
+                from_email=m.from_email, recipients=list(m.recipients or []), body=m.body,
+            )
+            for m in th.messages
+        ],
+    )
+
+
 def detail(db: Session, p: Principal, t: Ticket, now: datetime) -> TicketDetail:
     case_ids = linkage.case_ticket_ids(db, t.id) - {t.id}
     case = (
@@ -145,6 +166,7 @@ def detail(db: Session, p: Principal, t: Ticket, now: datetime) -> TicketDetail:
         can_deescalate=p.role in ("em", "lead") and t.status == "escalated",
     )
     if p.is_staff:
+        out.side_threads = [thread_out(th) for th in side_threads.threads_for(db, t.id)]
         out.routing_score = t.routing_score
         out.routing_reason = t.routing_reason
         out.escalated_at = t.escalated_at

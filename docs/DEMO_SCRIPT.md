@@ -1,4 +1,4 @@
-# OpsDesk demo script (Journeys A and D, about 3 minutes)
+# OpsDesk demo script (Journeys A, C and D, about 4½ minutes)
 
 Before you present, reseed so every clock is fresh:
 
@@ -21,10 +21,22 @@ Wait 30 seconds after reseeding so the SLA monitor has auto-escalated the breach
 4. **Create ticket.** The agency sees the **linked case: 3**, both earlier contacts, and a clean public timeline with no internal routing detail.
 5. Sign out; sign in as **Aisha Khan (Agent 07)** (`agent07@opsdesk.demo`). Open the new ticket (top of **My queue**).
 6. Point out:
-   - **Ownership → Why · 0.97:** *Middle East region · P1 skill · load 1/8 · owns #…*. "It came back to the agent who already owns this case, and the reason is on screen."
+   - **Ownership → Why · 0.94:** *Middle East region · P1 skill · load 2/8 · owns #…*. "It came back to the agent who already owns this case, and the reason is on screen."
    - **Linked case:** the two earlier tickets on the same TBOH, linked automatically, with no third-party app.
    - **Suggested:** other Skyline refund tickets on different bookings. "Exact TBOH matches link automatically; looser matches are only suggested. Click **Link** or **Dismiss**."
    - **Timeline:** classified, auto-linked, SLA set, routed, all internal and timestamped.
+
+## Journey C: a supplier thread survives a transfer (Problem 3), about 75 seconds
+
+**Say:** "In today's tool, side-conversation recipients follow the ticket's group. Transfer the ticket and the next email goes to the wrong people. Here the recipients belong to the thread."
+
+1. Sign in as **Aisha Khan (Agent 07)**. Open **Booking still on request, guest arrives tomorrow** (TBOH 4472610, in **My queue**).
+2. Scroll to **Side conversations**. Point out:
+   - **Recipients:** *BlueWave Beds, Reservations* (supplier) and *Corniche Pearl Hotel, Front office* (hotel), labelled "owned by this thread, unchanged by transfers".
+   - The history: Omar started the thread, the supplier replied, Omar went off shift and the lead moved the ticket to Aisha. The **timeline** line *Transferred Omar → Aisha. 1 side conversation kept its recipients* proves it, and Aisha's follow-up was **delivered to** the same two.
+3. **Ownership → Transfer to… → Priya Nair.** The timeline adds *Transferred Aisha → Priya … kept their recipients*.
+4. Type a follow-up and click **Send to 2 recipients**. It shows **Delivered to BlueWave Beds, Reservations, Corniche Pearl Hotel, Front office**: no delivery error, no broken thread.
+5. Optional: **New side conversation** shows suggested recipients from the booking (supplier, hotel, regional TBO desk, agency), and any address can be added. **Log a reply received** records the supplier's answer against the thread.
 
 ## Journey D: travel clock and escalation (Problem 4), about 90 seconds
 

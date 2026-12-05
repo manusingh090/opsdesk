@@ -24,9 +24,9 @@ from sqlalchemy.orm import Session
 from .auth import hash_password
 from .config import get_settings
 from .db import admin_session, utcnow
-from .models import Agency, Booking, Comment, Ticket, User
+from .models import Agency, Booking, Comment, Contact, Ticket, User
 from .schema import setup_database
-from .services import linkage, sla
+from .services import linkage, side_threads, sla
 from .services.intent_data import INTENTS, THEMES, TRAINING_EXAMPLES
 from .services.timeline import add_event
 
@@ -63,6 +63,36 @@ HOTELS = {
     "APAC": [("Marina Bay Lotus", "Singapore", "Asia/Singapore"), ("Old Quarter Lanterns", "Hanoi", "Asia/Ho_Chi_Minh")],
 }
 SUPPLIERS = ["Desert Rose Hotels", "BlueWave Beds", "Meridian Supply Co", "Atlas Room Exchange"]
+
+REGION_DESKS = {
+    "ME": "TBO ops desk, Middle East",
+    "IN": "TBO ops desk, India",
+    "EU": "TBO ops desk, Europe",
+    "APAC": "TBO ops desk, Asia Pacific",
+}
+
+
+def _slug(name: str) -> str:
+    return "".join(ch for ch in name.lower() if ch.isalnum())
+
+
+def _contacts(db: Session) -> dict[str, Contact]:
+    """Mock directory. All addresses use reserved .example / .demo domains."""
+    out: dict[str, Contact] = {}
+    for supplier in SUPPLIERS:
+        for desk in ("Reservations", "Escalations"):
+            c = Contact(kind="supplier", name=f"{supplier}, {desk}", email=f"{desk.lower()}@{_slug(supplier)}.example", supplier_name=supplier)
+            out[c.name] = c
+    for hotels in HOTELS.values():
+        for hotel, _city, _tz in hotels:
+            c = Contact(kind="hotel", name=f"{hotel}, Front office", email=f"frontoffice@{_slug(hotel)}.example", hotel_name=hotel)
+            out[c.name] = c
+    for region, name in REGION_DESKS.items():
+        c = Contact(kind="internal", name=name, email=f"ops-{region.lower()}@opsdesk.demo", region=region)
+        out[c.name] = c
+    db.add_all(out.values())
+    return out
+
 
 CONTEXT = [
     "Guest details are in the voucher.",
@@ -281,6 +311,50 @@ def seed(db: Session, bulk: int, now: datetime | None = None) -> None:
         created_at=now - 30 * timedelta(minutes=1), status="new", assignee=None,
     )
 
+    # ---------------- Journey C: supplier thread survives a transfer ----------------
+    contacts = _contacts(db)
+    b_c = _booking(db, "4472610", sky, rng, now + 20 * H, now + 8 * H)
+    b_c.hotel_name, b_c.city, b_c.hotel_tz, b_c.supplier_name, b_c.status = (
+        "Corniche Pearl Hotel", "Abu Dhabi", "Asia/Dubai", "BlueWave Beds", "on request",
+    )
+    omar, lead = staff["a19"], staff["lead"]
+    t_c = _ticket(
+        db, agency=sky, requester=requesters["ME"], booking=b_c, intent="booking_confirmation", priority="P2",
+        title="Booking still on request, guest arrives tomorrow",
+        description="TBOH 4472610 has been on request since yesterday. The guest arrives tomorrow morning and we have no hotel confirmation number.",
+        created_at=now - 5 * H, status="open", assignee=omar,
+        routing_reason="Middle East region · P2 skill · load 0/6", routing_score=0.85,
+    )
+    supplier_res = contacts["BlueWave Beds, Reservations"]
+    hotel_fo = contacts["Corniche Pearl Hotel, Front office"]
+    thread = side_threads.start_thread(
+        db, t_c,
+        subject="Reconfirm TBOH 4472610 for tomorrow's arrival",
+        recipients=[
+            side_threads.Recipient(supplier_res.name, supplier_res.email, "supplier"),
+            side_threads.Recipient(hotel_fo.name, hotel_fo.email, "hotel"),
+        ],
+        body="Hello, please confirm the reservation below and share the hotel confirmation number. The guest arrives tomorrow 09:00.",
+        actor=omar, at=now - 4 * H - 30 * timedelta(minutes=1),
+    )
+    db.flush()
+    side_threads.log_reply(
+        db, t_c, thread, participant_id=thread.participants[0].id,
+        body="The booking is in our system. We are waiting for the hotel to load it and will revert with the HCN.",
+        actor=omar, at=now - 3 * H - 45 * timedelta(minutes=1),
+    )
+    # Omar goes off shift; the lead hands the ticket to Aisha. The thread keeps its recipients.
+    t_c.assignee_id = a07.id
+    t_c.routing_reason, t_c.routing_score = f"Assigned manually by {lead.name}: Omar off shift", None
+    add_event(db, t_c, "assigned", f"Assigned to {a07.name} by {lead.name} (manual): Omar off shift", actor_label=lead.name, at=now - 3 * H)
+    db.flush()
+    side_threads.note_transfer(db, t_c, omar.id, a07.id, actor_label=lead.name, at=now - 3 * H)
+    side_threads.send_message(
+        db, t_c, thread,
+        body="Following up: the guest arrives tomorrow morning. Please share the hotel confirmation number today.",
+        actor=a07, at=now - 1 * H,
+    )
+
     # Already in the Escalation Manager queue
     b_e1 = _booking(db, "6610777", nor, rng, now - 1 * D, now - 4 * D)
     e1 = _ticket(
@@ -335,7 +409,7 @@ def reset() -> None:
     with admin_session() as db:
         db.execute(
             text(
-                "TRUNCATE side_thread_messages, side_thread_participants, side_threads, comments, "
+                "TRUNCATE contacts, side_thread_messages, side_thread_participants, side_threads, comments, "
                 "timeline_events, ticket_links, tickets, bookings, users, agencies RESTART IDENTITY CASCADE"
             )
         )

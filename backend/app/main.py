@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import get_settings
-from .routers import auth, core, tickets
+from .routers import auth, core, side_threads, tickets
 from .schema import setup_database
 from .seed import seed_if_empty
 from .services import intent
@@ -37,12 +37,14 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=get_settings().cors_origin_list,
     allow_credentials=False,
-    allow_methods=["GET", "POST", "PATCH"],
+    allow_methods=["GET", "POST", "PATCH", "PUT"],
     allow_headers=["Authorization", "Content-Type"],
 )
 app.include_router(auth.router)
 app.include_router(core.router)
 app.include_router(tickets.router)
+app.include_router(side_threads.router)
+app.include_router(side_threads.contacts_router)
 
 
 @app.get("/api/health")
