@@ -42,6 +42,7 @@ _POLICIES: dict[str, str] = {
     "side_thread_participants": "app_is_staff()",
     "side_thread_messages": "app_is_staff()",
     "contacts": "app_is_staff()",
+    "backlog_items": "app_is_staff()",
 }
 
 # Additive, idempotent changes for databases created before a column existed.
@@ -54,6 +55,8 @@ _MIGRATIONS = [
     "ALTER TABLE side_thread_messages ADD COLUMN IF NOT EXISTS from_email varchar(200)",
     "ALTER TABLE side_thread_messages ADD COLUMN IF NOT EXISTS recipients jsonb NOT NULL DEFAULT '[]'",
     "CREATE UNIQUE INDEX IF NOT EXISTS side_thread_participants_email_uq ON side_thread_participants (thread_id, email)",
+    "CREATE INDEX IF NOT EXISTS ix_tickets_created_at ON tickets (created_at)",
+    "CREATE INDEX IF NOT EXISTS ix_tickets_updated_at ON tickets (updated_at)",
 ]
 
 

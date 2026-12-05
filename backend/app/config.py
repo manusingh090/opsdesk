@@ -21,13 +21,14 @@ class Settings(BaseSettings):
     db_app_user: str = Field("opsdesk_app", pattern=r"^[a-z_][a-z0-9_]{0,62}$")
     db_app_password: str
 
-    jwt_secret: str = Field(min_length=16)
+    jwt_secret: str = Field(min_length=32)
     jwt_ttl_minutes: int = 720
 
     demo_mode: bool = True
     demo_password: str = Field(min_length=6)
     seed_on_start: bool = True
     seed_bulk_tickets: int = 300
+    seed_history_tickets: int = 50000
 
     sla_sweep_seconds: int = 30
     cors_origins: str = "http://localhost:5173,http://localhost:8080"

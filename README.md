@@ -4,7 +4,7 @@
 
 Three contacts about one refund should be one case, not three tickets. OpsDesk links tickets by agency, TBOH and intent; routes them with a visible reason; sets SLAs from check-in and LCD; and escalates to Escalation Managers as a first-class action.
 
-> Status: Journeys **A** (context & linkage), **C** (side conversations) and **D** (travel-aware SLA & escalation) work end to end. Journeys B and E are partly in place (see the checklist).
+> Status: Journeys **A** (context & linkage), **B** (routing), **C** (side conversations), **D** (travel-aware SLA & escalation) and **E** (insights & data) work end to end.
 
 ## Quick start
 
@@ -20,7 +20,7 @@ docker compose up -d --build
 
 Open http://localhost:8080. The API is on http://localhost:8000 (OpenAPI docs at `/docs`).
 
-The database seeds itself on first start. To reset the demo (timestamps are relative to "now", so reseed before presenting):
+The database seeds itself on first start, including 50,000 resolved tickets of history (about 10 seconds). To reset the demo (timestamps are relative to "now", so reseed before presenting):
 
 ```powershell
 docker compose exec api python -m app.seed --reset
@@ -75,10 +75,19 @@ Demo script: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
 | P4 | At-risk (70% elapsed or < 2h left) and breached flags in every queue, live countdown | ✅ |
 | P4 | One-click escalate to an Escalation Manager (region-matched, least loaded); EM queue; return to agent | ✅ |
 | P4 | SLA monitor auto-escalates breaches every 30s | ✅ |
-| **P5 / MVP-5** | Theme tag on every ticket (from intent); 300 seeded historical tickets | 🟡 tags stored; Insights view next (Journey E) |
-| P5 | Agent intent corrections logged (`intent_corrected`) as retraining data | ✅ logged; retraining loop next |
+| **P5 / MVP-5** | Theme on every ticket (from intent; re-tagged when an agent corrects the intent) | ✅ |
+| P5 | Insights view: top themes this week or 30 days, change vs the previous period, 8-period trend, share, repeat-contact rate, SLA-missed rate, median resolve time, agencies affected | ✅ |
+| P5 | "Rising" flag (≥ 20 tickets and ≥ +25%); phrases mined from ticket text per theme (class-based TF-IDF, no LLM); sample tickets | ✅ |
+| P5 | Suggested link to product: send a theme to the product backlog (mock tracker, `OPS-<n>`), shown against the theme | ✅ |
+| P5 | "Needs a theme": low-confidence classifications surfaced as candidates for new themes | ✅ |
+| P5 | Agent intent corrections logged (`intent_corrected`) as retraining data | ✅ logged; retraining job not built |
+| P5 | AI assist over linked history (stretch) | ⬜ not built |
 | **P6 / MVP-6** | Durable Postgres storage; refresh never wipes the queue | ✅ |
-| P6 | Uncapped streamed export, near-realtime sync | 🟡 next (Journey E); queues poll every 15s today |
+| P6 | Uncapped export: CSV or NDJSON, streamed from a server-side cursor (50,311 rows in ~1.3s, 14.7 MB) | ✅ |
+| P6 | Export filters: created range, status, priority, region, intent; signed 2-minute download link, usable from scripts | ✅ |
+| P6 | Incremental sync: `updated_since` returns only rows changed after a cursor | ✅ (polling; event stream at scale) |
+| P6 | Agencies can export their own tickets; row-level security keeps it to their rows | ✅ |
+| P6 | Retention / archival stance shown in the app and documented below | ✅ (stance; archiving job not built) |
 | **MVP-7** | Roles: requester, agent, Escalation Manager, lead | ✅ |
 | MVP-7 | Strict agency isolation in Postgres row-level security (FORCE RLS), not just app code | ✅ |
 
@@ -115,7 +124,8 @@ React + TypeScript (Vite)  ──/api──►  FastAPI  ──►  PostgreSQL 1
 - TBO Booking API is mocked by the `bookings` table.
 - The SLA clock keeps running while a ticket is Pending (no pause rules yet).
 - Side conversations use a mock outbox: messages are recorded with their recipients but no email leaves the system. Supplier replies are logged by an agent. Side conversations are internal to TBO; agencies don't see them in the portal.
-- Retention (proposed): Postgres is the system of record; closed cases archived to object storage after 12 months and still exportable. Not implemented yet.
+- Retention (proposed): Postgres is the system of record; closed cases stay hot for 12 months, then move to object storage and stay exportable. The archiving job is not built.
+- Export links carry a signed token in the URL (valid 2 minutes, export-only, refused as a session). Production would also make them single-use.
 
 ## Security basics
 
@@ -131,7 +141,7 @@ React + TypeScript (Vite)  ──/api──►  FastAPI  ──►  PostgreSQL 1
 cd backend; .venv\Scripts\python -m pytest -q tests
 ```
 
-Unit tests cover the travel clock, routing score, intent classifier and recipient validation. `tests/test_journeys.py` drives Journeys A, C and D, agency isolation, and hiding internal notes and side conversations from agencies, over HTTP. Set `OPSDESK_TEST_API` to a freshly seeded API, for example `http://localhost:8080`.
+Unit tests cover the travel clock, routing score, intent classifier, recipient validation, phrase mining, history generation and export-token scoping. `tests/test_journeys.py` drives Journeys A, C, D and E, agency isolation (including exports), and hiding internal notes and side conversations from agencies, over HTTP. Set `OPSDESK_TEST_API` to a freshly seeded API, for example `http://localhost:8080`.
 
 ## Local development (without the API container)
 
@@ -156,12 +166,12 @@ backend/app/
   main.py            FastAPI app, startup (schema, seed, SLA monitor)
   schema.py          tables, app role, grants, RLS policies
   auth.py            demo login, JWT, role guards, RLS-scoped DB session
-  routers/           auth, core (meta, bookings, agents, stats), tickets, side_threads (+ contacts)
-  services/          sla, routing, intent, linkage, escalation, side_threads, pipeline, timeline
+  routers/           auth, core (meta, bookings, agents, stats), tickets, side_threads (+ contacts), insights, exports
+  services/          sla, routing, intent, linkage, escalation, side_threads, insights, history, pipeline, timeline
   seed.py            synthetic data built around the demo journeys
 frontend/src/
-  pages/             Login, Queue, Ticket, New ticket, Team
-  components/        Layout, SideThreads (recipient picker, threads), shared UI
+  pages/             Login, Queue, Ticket, New ticket, Team, Insights, Data export
+  components/        Layout, SideThreads (recipient picker, threads), charts (stat tile, sparkline), shared UI
 ```
 
 ## AI tools used

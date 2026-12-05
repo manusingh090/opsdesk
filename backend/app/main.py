@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import get_settings
-from .routers import auth, core, side_threads, tickets
+from .routers import auth, core, exports, insights, side_threads, tickets
 from .schema import setup_database
 from .seed import seed_if_empty
 from .services import intent
@@ -45,6 +45,8 @@ app.include_router(core.router)
 app.include_router(tickets.router)
 app.include_router(side_threads.router)
 app.include_router(side_threads.contacts_router)
+app.include_router(insights.router)
+app.include_router(exports.router)
 
 
 @app.get("/api/health")

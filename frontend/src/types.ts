@@ -130,3 +130,47 @@ export interface Agent {
   on_shift: boolean;
   shift: string;
 }
+
+export interface InsightTheme {
+  theme: string;
+  intent: string | null;
+  label: string;
+  count: number;
+  prev: number;
+  change: number | null;
+  rising: boolean;
+  share: number | null;
+  repeat_rate: number | null;
+  sla_missed_rate: number | null;
+  median_resolve_hours: number | null;
+  agencies: number;
+  trend: number[];
+  phrases: string[];
+  samples: { id: number; title: string; status: string; created_at: string; agency: string }[];
+  backlog: { id: number; ref: string; title: string; created_at: string; created_by: string }[];
+}
+
+export interface Insights {
+  period: { days: number; start: string; end: string };
+  kpis: {
+    tickets: number;
+    tickets_prev: number;
+    change: number | null;
+    repeat_rate: number | null;
+    sla_missed_rate: number | null;
+    median_resolve_hours: number | null;
+  };
+  themes: InsightTheme[];
+  needs_review: {
+    count: number;
+    samples: { id: number; title: string; agency: string; created_at: string; intent_label: string; confidence: number }[];
+  };
+}
+
+export interface ExportLink {
+  url: string;
+  rows: number;
+  format: "csv" | "ndjson";
+  filename: string;
+  expires_in: number;
+}

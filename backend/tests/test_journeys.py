@@ -4,6 +4,7 @@ Needs a running, freshly seeded API:
     OPSDESK_TEST_API=http://localhost:8000 pytest tests/test_journeys.py
 """
 
+import json
 import os
 import time
 
@@ -179,3 +180,61 @@ def test_side_conversations_hidden_from_agency():
     assert sky.get(f"/api/tickets/{seeded['id']}").json()["side_threads"] == []
     assert sky.post(f"/api/tickets/{seeded['id']}/threads", json={"subject": "abc", "recipients": [{"name": "a", "email": "a@b.example"}], "body": "x"}).status_code == 403
     assert sky.get("/api/contacts", params={"ticket_id": seeded["id"]}).status_code == 403
+
+
+def test_journey_e_insights():
+    lead = client("lead@opsdesk.demo")
+    data = lead.get("/api/insights", params={"days": 7}).json()
+    themes = data["themes"]
+    assert data["kpis"]["tickets"] > 1000  # 50K history seeded
+    assert [t["count"] for t in themes] == sorted((t["count"] for t in themes), reverse=True)
+    inv = next(t for t in themes if t["theme"] == "inventory sync")
+    assert inv["rising"] and inv["change"] > 0.5  # the seeded spike is detected
+    assert len(inv["trend"]) == 8 and inv["trend"][-1] == inv["count"]
+    assert inv["phrases"] and inv["samples"]
+    assert data["needs_review"]["count"] > 0
+
+    r = lead.post("/api/insights/backlog", json={"theme": "inventory sync", "title": "Supplier rate feed drifting from hotel rates"})
+    assert r.status_code == 201 and r.json()["ref"].startswith("OPS-")
+    again = lead.get("/api/insights").json()
+    assert next(t for t in again["themes"] if t["theme"] == "inventory sync")["backlog"][0]["ref"] == r.json()["ref"]
+
+    assert client("agent07@opsdesk.demo").get("/api/insights").status_code == 403
+    assert client("ops@skyline.demo").get("/api/insights").status_code == 403
+
+
+def _download(c: httpx.Client, body: dict) -> tuple[dict, str]:
+    link = c.post("/api/exports", json=body)
+    assert link.status_code == 200, link.text
+    meta = link.json()
+    r = httpx.get(f"{API}{meta['url']}", timeout=120)  # no Authorization header: the signed link is enough
+    assert r.status_code == 200, r.text
+    return meta, r.text
+
+
+def test_journey_e_uncapped_export():
+    lead = client("lead@opsdesk.demo")
+    meta, body = _download(lead, {"format": "csv"})
+    lines = body.lstrip("\ufeff").splitlines()
+    assert lines[0].startswith("id,created_at")
+    assert len(lines) - 1 == meta["rows"] > 50000  # every row, far past a 3K cap
+
+    meta, body = _download(lead, {"format": "ndjson", "intent": "refund_delay", "status": "closed"})
+    rows = [json.loads(x) for x in body.splitlines()]
+    assert len(rows) == meta["rows"] > 0 and {r["intent"] for r in rows} == {"refund_delay"}
+
+    # Incremental sync: only rows updated after a cursor.
+    meta, _ = _download(lead, {"format": "ndjson", "updated_since": "2999-01-01T00:00:00Z"})
+    assert meta["rows"] == 0
+
+
+def test_export_respects_roles_and_isolation():
+    meta, body = _download(client("ops@skyline.demo"), {"format": "ndjson"})
+    agencies = {json.loads(x)["agency"] for x in body.splitlines()}
+    assert agencies == {"Skyline Travels"} and meta["rows"] > 1000
+
+    assert client("agent07@opsdesk.demo").post("/api/exports", json={}).status_code == 403
+    token = client("lead@opsdesk.demo").post("/api/exports", json={}).json()["url"].split("token=")[1]
+    # The export link token cannot be used as a session, and a tampered link is refused.
+    assert httpx.get(f"{API}/api/tickets", headers={"Authorization": f"Bearer {token}"}).status_code == 401
+    assert httpx.get(f"{API}/api/exports/download", params={"token": token[:-3] + "abc"}).status_code == 401

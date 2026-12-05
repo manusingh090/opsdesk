@@ -3,6 +3,8 @@ import { AuthProvider, useAuth } from "./auth";
 import Layout from "./components/Layout";
 import { Loading } from "./components/ui";
 import AgentsPage from "./pages/AgentsPage";
+import ExportPage from "./pages/ExportPage";
+import InsightsPage from "./pages/InsightsPage";
 import LoginPage from "./pages/LoginPage";
 import NewTicketPage from "./pages/NewTicketPage";
 import QueuePage from "./pages/QueuePage";
@@ -34,6 +36,8 @@ function AppRoutes() {
         <Route path="/tickets/:id" element={<TicketPage />} />
         <Route path="/new" element={<NewTicketPage />} />
         <Route path="/agents" element={<AgentsPage />} />
+        <Route path="/insights" element={<InsightsPage />} />
+        <Route path="/export" element={<ExportPage />} />
         <Route path="*" element={<Navigate to={HOME[user.role]} replace />} />
       </Route>
     </Routes>

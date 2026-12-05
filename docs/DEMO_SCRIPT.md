@@ -1,4 +1,4 @@
-# OpsDesk demo script (Journeys A, C and D, about 4½ minutes)
+# OpsDesk demo script (Journeys A, C, D and E, about 5½ minutes)
 
 Before you present, reseed so every clock is fresh:
 
@@ -50,6 +50,19 @@ Wait 30 seconds after reseeding so the SLA monitor has auto-escalated the breach
    - the ticket just escalated, and
    - **Change guest name before the last cancellation date** (Northwind), **auto-escalated by the SLA monitor**: its LCD − 2h deadline passed. Open it and show the timeline line *Auto-escalated … SLA breached*.
 5. Optional: on the Globetrek ticket, **Return to agent queue** with a note. Ownership goes back to Rohan.
+
+## Journey E: insights and data (Problems 5 and 6), about 60 seconds
+
+**Say:** "Agencies tell us what's broken every day. Today those signals are trapped in tickets, AI help costs extra, and exports stop at about 3,000 rows."
+
+1. Sign in as **Sara Kapoor (Ops Lead)** (`lead@opsdesk.demo`). Open **Insights**.
+   - KPI row: tickets this week vs last week, repeat contacts, SLA missed, median time to resolve.
+   - Top row: **Inventory / rate mismatch ▲ Rising, +97%**. Hover the sparkline to see the weekly jump.
+2. **Details** on that row: the mined phrases (*"portal differs", "room shown available", "says sold"*) and the latest tickets. "No LLM and no add-on: phrases come from the ticket text itself."
+3. **Send to product backlog** → **Create backlog item**. The theme now shows **OPS-1**: the insight reaches the roadmap.
+4. Point at **Needs a theme**: low-confidence tickets that may be a new problem.
+5. Open **Data export** → **Prepare export** with no filters: **50,311 rows ready**. Click **Download**: the whole CSV streams in about a second. "Today's tool stops at about 3,000 rows."
+6. Optional: choose **NDJSON** and set **Updated since** to show the incremental feed for near-realtime sync. Sign in as an agency and export: only that agency's rows.
 
 ## Optional extras (30 seconds each)
 

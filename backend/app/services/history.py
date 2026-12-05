@@ -1,0 +1,120 @@
+"""Bulk synthetic ticket history (Journeys E and P6) via Postgres COPY.
+
+50,000 resolved/closed tickets over the last 180 days load in a few seconds, enough
+to show insights trends and an export far beyond today's ~3K-row cap. Trends are
+built in so the Insights view has something real to find:
+
+* inventory sync spikes in the last 7 days (an emerging supplier-data problem)
+* refund delays ran high over the last two weeks (peaking the week before)
+* special requests fall off over the last two weeks
+"""
+
+import random
+from datetime import datetime, timedelta
+
+from .intent_data import THEMES, TRAINING_EXAMPLES
+from .sla import PRIORITY_TARGET
+
+BASE_WEIGHTS = {
+    "refund_delay": 22,
+    "cancellation_request": 12,
+    "amendment_request": 12,
+    "booking_confirmation": 14,
+    "payment_issue": 10,
+    "special_request": 10,
+    "inventory_sync": 14,
+    "supplier_no_show": 6,
+}
+PRIORITIES = ("P1", "P2", "P3", "P4")
+PRIORITY_WEIGHTS = (1, 3, 5, 2)
+SPAN_DAYS = 180
+
+CONTEXT = [
+    "Guest details are in the voucher.",
+    "Please treat as priority, the agency has a corporate client.",
+    "Customer has called twice today.",
+    "Attaching the supplier email for reference.",
+    "Kindly update on the same thread.",
+]
+
+_COLUMNS = (
+    "agency_id", "title", "description", "tboh", "region", "priority", "intent", "intent_confidence",
+    "intent_source", "themes", "status", "assignee_id", "sla_due_at", "sla_basis", "created_at",
+    "updated_at", "resolved_at",
+)
+
+
+def trend_multiplier(intent: str, weeks_ago: int) -> float:
+    if intent == "inventory_sync" and weeks_ago == 0:
+        return 2.6
+    if intent == "refund_delay" and weeks_ago < 2:
+        return 1.4
+    if intent == "special_request" and weeks_ago < 2:
+        return 0.6
+    return 1.0
+
+
+def _pg_text_array(values: list[str]) -> str:
+    inner = ",".join('"' + v.replace("\\", "\\\\").replace('"', '\\"') + '"' for v in values)
+    return "{" + inner + "}"
+
+
+def generate_history(
+    raw_conn,  # noqa: ANN001  psycopg Connection
+    n: int,
+    now: datetime,
+    agencies: list[tuple[int, str]],  # (agency_id, region)
+    agents_by_region: dict[str, list[int]],
+    seed: int = 7,
+) -> int:
+    rng = random.Random(seed)
+    intents = list(BASE_WEIGHTS)
+    weights = {w: [BASE_WEIGHTS[i] * trend_multiplier(i, w) for i in intents] for w in range(SPAN_DAYS // 7 + 2)}
+    tboh_pool: dict[int, list[str]] = {aid: [] for aid, _ in agencies}
+
+    with raw_conn.cursor() as cur, cur.copy(f"COPY tickets ({', '.join(_COLUMNS)}) FROM STDIN") as cp:
+        for _ in range(n):
+            age = timedelta(hours=rng.uniform(6, SPAN_DAYS * 24))
+            created = now - age
+            intent = rng.choices(intents, weights=weights[age.days // 7])[0]
+            agency_id, region = rng.choice(agencies)
+
+            pool = tboh_pool[agency_id]
+            if pool and rng.random() < 0.15:  # repeat contact on the same booking
+                tboh = rng.choice(pool)
+            else:
+                tboh = f"9{rng.randrange(10**6):06d}"
+                pool.append(tboh)
+                if len(pool) > 400:
+                    pool.pop(0)
+
+            priority = rng.choices(PRIORITIES, weights=PRIORITY_WEIGHTS)[0]
+            target = PRIORITY_TARGET[priority]
+            due = created + target
+            share = rng.uniform(0.1, 0.95) if rng.random() < 0.86 else rng.uniform(1.05, 3.0)
+            resolved = min(created + target * share, now - timedelta(minutes=5))
+
+            low = rng.random() < 0.03
+            title = rng.choice(TRAINING_EXAMPLES[intent])
+            cp.write_row(
+                (
+                    agency_id,
+                    title,
+                    f"{title}. {rng.choice(CONTEXT)}",
+                    tboh,
+                    region,
+                    priority,
+                    intent,
+                    round(rng.uniform(0.3, 0.44) if low else rng.uniform(0.5, 0.99), 2),
+                    "auto_low" if low else "auto",
+                    _pg_text_array([THEMES[intent]]),
+                    rng.choice(("closed", "closed", "resolved")),
+                    rng.choice(agents_by_region[region]),
+                    due,
+                    f"{priority} target {target.total_seconds() / 3600:g}h",
+                    created,
+                    resolved,
+                    resolved,
+                )
+            )
+    return n

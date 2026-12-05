@@ -128,8 +128,8 @@ class Ticket(Base):
     escalation_reason: Mapped[str | None] = mapped_column(Text)
     escalated_from_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
 
-    created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
-    updated_at: Mapped[datetime] = mapped_column(TS, server_default=func.now(), onupdate=func.now())
+    created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now(), index=True)
+    updated_at: Mapped[datetime] = mapped_column(TS, server_default=func.now(), onupdate=func.now(), index=True)
     resolved_at: Mapped[datetime | None] = mapped_column(TS)
 
     agency: Mapped[Agency] = relationship()
@@ -256,3 +256,23 @@ class Contact(Base):
     supplier_name: Mapped[str | None] = mapped_column(String(200), index=True)
     hotel_name: Mapped[str | None] = mapped_column(String(200), index=True)
     region: Mapped[str | None] = mapped_column(String(8))
+
+
+class BacklogItem(Base):
+    """A product-backlog item raised from an insight theme (mock product tracker, ref OPS-<id>)."""
+
+    __tablename__ = "backlog_items"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    theme: Mapped[str] = mapped_column(String(60), index=True)
+    title: Mapped[str] = mapped_column(String(200))
+    note: Mapped[str] = mapped_column(Text, default="")
+    ticket_count: Mapped[int] = mapped_column(Integer, default=0)
+    sample_ticket_ids: Mapped[list[int]] = mapped_column(ARRAY(Integer), default=list, server_default="{}")
+    created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    created_by_label: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+
+    @property
+    def ref(self) -> str:
+        return f"OPS-{self.id}"

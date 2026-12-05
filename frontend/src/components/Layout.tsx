@@ -13,6 +13,7 @@ const NAV: Record<Role, NavItem[]> = {
   requester: [
     { to: "/queue/all", label: "Our tickets", stat: "open" },
     { to: "/new", label: "New ticket" },
+    { to: "/export", label: "Export our tickets" },
   ],
   agent: [
     { to: "/queue/mine", label: "My queue", stat: "mine" },
@@ -26,6 +27,8 @@ const NAV: Record<Role, NavItem[]> = {
     { to: "/queue/escalations", label: "Escalation queue", stat: "escalations" },
     { to: "/queue/at_risk", label: "SLA at risk", stat: "at_risk" },
     { to: "/queue/open", label: "All open", stat: "open" },
+    { to: "/insights", label: "Insights" },
+    { to: "/export", label: "Data export" },
     { to: "/agents", label: "Team" },
   ],
   lead: [
@@ -34,6 +37,8 @@ const NAV: Record<Role, NavItem[]> = {
     { to: "/queue/at_risk", label: "SLA at risk", stat: "at_risk" },
     { to: "/queue/escalations", label: "Escalations", stat: "escalations" },
     { to: "/queue/all", label: "All tickets", stat: "all" },
+    { to: "/insights", label: "Insights" },
+    { to: "/export", label: "Data export" },
     { to: "/agents", label: "Team" },
   ],
 };

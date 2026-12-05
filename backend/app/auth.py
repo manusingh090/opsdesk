@@ -91,9 +91,41 @@ def get_principal(creds: HTTPAuthorizationCredentials | None = Depends(_bearer))
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not signed in")
     try:
         data = jwt.decode(creds.credentials, get_settings().jwt_secret, algorithms=["HS256"])
+        if data.get("scope"):  # scoped tokens (e.g. export links) are not sessions
+            raise ValueError("scoped token")
         return Principal(int(data["sub"]), data["role"], data.get("agency_id"), data["name"])
     except (jwt.PyJWTError, KeyError, ValueError) as exc:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired session") from exc
+
+
+EXPORT_LINK_SECONDS = 120
+
+
+def issue_export_token(p: Principal, filters: dict) -> str:
+    """Short-lived, single-purpose token so a browser can stream a download without a header."""
+    now = utcnow()
+    payload = {
+        "sub": str(p.user_id),
+        "role": p.role,
+        "agency_id": p.agency_id,
+        "name": p.name,
+        "scope": "export",
+        "filters": filters,
+        "jti": secrets.token_hex(8),
+        "iat": now,
+        "exp": now + timedelta(seconds=EXPORT_LINK_SECONDS),
+    }
+    return jwt.encode(payload, get_settings().jwt_secret, algorithm="HS256")
+
+
+def decode_export_token(token: str) -> tuple[Principal, dict]:
+    try:
+        data = jwt.decode(token, get_settings().jwt_secret, algorithms=["HS256"])
+        if data.get("scope") != "export":
+            raise ValueError("not an export token")
+        return Principal(int(data["sub"]), data["role"], data.get("agency_id"), data["name"]), dict(data["filters"])
+    except (jwt.PyJWTError, KeyError, ValueError, TypeError) as exc:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Export link is invalid or has expired") from exc
 
 
 def require_roles(*roles: str) -> Callable[[Principal], Principal]:

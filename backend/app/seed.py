@@ -27,6 +27,7 @@ from .db import admin_session, utcnow
 from .models import Agency, Booking, Comment, Contact, Ticket, User
 from .schema import setup_database
 from .services import linkage, side_threads, sla
+from .services.history import CONTEXT, generate_history
 from .services.intent_data import INTENTS, THEMES, TRAINING_EXAMPLES
 from .services.timeline import add_event
 
@@ -92,15 +93,6 @@ def _contacts(db: Session) -> dict[str, Contact]:
         out[c.name] = c
     db.add_all(out.values())
     return out
-
-
-CONTEXT = [
-    "Guest details are in the voucher.",
-    "Please treat as priority, the agency has a corporate client.",
-    "Customer has called twice today.",
-    "Attaching the supplier email for reference.",
-    "Kindly update on the same thread.",
-]
 
 
 def _booking(db: Session, tboh: str, agency: Agency, rng: random.Random, check_in: datetime, lcd: datetime | None) -> Booking:
@@ -177,7 +169,7 @@ def _comment(db: Session, t: Ticket, who: str, body: str, at: datetime, internal
     )
 
 
-def seed(db: Session, bulk: int, now: datetime | None = None) -> None:
+def seed(db: Session, bulk: int, now: datetime | None = None, history: int = 0) -> None:
     now = now or utcnow()
     rng = random.Random(42)
     password_hash = hash_password(get_settings().demo_password)
@@ -393,15 +385,27 @@ def seed(db: Session, bulk: int, now: datetime | None = None) -> None:
     by_id = {t.id: t for t in db.scalars(select(Ticket).where(Ticket.tboh.like("3%")))}
     for a_id, b_id, tboh in pairs:
         linkage.add_link(db, by_id[a_id], by_id[b_id], "tboh", "auto", f"Same TBOH {tboh}")
+    db.flush()
+
+    # 50K resolved history for insights and export (COPY, a few seconds).
+    if history:
+        generate_history(
+            db.connection().connection.driver_connection,
+            history,
+            now,
+            [(a.id, a.region) for a in agencies.values()],
+            {region: [staff[k].id for k in keys] for region, keys in region_agents.items()},
+        )
     db.commit()
-    log.info("seeded %d agencies, %d staff, %d bulk tickets", len(agencies), len(staff), bulk)
+    log.info("seeded %d agencies, %d staff, %d bulk + %d history tickets", len(agencies), len(staff), bulk, history)
 
 
 def seed_if_empty() -> bool:
     with admin_session() as db:
         if db.scalar(select(func.count(Agency.id))):
             return False
-        seed(db, get_settings().seed_bulk_tickets)
+        s = get_settings()
+        seed(db, s.seed_bulk_tickets, history=s.seed_history_tickets)
         return True
 
 
@@ -409,7 +413,7 @@ def reset() -> None:
     with admin_session() as db:
         db.execute(
             text(
-                "TRUNCATE contacts, side_thread_messages, side_thread_participants, side_threads, comments, "
+                "TRUNCATE backlog_items, contacts, side_thread_messages, side_thread_participants, side_threads, comments, "
                 "timeline_events, ticket_links, tickets, bookings, users, agencies RESTART IDENTITY CASCADE"
             )
         )
