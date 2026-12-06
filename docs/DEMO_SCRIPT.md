@@ -19,7 +19,7 @@ Wait 30 seconds after reseeding so the SLA monitor has auto-escalated the breach
 3. Subject: *Refund not received for cancelled stay*. Description: *Third time asking: the refund is still not credited and the guest was due to check in tomorrow.* Priority **P2** (agencies can only pick P2 to P4).
    - The intent box already says **Auto-detect: Refund delay (~89%)**. Leave it on auto.
 4. **Create ticket.** It shows **P1**: check-in is within 24 hours, so the travel clock raised it, and the timeline says why. The agency sees the **linked case: 3**, both earlier contacts, and a clean public timeline with no internal routing detail.
-5. Sign out; sign in as **Aisha Khan (Agent 07)** (`agent07@opsdesk.demo`). Open the new ticket (top of **My queue**).
+5. Sign out; sign in as **Aisha Khan (Agent 07)** (`agent07@opsdesk.demo`). Open the new ticket (top of **My queue**; it opens on the right of the list).
 6. Point out:
    - **Ownership → Why · 0.94:** *Middle East region · P1 skill · load 2/8 · owns #…*. "It came back to the agent who already owns this case, and the reason is on screen."
    - **Linked case:** the two earlier tickets on the same TBOH, linked automatically, with no third-party app.

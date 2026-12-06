@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { createContext, useContext, useEffect, useState, type FormEvent } from "react";
 import { Link, useOutletContext, useParams } from "react-router-dom";
 import { api, newKey, useApi } from "../api";
 import { isStaff, useAuth } from "../auth";
@@ -15,19 +15,32 @@ const STATUS_ACTION: Record<string, string> = {
   closed: "Close",
 };
 
+/** Where a link to another ticket goes: the full page, or the queue's right-hand pane when embedded there. */
+const CaseHref = createContext<(id: number) => string>((id) => `/tickets/${id}`);
+
 export default function TicketPage() {
   const { id } = useParams();
+  return <TicketView id={Number(id)} />;
+}
+
+export function TicketView({ id, hrefFor }: { id: number; hrefFor?: (id: number) => string }) {
+  const view = <TicketBody id={id} />;
+  return hrefFor ? <CaseHref.Provider value={hrefFor}>{view}</CaseHref.Provider> : view;
+}
+
+function TicketBody({ id }: { id: number }) {
   const { user } = useAuth();
   const staff = isStaff(user);
   const { reloadStats, paused = [] } = useOutletContext<{ reloadStats: () => void; paused?: string[] }>();
   const ticket = useApi<TicketDetail>(`/tickets/${id}`, usePollMs());
-  useLiveReload(ticket.reload, (ev) => ev.type === "ticket" && ev.ticket_id === Number(id));
+  useLiveReload(ticket.reload, (ev) => ev.type === "ticket" && ev.ticket_id === id);
   const meta = useApi<Meta>("/meta");
   const now = useNow(10000);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [showRouting, setShowRouting] = useState(false);
   const [editIntent, setEditIntent] = useState(false);
+  const caseHref = useContext(CaseHref);
 
   const act = async (path: string, body?: unknown, method = "POST", idempotencyKey?: string) => {
     setBusy(true);
@@ -251,7 +264,7 @@ export default function TicketPage() {
                 <ul className="links">
                   {t.suggested_links.map((s) => (
                     <li key={s.link_id}>
-                      <Link to={`/tickets/${s.ticket.id}`}>#{s.ticket.id}</Link> {s.ticket.title}
+                      <Link to={caseHref(s.ticket.id)}>#{s.ticket.id}</Link> {s.ticket.title}
                       <div className="muted small">{s.reason}</div>
                       <div className="row">
                         <button className="btn btn-small" disabled={busy} onClick={() => act(`/links/${s.link_id}`, { action: "confirm" })}>
@@ -275,11 +288,12 @@ export default function TicketPage() {
 }
 
 function CaseList({ items, showBooking = false }: { items: TicketDetail["case"]; showBooking?: boolean }) {
+  const href = useContext(CaseHref);
   return (
     <ul className="links">
       {items.map((c) => (
         <li key={c.id}>
-          <Link to={`/tickets/${c.id}`}>#{c.id}</Link> {c.title}
+          <Link to={href(c.id)}>#{c.id}</Link> {c.title}
           <div className="muted small">
             {showBooking && c.tboh && `TBOH ${c.tboh} · `}
             {c.intent_label} · {fmt(c.created_at)} · <StatusPill s={c.status} />
