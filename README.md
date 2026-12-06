@@ -46,7 +46,7 @@ Every account uses the password in `OPSDESK_DEMO_PASSWORD` (default in `.env.exa
 | Escalation Manager | `em.global@opsdesk.demo` | Daniel Ortiz, India / Europe / APAC / Americas |
 | Ops lead | `lead@opsdesk.demo` | Sara Kapoor |
 
-Demo script: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
+Demo script: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md). How the system works inside, its weak spots and ranked improvements: [docs/SYSTEM_GUIDE.md](docs/SYSTEM_GUIDE.md).
 
 ## Feature checklist (mapped to the brief)
 
@@ -54,6 +54,8 @@ Demo script: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
 |---|---|---|
 | **P1 / MVP-1** | Tickets with title, description, agency, TBOH, priority, intent, check-in, LCD | ✅ |
 | P1 | TBOH lookup enriches hotel, supplier, check-in, LCD, hotel time zone (mock TBO Booking API) | ✅ |
+| P1 / P4 | Booking dates win: when a ticket has a TBOH, its check-in and LCD come from the booking, never from what the agency sends. Without a booking, agency dates are used and noted on the timeline (they must carry a time zone) | ✅ |
+| P4 | Agencies pick P2 to P4. A ticket within 24h of check-in or LCD becomes P1 automatically (noted on the timeline); agents can set any priority later | ✅ |
 | P1 | Exact TBOH match within an agency → auto-linked; linked case shown on the ticket | ✅ |
 | P1 | Same agency + intent within 14 days → *suggested* link; agent confirms or dismisses | ✅ |
 | P1 | Intent taxonomy (8 intents): manual select + ML auto-suggest (live while typing) | ✅ |
@@ -74,6 +76,7 @@ Demo script: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
 | P3 | Recipient suggestions from the booking's supplier and hotel, the regional TBO desk and the agency; any address can be added | ✅ |
 | P3 | Supplier replies logged against a recipient; threads close and reopen | ✅ (replies logged by agents; inbound email parsing next) |
 | P2 | Transfer to a named agent (shows region, load, availability) | ✅ |
+| P2 | Routing and Escalation Manager picks lock the staff rows before counting load, so two tickets routed at once cannot both take an agent's last slot | ✅ |
 | **P4 / MVP-4** | Travel clock: `due = min(created + target[priority], check-in − 2h, LCD − 2h)` | ✅ |
 | P4 | At-risk (70% elapsed or < 2h left) and breached flags in every queue, live countdown | ✅ |
 | P4 | One-click escalate to an Escalation Manager (region-matched, least loaded); EM queue; return to agent | ✅ |

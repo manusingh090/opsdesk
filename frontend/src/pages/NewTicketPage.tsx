@@ -157,12 +157,18 @@ export default function NewTicketPage() {
           <label>
             Priority
             <select value={priority} onChange={(e) => setPriority(e.target.value)}>
-              {meta.data?.priorities.map((p) => (
+              {(staff ? meta.data?.priorities : meta.data?.agency_priorities)?.map((p) => (
                 <option key={p}>{p}</option>
               ))}
             </select>
           </label>
         </div>
+        {!staff && (
+          <div className="muted small">
+            Agencies choose P2 to P4. A ticket becomes P1 automatically within 24 hours of check-in or the last
+            cancellation date.
+          </div>
+        )}
         {suggestion && !intent && (
           <div className="muted small">
             Looks like <strong>{suggestion.label}</strong> ({Math.round(suggestion.confidence * 100)}% confident).

@@ -257,7 +257,11 @@ export default function InsightsPage() {
                   <li key={s.id}>
                     <Link to={`/tickets/${s.id}`}>#{s.id}</Link> {s.title}
                     <div className="muted small">
-                      {s.agency} · guessed {s.intent_label} ({s.confidence.toFixed(2)}) · {fmt(s.created_at)}
+                      {s.agency} ·{" "}
+                      {s.intent_label && s.confidence != null
+                        ? `guessed ${s.intent_label} (${s.confidence.toFixed(2)})`
+                        : "no guess (classification was paused)"}{" "}
+                      · {fmt(s.created_at)}
                     </div>
                   </li>
                 ))}

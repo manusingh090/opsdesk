@@ -21,6 +21,7 @@ from ..services import intent as intent_svc
 from ..services import routing
 from ..services.intent_data import INTENTS
 from ..services.sla import AT_RISK_ELAPSED, AT_RISK_REMAINING
+from ..services.triage import AGENCY_PRIORITIES
 
 router = APIRouter(prefix="/api", tags=["core"])
 
@@ -30,6 +31,8 @@ def meta() -> dict:
     return {
         "intents": [{"key": k, "label": v} for k, v in INTENTS.items()],
         "priorities": list(PRIORITIES),
+        # What an agency may pick; P1 is set by the travel clock or an agent.
+        "agency_priorities": list(AGENCY_PRIORITIES),
         "statuses": list(STATUSES),
         "regions": [{"code": k, "label": v} for k, v in REGIONS.items()],
         "sla": {

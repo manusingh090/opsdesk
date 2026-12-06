@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from ..db import SYSTEM, session_for, utcnow
 from ..models import WORKABLE_STATUSES, Ticket, User
-from . import automations
+from . import automations, routing
 from .idempotency import purge_expired as purge_expired_keys
 from .side_threads import note_transfer
 from .timeline import add_event
@@ -21,6 +21,9 @@ class EscalationError(ValueError):
 
 
 def pick_escalation_manager(db: Session, region: str) -> User:
+    # Same race as routing: count escalated tickets per EM only after locking, so two
+    # escalations at once do not both pick the least-loaded EM on stale counts.
+    routing.lock_staff(db)
     ems = db.scalars(select(User).where(User.role == "em").order_by(User.id)).all()
     if not ems:
         raise EscalationError("No Escalation Manager is configured")

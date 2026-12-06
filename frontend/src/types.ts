@@ -103,6 +103,7 @@ export interface ContactSuggestion extends Recipient {
 export interface Meta {
   intents: { key: string; label: string }[];
   priorities: string[];
+  agency_priorities: string[];
   statuses: string[];
   regions: { code: string; label: string }[];
   sla: { at_risk_elapsed: number; at_risk_remaining_seconds: number };
@@ -164,7 +165,7 @@ export interface Insights {
   themes: InsightTheme[];
   needs_review: {
     count: number;
-    samples: { id: number; title: string; agency: string; created_at: string; intent_label: string; confidence: number }[];
+    samples: { id: number; title: string; agency: string; created_at: string; intent_label: string | null; confidence: number | null }[];
   };
 }
 

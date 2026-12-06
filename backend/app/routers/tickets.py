@@ -25,6 +25,7 @@ from ..services.ticket_factory import new_ticket
 from ..services.intent_data import INTENTS, THEMES
 from ..services.sla import AT_RISK_ELAPSED, AT_RISK_REMAINING
 from ..services.timeline import add_event
+from ..services.triage import AGENCY_PRIORITIES
 from ..views import allowed_transitions, detail, summary
 
 router = APIRouter(prefix="/api/tickets", tags=["tickets"])
@@ -123,6 +124,12 @@ def create_ticket(
 ) -> TicketDetail:
     if p.role == "requester":
         agency_id = p.agency_id
+        if body.priority not in AGENCY_PRIORITIES:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_ENTITY,
+                "Agencies can choose P2 to P4. Tickets within 24 hours of check-in or the last "
+                "cancellation date become P1 automatically.",
+            )
     elif p.is_staff:
         if body.agency_id is None:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Choose the agency this ticket is for")
