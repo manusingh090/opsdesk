@@ -27,6 +27,7 @@ export default function TicketPage() {
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [showRouting, setShowRouting] = useState(false);
+  const [editIntent, setEditIntent] = useState(false);
 
   const act = async (path: string, body?: unknown, method = "POST", idempotencyKey?: string) => {
     setBusy(true);
@@ -48,6 +49,9 @@ export default function TicketPage() {
   if (ticket.error && !ticket.data) return <ErrorBox message={ticket.error} onRetry={ticket.reload} />;
   const t = ticket.data;
   if (!t) return null;
+  const isDone = (status: string) => status === "resolved" || status === "closed";
+  const activeCase = t.case.filter((c) => !isDone(c.status));
+  const doneCase = t.case.filter((c) => isDone(c.status));
 
   return (
     <div className="page ticket">
@@ -66,19 +70,40 @@ export default function TicketPage() {
           <div className="chips">
             <StatusPill s={t.status} />
             <PriorityPill p={t.priority} />
-            {t.intent_label && (
-              <span className="chip">
-                {t.intent_label}
-                {t.intent_confidence != null && staff && <span className="muted"> · {t.intent_confidence.toFixed(2)}</span>}
-                {t.intent_source === "auto_low" && <span className="warn-text"> · needs review</span>}
-              </span>
+            {staff && editIntent && meta.data ? (
+              <select
+                className="chip-select"
+                value={t.intent ?? ""}
+                disabled={busy}
+                autoFocus
+                onBlur={() => setEditIntent(false)}
+                onKeyDown={(e) => e.key === "Escape" && setEditIntent(false)}
+                onChange={async (e) => {
+                  if (await act("", { intent: e.target.value }, "PATCH")) setEditIntent(false);
+                }}
+                aria-label="Intent"
+              >
+                {!t.intent && <option value="">Choose an intent</option>}
+                {meta.data.intents.map((i) => (
+                  <option key={i.key} value={i.key}>
+                    {i.label}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              (t.intent_label || staff) && (
+                <span className="chip">
+                  {t.intent_label ?? "No intent"}
+                  {t.intent_source === "auto_low" && <span className="warn-text"> · needs review</span>}
+                  {staff && (
+                    <button type="button" className="chip-action" onClick={() => setEditIntent(true)} title="Corrections are logged to retrain the classifier">
+                      Change
+                    </button>
+                  )}
+                </span>
+              )
             )}
             {t.channel === "email" && <span className="chip">✉ via email</span>}
-            {t.themes.map((th) => (
-              <span key={th} className="chip chip-theme">
-                #{th}
-              </span>
-            ))}
           </div>
         </div>
       </header>
@@ -113,8 +138,12 @@ export default function TicketPage() {
 
           {staff && <SideThreads t={t} busy={busy} act={act} now={now} />}
 
-          <div className="card">
-            <h3>Timeline</h3>
+          <details className="card fold">
+            <summary>
+              <h3>
+                Timeline <span className="count">{t.timeline.length}</span>
+              </h3>
+            </summary>
             <ol className="timeline">
               {t.timeline.map((e) => (
                 <li key={e.id} className={`tl tl-${e.kind}`}>
@@ -129,7 +158,7 @@ export default function TicketPage() {
                 </li>
               ))}
             </ol>
-          </div>
+          </details>
         </section>
 
         <aside className="col-side">
@@ -141,8 +170,6 @@ export default function TicketPage() {
             <dl className="facts">
               <dt>Due</dt>
               <dd>{fmt(t.sla.due_at)}</dd>
-              <dt>Basis</dt>
-              <dd>{t.sla.basis ?? "—"}</dd>
               <dt>Check-in</dt>
               <dd>{fmt(t.check_in)}</dd>
               <dt>LCD</dt>
@@ -151,13 +178,24 @@ export default function TicketPage() {
                 <>
                   <dt>Hotel</dt>
                   <dd>{t.hotel_name}</dd>
-                  <dt>Supplier</dt>
-                  <dd>{t.supplier_name}</dd>
-                  <dt>Hotel TZ</dt>
-                  <dd>{t.hotel_tz}</dd>
                 </>
               )}
             </dl>
+            <details className="more">
+              <summary className="muted small">More details</summary>
+              <dl className="facts">
+                <dt>Basis</dt>
+                <dd>{t.sla.basis ?? "—"}</dd>
+                {t.hotel_name && (
+                  <>
+                    <dt>Supplier</dt>
+                    <dd>{t.supplier_name}</dd>
+                    <dt>Hotel TZ</dt>
+                    <dd>{t.hotel_tz}</dd>
+                  </>
+                )}
+              </dl>
+            </details>
           </div>
 
           {staff && (
@@ -178,16 +216,16 @@ export default function TicketPage() {
           <div className="card">
             <h3>Linked case {t.case.length > 0 && <span className="count">{t.case.length + 1}</span>}</h3>
             {t.case.length === 0 && <p className="muted small">No linked tickets.</p>}
-            <ul className="links">
-              {t.case.map((c) => (
-                <li key={c.id}>
-                  <Link to={`/tickets/${c.id}`}>#{c.id}</Link> {c.title}
-                  <div className="muted small">
-                    {c.intent_label} · {fmt(c.created_at)} · <StatusPill s={c.status} />
-                  </div>
-                </li>
-              ))}
-            </ul>
+            {activeCase.length > 0 && <CaseList items={activeCase} />}
+            {t.case.length > 0 && activeCase.length === 0 && <p className="muted small">No other open tickets in this case.</p>}
+            {doneCase.length > 0 && (
+              <details className="more">
+                <summary className="muted small">
+                  {doneCase.length} resolved or closed
+                </summary>
+                <CaseList items={doneCase} />
+              </details>
+            )}
             {staff && t.suggested_links.length > 0 && (
               <>
                 <h4>Suggested</h4>
@@ -211,30 +249,24 @@ export default function TicketPage() {
             )}
           </div>
 
-          {staff && meta.data && (
-            <div className="card">
-              <h3>Intent</h3>
-              <select
-                value={t.intent ?? ""}
-                disabled={busy}
-                onChange={(e) => act("", { intent: e.target.value }, "PATCH")}
-                aria-label="Intent"
-              >
-                {meta.data.intents.map((i) => (
-                  <option key={i.key} value={i.key}>
-                    {i.label}
-                  </option>
-                ))}
-              </select>
-              <p className="muted small">
-                Source: {t.intent_source === "agent" ? "agent correction" : t.intent_source === "manual" ? "chosen by agency" : "model"}.
-                Corrections are logged to retrain the classifier.
-              </p>
-            </div>
-          )}
         </aside>
       </div>
     </div>
+  );
+}
+
+function CaseList({ items }: { items: TicketDetail["case"] }) {
+  return (
+    <ul className="links">
+      {items.map((c) => (
+        <li key={c.id}>
+          <Link to={`/tickets/${c.id}`}>#{c.id}</Link> {c.title}
+          <div className="muted small">
+            {c.intent_label} · {fmt(c.created_at)} · <StatusPill s={c.status} />
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }
 

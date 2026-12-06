@@ -24,7 +24,7 @@ Wait 30 seconds after reseeding so the SLA monitor has auto-escalated the breach
    - **Ownership → Why · 0.94:** *Middle East region · P1 skill · load 2/8 · owns #…*. "It came back to the agent who already owns this case, and the reason is on screen."
    - **Linked case:** the two earlier tickets on the same TBOH, linked automatically, with no third-party app.
    - **Suggested:** other Skyline refund tickets on different bookings. "Exact TBOH matches link automatically; looser matches are only suggested. Click **Link** or **Dismiss**."
-   - **Timeline:** classified, auto-linked, SLA set, routed, all internal and timestamped.
+   - **Timeline** (folded by default, click **Show**): classified, auto-linked, SLA set, routed, all internal and timestamped.
 
 ## Journey B: routing by region, priority and availability (Problem 2), about 75 seconds
 
