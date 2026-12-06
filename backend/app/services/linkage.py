@@ -4,6 +4,11 @@ Conservative by design:
   * exact TBOH match within the same agency  -> linked automatically
   * same agency + same intent within 14 days -> only *suggested*; an agent confirms
 Links never cross agencies.
+
+A *case* is one booking: tickets joined by same-TBOH links, plus links an agent made
+by hand (or a follow-up email made to its closed ticket). A confirmed same-intent
+link says "related", not "same case": it shows the other ticket, but never pulls in
+that ticket's booking, so two bookings cannot chain into one oversized case.
 """
 
 from collections import deque
@@ -18,6 +23,7 @@ from .intent_data import INTENTS
 SUGGEST_WINDOW = timedelta(days=14)
 MAX_SUGGESTIONS = 3
 CASE_STATUSES = ("auto", "confirmed")
+CASE_KINDS = ("tboh", "manual")  # "intent" links are related, never part of the case
 
 
 def _pair(x: int, y: int) -> tuple[int, int]:
@@ -104,7 +110,7 @@ def link_on_create(db: Session, ticket: Ticket, auto: bool = True) -> tuple[list
 
 
 def case_ticket_ids(db: Session, ticket_id: int) -> set[int]:
-    """All tickets connected to ``ticket_id`` through auto or confirmed links."""
+    """All tickets connected to ``ticket_id`` through same-booking or hand-made links (auto or confirmed)."""
     seen = {ticket_id}
     queue = deque([ticket_id])
     while queue:
@@ -112,6 +118,7 @@ def case_ticket_ids(db: Session, ticket_id: int) -> set[int]:
         rows = db.execute(
             select(TicketLink.a_id, TicketLink.b_id).where(
                 TicketLink.status.in_(CASE_STATUSES),
+                TicketLink.kind.in_(CASE_KINDS),
                 or_(TicketLink.a_id == current, TicketLink.b_id == current),
             )
         ).all()
@@ -121,3 +128,15 @@ def case_ticket_ids(db: Session, ticket_id: int) -> set[int]:
                 seen.add(other)
                 queue.append(other)
     return seen
+
+
+def related_ticket_ids(db: Session, ticket_id: int) -> set[int]:
+    """Tickets an agent confirmed as related (same intent) to this one directly: no chaining."""
+    rows = db.execute(
+        select(TicketLink.a_id, TicketLink.b_id).where(
+            TicketLink.kind == "intent",
+            TicketLink.status == "confirmed",
+            or_(TicketLink.a_id == ticket_id, TicketLink.b_id == ticket_id),
+        )
+    ).all()
+    return {b if a == ticket_id else a for a, b in rows}

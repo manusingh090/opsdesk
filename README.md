@@ -56,7 +56,7 @@ Demo script: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md). How the system works in
 | P1 | TBOH lookup enriches hotel, supplier, check-in, LCD, hotel time zone (mock TBO Booking API) | ✅ |
 | P1 / P4 | Booking dates win: when a ticket has a TBOH, its check-in and LCD come from the booking, never from what the agency sends. Without a booking, agency dates are used and noted on the timeline (they must carry a time zone) | ✅ |
 | P4 | Agencies pick P2 to P4. A ticket within 24h of check-in or LCD becomes P1 automatically (noted on the timeline); agents can set any priority later | ✅ |
-| P1 | Exact TBOH match within an agency → auto-linked; linked case shown on the ticket | ✅ |
+| P1 | Exact TBOH match within an agency → auto-linked; linked case shown on the ticket. A case is one booking: confirmed same-intent links show as **Related** and never chain other bookings in | ✅ |
 | P1 | Same agency + intent within 14 days → *suggested* link; agent confirms or dismisses | ✅ |
 | P1 | Intent taxonomy (8 intents): manual select + ML auto-suggest (live while typing) | ✅ |
 | P1 | Status flow New → Open → Pending → Resolved → Closed, Escalated branch | ✅ |

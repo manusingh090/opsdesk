@@ -81,7 +81,9 @@ def _linked(t: Ticket) -> LinkedTicket:
         id=t.id,
         title=t.title,
         status=t.status,
+        intent=t.intent,
         intent_label=INTENTS.get(t.intent) if t.intent else None,
+        tboh=t.tboh,
         created_at=t.created_at,
         assignee_name=t.assignee.name if t.assignee else None,
     )
@@ -107,13 +109,16 @@ def thread_out(th) -> ThreadOut:  # noqa: ANN001
 
 def detail(db: Session, p: Principal, t: Ticket, now: datetime) -> TicketDetail:
     case_ids = linkage.case_ticket_ids(db, t.id) - {t.id}
-    case = (
-        db.scalars(
-            select(Ticket).options(selectinload(Ticket.assignee)).where(Ticket.id.in_(case_ids)).order_by(Ticket.created_at)
+    related_ids = linkage.related_ticket_ids(db, t.id) - case_ids - {t.id}
+
+    def load(ids: set[int]) -> list[Ticket]:
+        if not ids:
+            return []
+        return db.scalars(
+            select(Ticket).options(selectinload(Ticket.assignee)).where(Ticket.id.in_(ids)).order_by(Ticket.created_at)
         ).all()
-        if case_ids
-        else []
-    )
+
+    case, related = load(case_ids), load(related_ids)
 
     suggestions: list[SuggestedLink] = []
     if p.is_staff:
@@ -153,6 +158,7 @@ def detail(db: Session, p: Principal, t: Ticket, now: datetime) -> TicketDetail:
         themes=list(t.themes or []),
         requester_name=t.requester.name if t.requester else None,
         case=[_linked(c) for c in case],
+        related=[_linked(r) for r in related],
         suggested_links=suggestions,
         timeline=[
             EventOut(id=e.id, at=e.at, kind=e.kind, summary=e.summary, actor_label=e.actor_label, public=e.public)

@@ -291,7 +291,16 @@ for other in same_booking:
    suggested. An agent clicks Link or Dismiss.
 
 Links are stored as pairs (`a_id < b_id`). A "case" is everything you can reach
-by following links (`case_ticket_ids`).
+by following **same-booking** links and links an agent made by hand
+(`case_ticket_ids`, kinds `tboh` and `manual`). A confirmed same-intent link
+means "related", not "same case": the ticket page lists it under **Related**,
+but it is never followed further (`related_ticket_ids`). Before this rule, one
+confirmed refund link joined two bookings, and every ticket on the second
+booking, including unrelated payment tickets, showed in the first one's case.
+
+On the ticket page the case lists open tickets with the same intent first.
+Open tickets on the booking with other intents, and resolved or closed ones,
+are folded.
 
 **Weak spots.**
 
@@ -307,6 +316,9 @@ by following links (`case_ticket_ids`).
   ticket to whoever owns an active ticket on the same booking (section 8), and
   email intake adds a same-issue email to the open ticket instead of opening
   another (section 10). Tickets raised in the portal still open their own row.
+- **A hand-made link still joins two cases** (read). "Link manually" is an
+  explicit statement that two tickets are the same case, so it is followed,
+  and it pulls in both bookings. That is intended, but there is no undo yet.
 - **Same-intent suggestions are noisy** (read). "Same agency, same intent, last
   14 days" is not "same problem". A busy agency with 40 refund tickets a week
   gets 3 random refund suggestions on every new one.
