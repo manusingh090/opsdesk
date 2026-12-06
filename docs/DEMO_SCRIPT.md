@@ -71,13 +71,15 @@ Reseed (or set Priya back to available) before running Journey A again.
 
 **Say:** "Agencies tell us what's broken every day. Today those signals are trapped in tickets, AI help costs extra, and exports stop at about 3,000 rows."
 
+Only the demo tickets are seeded (no bulk history), so Insights and export show just those tickets plus anything created during the demo. There is no built-in trend to point at.
+
 1. Sign in as **Sara Kapoor (Ops Lead)** (`lead@opsdesk.demo`). Open **Insights**.
    - KPI row: tickets this week vs last week, repeat contacts, SLA missed, median time to resolve.
-   - Top row: **Inventory / rate mismatch ▲ Rising, +97%**. Hover the sparkline to see the weekly jump.
-2. **Details** on that row: the mined phrases (*"portal differs", "room shown available", "says sold"*) and the latest tickets. "No LLM and no add-on: phrases come from the ticket text itself."
-3. **Send to product backlog** → **Create backlog item**. The theme now shows **OPS-1**: the insight reaches the roadmap.
+   - Theme rows: the demo tickets grouped by theme, largest first.
+2. **Details** on a row: the mined phrases and the latest tickets. "No add-on: phrases come from the ticket text itself."
+3. **Send to product backlog**, then **Create backlog item**. The theme now shows **OPS-1**: the insight reaches the roadmap.
 4. Point at **Needs a theme**: low-confidence tickets that may be a new problem.
-5. Open **Data export** → **Prepare export** with no filters: **50,311 rows ready**. Click **Download**: the whole CSV streams in about a second. "Today's tool stops at about 3,000 rows."
+5. Open **Data export**, then **Prepare export** with no filters, then **Download**. The export streams from the database with no row cap, unlike today's tool, which stops at about 3,000 rows.
 6. Optional: choose **NDJSON** and set **Updated since** to show the incremental feed for near-realtime sync. Sign in as an agency and export: only that agency's rows.
 
 ## Optional extras (30 seconds each)

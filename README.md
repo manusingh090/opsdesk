@@ -20,7 +20,7 @@ docker compose up -d --build
 
 Open http://localhost:8080. The API is on http://localhost:8000 (OpenAPI docs at `/docs`).
 
-The database seeds itself on first start, including 50,000 resolved tickets of history (about 10 seconds). To reset the demo (timestamps are relative to "now", so reseed before presenting):
+The database seeds itself on first start with the demo agencies, staff and the hand-written demo tickets only (no bulk history), so Insights, export and the pilot gate show just those tickets plus what you create. To reset the demo (timestamps are relative to "now", so reseed before presenting):
 
 ```powershell
 docker compose exec api python -m app.seed --reset
@@ -89,7 +89,7 @@ Demo script: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md). How the system works in
 | P5 | Agent intent corrections logged (`intent_corrected`) as retraining data | ✅ logged; retraining job not built |
 | P5 | AI assist over linked history (stretch) | ⬜ not built |
 | **P6 / MVP-6** | Durable Postgres storage; refresh never wipes the queue | ✅ |
-| P6 | Uncapped export: CSV or NDJSON, streamed from a server-side cursor (50,311 rows in ~1.3s, 14.7 MB) | ✅ |
+| P6 | Uncapped export: CSV or NDJSON, streamed from a server-side cursor (measured earlier at 50,311 rows in ~1.3s, 14.7 MB, before the bulk seed was removed) | ✅ |
 | P6 | Export filters: created range, status, priority, region, intent; signed 2-minute download link, usable from scripts | ✅ |
 | P6 | Incremental sync: `updated_since` returns only rows changed after a cursor | ✅ (polling; event stream at scale) |
 | P6 | Agencies can export their own tickets; row-level security keeps it to their rows | ✅ |
@@ -163,7 +163,7 @@ React + TypeScript (Vite)  ──/api──►  FastAPI  ──►  PostgreSQL 1
 cd backend; .venv\Scripts\python -m pytest -q tests
 ```
 
-Unit tests cover the travel clock, routing score, intent classifier, recipient validation, phrase mining, history generation and export-token scoping. `tests/test_journeys.py` drives Journeys A, C, D and E, agency isolation (including exports), and hiding internal notes and side conversations from agencies, over HTTP. Set `OPSDESK_TEST_API` to a freshly seeded API, for example `http://localhost:8080`.
+Unit tests cover the travel clock, routing score, intent classifier, recipient validation, phrase mining and export-token scoping. `tests/test_journeys.py` drives Journeys A, C, D and E, agency isolation (including exports), and hiding internal notes and side conversations from agencies, over HTTP. Set `OPSDESK_TEST_API` to a freshly seeded API, for example `http://localhost:8080`.
 
 ## Local development (without the API container)
 
@@ -189,7 +189,7 @@ backend/app/
   schema.py          tables, app role, grants, RLS policies
   auth.py            demo login, JWT, role guards, RLS-scoped DB session
   routers/           auth, core (meta, bookings, agents, stats), tickets, side_threads (+ contacts), insights, exports, routing
-  services/          intake, mail_parse, imap_poller, sla, routing, intent, linkage, escalation, side_threads, insights, history, pipeline, timeline
+  services/          intake, mail_parse, imap_poller, sla, routing, intent, linkage, escalation, side_threads, insights, pipeline, timeline
   seed.py            synthetic data built around the demo journeys
 frontend/src/
   pages/             Login, Queue, Ticket, New ticket, Team, Insights, Data export, Routing

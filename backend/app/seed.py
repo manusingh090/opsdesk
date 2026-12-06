@@ -1,6 +1,8 @@
 """Synthetic seed data, built around the brief's demo journeys.
 
 All times are relative to "now", so the SLA clocks are live whenever you seed.
+Only the agencies, staff and the hand-written demo tickets are seeded: no bulk or
+generated history, so Insights and export show just these plus what is created live.
 
     python -m app.seed            # seed if empty
     python -m app.seed --reset    # wipe and reseed
@@ -28,8 +30,7 @@ from .models import Agency, Booking, Comment, Contact, InboundEmail, PilotSettin
 from .schema import setup_database
 from .services import linkage, side_threads, sla
 from .services.routing import DEFAULT_WEIGHTS
-from .services.history import CONTEXT, generate_history
-from .services.intent_data import INTENTS, THEMES, TRAINING_EXAMPLES
+from .services.intent_data import INTENTS, THEMES
 from .services.timeline import add_event
 
 log = logging.getLogger(__name__)
@@ -171,7 +172,7 @@ def _comment(db: Session, t: Ticket, who: str, body: str, at: datetime, internal
     )
 
 
-def seed(db: Session, bulk: int, now: datetime | None = None, history: int = 0) -> None:
+def seed(db: Session, now: datetime | None = None) -> None:
     now = now or utcnow()
     rng = random.Random(42)
     password_hash = hash_password(get_settings().demo_password)
@@ -202,34 +203,6 @@ def seed(db: Session, bulk: int, now: datetime | None = None, history: int = 0) 
     db.flush()
 
     sky, glo, nor, lot = agencies["ME"], agencies["IN"], agencies["EU"], agencies["APAC"]
-
-    # ---------------- bulk history (insights + realistic queues) ----------------
-    region_agents = {"ME": ["a07", "a22", "a19"], "IN": ["a03", "a22"], "EU": ["a11"], "APAC": ["a15"]}
-    intent_weights = {
-        "refund_delay": 22, "cancellation_request": 12, "amendment_request": 12, "booking_confirmation": 14,
-        "payment_issue": 10, "special_request": 10, "inventory_sync": 14, "supplier_no_show": 6,
-    }
-    used_tbohs: dict[str, list[Booking]] = {r: [] for r in agencies}
-    for i in range(bulk):
-        region = rng.choice(list(agencies))
-        agency = agencies[region]
-        intent = rng.choices(list(intent_weights), weights=list(intent_weights.values()))[0]
-        created = now - timedelta(hours=rng.uniform(48, 60 * 24))
-        if used_tbohs[region] and rng.random() < 0.2:  # repeat contact on the same booking
-            booking = rng.choice(used_tbohs[region])
-        else:
-            check_in = created + timedelta(days=rng.uniform(1, 30))
-            booking = _booking(db, f"3{i:06d}", agency, rng, check_in, check_in - timedelta(days=rng.choice([1, 2, 3, 7])))
-            used_tbohs[region].append(booking)
-        example = rng.choice(TRAINING_EXAMPLES[intent])
-        resolved = created + timedelta(hours=rng.uniform(1, 40))
-        _ticket(
-            db, agency=agency, requester=requesters[region], title=example, description=f"{example}. {rng.choice(CONTEXT)}",
-            intent=intent, priority=rng.choices(["P1", "P2", "P3", "P4"], weights=[1, 3, 5, 2])[0],
-            created_at=created, status=rng.choice(["resolved", "closed", "closed"]),
-            assignee=staff[rng.choice(region_agents[region])], booking=booking, resolved_at=resolved,
-        )
-    db.flush()
 
     # ---------------- Journey A: one refund, three contacts ----------------
     b_a = _booking(db, "4471882", sky, rng, now + 18 * H, now - 6 * D)
@@ -409,41 +382,15 @@ def seed(db: Session, bulk: int, now: datetime | None = None, history: int = 0) 
     e2.escalation_reason = "Finance reversal needs EM approval"
     add_event(db, e2, "escalated", f"Escalated to {staff['em_me'].name} (Escalation Manager): {e2.escalation_reason}", actor_label=a22.name, at=now - 20 * H)
 
-    db.flush()
-    # Auto-link bulk repeat contacts on the same TBOH (the case graph for history).
-    pairs = db.execute(
-        text(
-            """
-            SELECT a.id, b.id, a.tboh FROM tickets a
-            JOIN tickets b ON a.tboh = b.tboh AND a.agency_id = b.agency_id AND a.id < b.id
-            WHERE a.tboh LIKE '3%'
-            """
-        )
-    ).all()
-    by_id = {t.id: t for t in db.scalars(select(Ticket).where(Ticket.tboh.like("3%")))}
-    for a_id, b_id, tboh in pairs:
-        linkage.add_link(db, by_id[a_id], by_id[b_id], "tboh", "auto", f"Same TBOH {tboh}")
-    db.flush()
-
-    # 50K resolved history for insights and export (COPY, a few seconds).
-    if history:
-        generate_history(
-            db.connection().connection.driver_connection,
-            history,
-            now,
-            [(a.id, a.region) for a in agencies.values()],
-            {region: [staff[k].id for k in keys] for region, keys in region_agents.items()},
-        )
     db.commit()
-    log.info("seeded %d agencies, %d staff, %d bulk + %d history tickets", len(agencies), len(staff), bulk, history)
+    log.info("seeded %d agencies, %d staff and the demo tickets", len(agencies), len(staff))
 
 
 def seed_if_empty() -> bool:
     with admin_session() as db:
         if db.scalar(select(func.count(Agency.id))):
             return False
-        s = get_settings()
-        seed(db, s.seed_bulk_tickets, history=s.seed_history_tickets)
+        seed(db)
         return True
 
 

@@ -300,8 +300,7 @@ by following links (`case_ticket_ids`).
   a room-request in June on the same booking become one "case". During this
   review the demo ticket showed "Linked case: 5", including old resolved ones.
 - **Every ticket links to every other, not into one case** (read). Ten contacts
-  on one booking make 45 link rows. The live code and the seeded history also
-  behave differently: history links each ticket only to the previous one.
+  on one booking make 45 link rows.
 - **Linking does not change how work is done** (read). Three linked tickets
   still have three deadlines and can have three owners. Routing gives a bonus
   to the existing owner (section 8), but it is only 15% of the score and can
@@ -540,8 +539,8 @@ Insights (`backend/app/services/insights.py`) groups tickets by theme and shows
 this week against last week, an 8-week trend, repeat-contact rate, SLA-missed
 rate and time to resolve. A theme is marked "rising" when it has at least 20
 tickets and is up 25% or more. It also finds typical phrases for each theme
-(class-based TF-IDF). It is fast: about 0.1 seconds over 50,000 tickets,
-measured during this review.
+(class-based TF-IDF). It was measured at about 0.1 seconds over 50,000 tickets during this review,
+when the database still had the bulk seed.
 
 **Weak spots.**
 
@@ -557,14 +556,12 @@ measured during this review.
   Today Insights can only ever show the 8 categories someone wrote in advance.
   A brand new problem (for example a payment gateway outage) would hide inside
   "Payment issue" or in "needs review".
-- **The trends are built into the fake history** (read, `history.py`). The
-  rising "Inventory / rate mismatch" on the demo is there because the
-  generator was told to create it. That's fine for a demo, but the team should
-  not mistake it for something the system discovered.
-- **The history text is the training text** (read). The 50,000 history tickets
-  are made from the same example sentences the model trained on. So the model
-  looks very accurate on its own history, and the phrase mining returns
-  phrases from the examples.
+- **There is no history to analyse** (read). The bulk seed (300 filler
+  tickets and 50,000 generated history tickets with built-in trends) was
+  removed, because the trends were put there by the generator rather than
+  found by the system. Insights, the pilot gate and export now cover only the
+  demo tickets and whatever is created live, so trends and period comparisons
+  are mostly empty until real tickets accumulate.
 - **Agent corrections are logged but never used** (read). The deck's "retrain
   only if it beats the current model" is not built.
 
