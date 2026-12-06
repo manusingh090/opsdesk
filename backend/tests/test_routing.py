@@ -81,3 +81,35 @@ def test_weights_change_the_winner_and_breakdown_adds_up():
     assert load_heavy.agent_id == 3
     for c in default.candidates:
         assert abs(sum(c.contributions.values()) - c.score) < 0.002
+
+
+def test_owner_of_an_active_ticket_on_the_booking_keeps_it_over_a_better_score():
+    owner = agent(7, regions=("EU",), skills=("P3",), cap=8, load=6)  # weak score: wrong region, skill, busy
+    fresh = agent(22, cap=8, load=0)
+    d = score_agents("ME", "P1", {7}, {7: 1302}, [fresh, owner], NOW, active_owner_rank={7: 0})
+    assert d.agent_id == 7
+    assert d.candidates[0].agent.id == 22  # the scores alone would have picked someone else
+    assert d.reason.startswith("Keeps the booking with its owner")
+
+
+def test_owner_off_shift_or_full_falls_back_to_scoring():
+    full = agent(7, cap=2, load=2)
+    away = agent(8, available=False)
+    other = agent(22)
+    d = score_agents("ME", "P1", {7, 8}, {7: 1, 8: 2}, [full, away, other], NOW, active_owner_rank={7: 0, 8: 0})
+    assert d.agent_id == 22
+    assert not d.reason.startswith("Keeps")
+
+
+def test_owner_of_only_closed_linked_tickets_gets_the_bonus_not_the_rule():
+    past = agent(7, regions=("EU",), skills=("P3",), load=6)
+    fresh = agent(22)
+    d = score_agents("ME", "P1", {7}, {7: 1}, [past, fresh], NOW, active_owner_rank={})
+    assert d.agent_id == 22
+
+
+def test_owner_of_the_same_booking_beats_owner_elsewhere_in_the_case():
+    same_booking = agent(7, regions=("EU",), load=5)
+    other_booking = agent(22)
+    d = score_agents("ME", "P1", {7, 22}, {7: 1, 22: 2}, [other_booking, same_booking], NOW, active_owner_rank={22: 1, 7: 0})
+    assert d.agent_id == 7

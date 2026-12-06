@@ -6,7 +6,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from .auth import Principal
-from .models import Comment, Ticket, TicketLink, TimelineEvent
+from .models import ACTIVE_STATUSES, Comment, Ticket, TicketLink, TimelineEvent
 from .schemas import (
     CommentOut,
     EventOut,
@@ -81,7 +81,9 @@ def _linked(t: Ticket) -> LinkedTicket:
         id=t.id,
         title=t.title,
         status=t.status,
+        intent=t.intent,
         intent_label=INTENTS.get(t.intent) if t.intent else None,
+        tboh=t.tboh,
         created_at=t.created_at,
         assignee_name=t.assignee.name if t.assignee else None,
     )
@@ -107,13 +109,16 @@ def thread_out(th) -> ThreadOut:  # noqa: ANN001
 
 def detail(db: Session, p: Principal, t: Ticket, now: datetime) -> TicketDetail:
     case_ids = linkage.case_ticket_ids(db, t.id) - {t.id}
-    case = (
-        db.scalars(
-            select(Ticket).options(selectinload(Ticket.assignee)).where(Ticket.id.in_(case_ids)).order_by(Ticket.created_at)
+    related_ids = linkage.related_ticket_ids(db, t.id) - case_ids - {t.id}
+
+    def load(ids: set[int]) -> list[Ticket]:
+        if not ids:
+            return []
+        return db.scalars(
+            select(Ticket).options(selectinload(Ticket.assignee)).where(Ticket.id.in_(ids)).order_by(Ticket.created_at)
         ).all()
-        if case_ids
-        else []
-    )
+
+    case, related = load(case_ids), load(related_ids)
 
     suggestions: list[SuggestedLink] = []
     if p.is_staff:
@@ -129,10 +134,18 @@ def detail(db: Session, p: Principal, t: Ticket, now: datetime) -> TicketDetail:
                 select(Ticket).options(selectinload(Ticket.assignee)).where(Ticket.id.in_(other_ids))
             )
         }
-        for lk in links:
+        # Same-booking suggestions (auto-linking paused) always show. Same-intent ones pile up as
+        # later tickets suggest themselves back to this one, so show only open ones, newest first.
+        same_intent = 0
+        for lk in sorted(links, key=lambda lk: lk.id, reverse=True):
             other = others.get(lk.b_id if lk.a_id == t.id else lk.a_id)
-            if other is not None:
-                suggestions.append(SuggestedLink(link_id=lk.id, ticket=_linked(other), reason=lk.reason))
+            if other is None:
+                continue
+            if lk.kind == "intent":
+                if other.status not in ACTIVE_STATUSES or same_intent >= linkage.MAX_SUGGESTIONS:
+                    continue
+                same_intent += 1
+            suggestions.append(SuggestedLink(link_id=lk.id, ticket=_linked(other), reason=lk.reason))
 
     # RLS already hides internal notes and non-public events from agencies.
     events = db.scalars(
@@ -153,6 +166,7 @@ def detail(db: Session, p: Principal, t: Ticket, now: datetime) -> TicketDetail:
         themes=list(t.themes or []),
         requester_name=t.requester.name if t.requester else None,
         case=[_linked(c) for c in case],
+        related=[_linked(r) for r in related],
         suggested_links=suggestions,
         timeline=[
             EventOut(id=e.id, at=e.at, kind=e.kind, summary=e.summary, actor_label=e.actor_label, public=e.public)

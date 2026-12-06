@@ -1,58 +1,61 @@
-import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useApi } from "../api";
 import { useAuth } from "../auth";
 import { useLive, useLiveReload, usePollMs } from "../live";
 import PageErrorBoundary from "./PageErrorBoundary";
+import { BrandMark, Icon, type IconName } from "./icons";
 import type { Automations, Role } from "../types";
 
 interface NavItem {
   to: string;
   label: string;
+  icon: IconName;
   stat?: string;
+  onlyWhenCounted?: boolean; // hidden while its count is zero
+  section: "queues" | "workspace" | "admin";
 }
 
 const NAV: Record<Role, NavItem[]> = {
   requester: [
-    { to: "/queue/all", label: "Our tickets", stat: "open" },
-    { to: "/new", label: "New ticket" },
-    { to: "/export", label: "Export our tickets" },
+    { to: "/queue/all", label: "Our tickets", icon: "list", stat: "open", section: "queues" },
+    { to: "/export", label: "Export our tickets", icon: "download", section: "workspace" },
   ],
   agent: [
-    { to: "/queue/mine", label: "My queue", stat: "mine" },
-    { to: "/queue/triage", label: "Triage", stat: "triage" },
-    { to: "/queue/at_risk", label: "SLA at risk", stat: "at_risk" },
-    { to: "/queue/open", label: "All open", stat: "open" },
-    { to: "/queue/escalations", label: "Escalations", stat: "escalations" },
-    { to: "/inbox", label: "Inbox", stat: "inbox" },
-    { to: "/new", label: "New ticket" },
+    { to: "/queue/mine", label: "My queue", icon: "user", stat: "mine", section: "queues" },
+    { to: "/queue/triage", label: "Triage", icon: "inbox", stat: "triage", section: "queues" },
+    { to: "/queue/at_risk", label: "SLA at risk", icon: "clock", stat: "at_risk", section: "queues" },
+    { to: "/inbox", label: "Inbox", icon: "mail", stat: "inbox", onlyWhenCounted: true, section: "queues" },
   ],
   em: [
-    { to: "/queue/escalations", label: "Escalation queue", stat: "escalations" },
-    { to: "/queue/at_risk", label: "SLA at risk", stat: "at_risk" },
-    { to: "/queue/open", label: "All open", stat: "open" },
-    { to: "/inbox", label: "Inbox", stat: "inbox" },
-    { to: "/insights", label: "Insights" },
-    { to: "/pilot", label: "Pilot gate" },
-    { to: "/export", label: "Data export" },
-    { to: "/routing", label: "Routing" },
-    { to: "/automations", label: "Automations" },
-    { to: "/agents", label: "Team" },
+    { to: "/queue/escalations", label: "Escalations", icon: "alert", stat: "escalations", section: "queues" },
+    { to: "/queue/at_risk", label: "SLA at risk", icon: "clock", stat: "at_risk", section: "queues" },
+    { to: "/queue/open", label: "All open", icon: "list", stat: "open", section: "queues" },
+    { to: "/inbox", label: "Inbox", icon: "mail", stat: "inbox", section: "queues" },
+    { to: "/insights", label: "Insights", icon: "chart", section: "workspace" },
+    { to: "/pilot", label: "Pilot gate", icon: "gauge", section: "workspace" },
+    { to: "/export", label: "Data export", icon: "download", section: "admin" },
+    { to: "/routing", label: "Routing", icon: "branch", section: "admin" },
+    { to: "/automations", label: "Automations", icon: "zap", section: "admin" },
+    { to: "/agents", label: "Team", icon: "users", section: "admin" },
   ],
   lead: [
-    { to: "/queue/open", label: "All open", stat: "open" },
-    { to: "/queue/triage", label: "Triage", stat: "triage" },
-    { to: "/queue/at_risk", label: "SLA at risk", stat: "at_risk" },
-    { to: "/queue/escalations", label: "Escalations", stat: "escalations" },
-    { to: "/queue/all", label: "All tickets", stat: "all" },
-    { to: "/inbox", label: "Inbox", stat: "inbox" },
-    { to: "/insights", label: "Insights" },
-    { to: "/pilot", label: "Pilot gate" },
-    { to: "/export", label: "Data export" },
-    { to: "/routing", label: "Routing" },
-    { to: "/automations", label: "Automations" },
-    { to: "/agents", label: "Team" },
+    { to: "/queue/open", label: "All open", icon: "list", stat: "open", section: "queues" },
+    { to: "/queue/triage", label: "Triage", icon: "inbox", stat: "triage", section: "queues" },
+    { to: "/queue/at_risk", label: "SLA at risk", icon: "clock", stat: "at_risk", section: "queues" },
+    { to: "/queue/escalations", label: "Escalations", icon: "alert", stat: "escalations", section: "queues" },
+    { to: "/inbox", label: "Inbox", icon: "mail", stat: "inbox", section: "queues" },
+    { to: "/insights", label: "Insights", icon: "chart", section: "workspace" },
+    { to: "/pilot", label: "Pilot gate", icon: "gauge", section: "workspace" },
+    { to: "/export", label: "Data export", icon: "download", section: "admin" },
+    { to: "/routing", label: "Routing", icon: "branch", section: "admin" },
+    { to: "/automations", label: "Automations", icon: "zap", section: "admin" },
+    { to: "/agents", label: "Team", icon: "users", section: "admin" },
   ],
 };
+
+const SECTION_LABEL = { queues: "Queues", workspace: "Workspace", admin: "Admin" } as const;
+const WARN_STATS = new Set(["at_risk", "escalations"]);
 
 const ROLE_LABEL: Record<Role, string> = {
   requester: "Agency",
@@ -61,7 +64,119 @@ const ROLE_LABEL: Record<Role, string> = {
   lead: "Ops lead",
 };
 
-export default function Layout() {
+const QUEUE_TITLES: Record<string, string> = {
+  mine: "My queue",
+  triage: "Triage",
+  at_risk: "SLA at risk",
+  open: "All open",
+  escalations: "Escalation queue",
+  all: "All tickets",
+};
+
+function pageTitle(path: string, role: Role, agency: string | null): string {
+  const queue = path.match(/^\/queue\/([a-z_]+)/);
+  if (queue) return role === "requester" ? `${agency ?? "Our"} tickets` : QUEUE_TITLES[queue[1]] ?? "Queue";
+  const ticket = path.match(/^\/tickets\/(\d+)/);
+  if (ticket) return `Case #${ticket[1]}`;
+  if (path.startsWith("/export")) return role === "requester" ? "Export our tickets" : "Data export";
+  const fixed: Record<string, string> = {
+    "/new": "New ticket",
+    "/inbox": "Inbox",
+    "/insights": "Insights",
+    "/pilot": "Pilot gate",
+    "/routing": "Routing",
+    "/automations": "Automations",
+    "/agents": "Team",
+  };
+  return fixed[path] ?? "OpsDesk";
+}
+
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .map((w) => w[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+
+/** Opens a case by its number. Cmd+K (Ctrl+K) puts the cursor here from anywhere. */
+function JumpToCase() {
+  const navigate = useNavigate();
+  const ref = useRef<HTMLInputElement>(null);
+  const [value, setValue] = useState("");
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        ref.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const id = value.trim().replace(/^#/, "");
+    if (!/^\d{1,9}$/.test(id)) return;
+    setValue("");
+    ref.current?.blur();
+    navigate(`/tickets/${id}`);
+  };
+  return (
+    <form className="jump" onSubmit={submit} role="search">
+      <Icon name="search" size={14} />
+      <input
+        ref={ref}
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        placeholder="Jump to case #"
+        inputMode="numeric"
+        aria-label="Jump to case by ticket number"
+      />
+      <kbd>⌘K</kbd>
+    </form>
+  );
+}
+
+/** Searches the queue on screen (title or TBOH). Off a queue page it searches your home queue. */
+function TopSearch({ home }: { home: string }) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const onQueue = location.pathname.startsWith("/queue/");
+  const urlQ = onQueue ? params.get("q") ?? "" : "";
+  const [value, setValue] = useState(urlQ);
+  useEffect(() => setValue(urlQ), [urlQ]);
+
+  useEffect(() => {
+    if (!onQueue || value.trim() === urlQ) return;
+    const id = window.setTimeout(() => {
+      const next = new URLSearchParams(params);
+      if (value.trim()) next.set("q", value.trim());
+      else next.delete("q");
+      next.delete("t");
+      setParams(next, { replace: true });
+    }, 300);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+
+  return (
+    <form
+      className="top-search"
+      role="search"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!onQueue && value.trim()) navigate(`${home}?q=${encodeURIComponent(value.trim())}`);
+      }}
+    >
+      <Icon name="search" size={14} />
+      <input value={value} onChange={(e) => setValue(e.target.value)} placeholder="Search title or TBOH" aria-label="Search tickets" />
+    </form>
+  );
+}
+
+export default function Layout({ home }: { home: string }) {
   const { user, logout } = useAuth();
   const location = useLocation();
   const stats = useApi<Record<string, number>>("/stats", usePollMs());
@@ -73,48 +188,96 @@ export default function Layout() {
   const paused = (autos.data?.automations ?? []).filter((a) => !a.enabled);
   if (!user) return null;
 
+  const visible = NAV[user.role].filter(
+    (item) => !item.onlyWhenCounted || (item.stat && stats.data?.[item.stat]) || location.pathname === item.to,
+  );
+  const section = (key: NavItem["section"]) => visible.filter((item) => item.section === key);
+  const admin = section("admin");
+  const adminActive = admin.some((item) => location.pathname.startsWith(item.to));
+  const link = (item: NavItem) => {
+    const n = item.stat ? stats.data?.[item.stat] : undefined;
+    return (
+      <NavLink key={item.to} to={item.to} className={({ isActive }) => (isActive ? "nav active" : "nav")}>
+        <span className="nav-label">
+          <Icon name={item.icon} />
+          {item.label}
+        </span>
+        {n !== undefined && <span className={`count ${WARN_STATS.has(item.stat!) && n ? "count-warn" : ""}`}>{n}</span>}
+      </NavLink>
+    );
+  };
+
   return (
     <div className="shell">
       <aside className="sidebar">
         <div className="brand">
-          Ops<span>Desk</span>
+          <BrandMark />
+          <div>
+            <div className="brand-name">OpsDesk</div>
+            <div className="brand-sub">TBO Travel Desk</div>
+          </div>
         </div>
+        {staff && <JumpToCase />}
         <nav>
-          {NAV[user.role].map((item) => (
-            <NavLink key={item.to} to={item.to} className={({ isActive }) => (isActive ? "nav active" : "nav")}>
-              <span>{item.label}</span>
-              {item.stat && stats.data && (
-                <span className={`count ${item.stat === "at_risk" && stats.data.at_risk ? "count-warn" : ""}`}>
-                  {stats.data[item.stat]}
-                </span>
-              )}
-            </NavLink>
-          ))}
+          {(["queues", "workspace"] as const).map(
+            (key) =>
+              section(key).length > 0 && (
+                <div className="nav-section" key={key}>
+                  <div className="nav-heading">{SECTION_LABEL[key]}</div>
+                  {section(key).map(link)}
+                </div>
+              ),
+          )}
+          {admin.length > 0 && (
+            <details className="nav-section nav-group" open={adminActive}>
+              <summary className="nav-heading">{SECTION_LABEL.admin}</summary>
+              {admin.map(link)}
+            </details>
+          )}
         </nav>
         {paused.length > 0 && (
           <NavLink to="/automations" className="paused-note" title="An ops lead paused these automations">
             <span aria-hidden>❚❚</span> Paused: {paused.map((a) => a.name).join(", ")}
           </NavLink>
         )}
-        <div className={`live-status ${connected ? "on" : ""}`} title={connected ? "Changes appear as they happen" : "Reconnecting; refreshing every 15 seconds meanwhile"}>
-          <span className="live-dot" aria-hidden /> {connected ? "Live" : "Reconnecting…"}
-        </div>
         <div className="whoami">
-          <div className="who-name">{user.name}</div>
-          <div className="who-role">
-            {ROLE_LABEL[user.role]}
-            {user.agency_name ? ` · ${user.agency_name}` : ""}
+          <span className="avatar" aria-hidden>
+            {initials(user.name)}
+          </span>
+          <div className="who-text">
+            <div className="who-name">{user.name}</div>
+            <div className="who-role">
+              {ROLE_LABEL[user.role]}
+              {user.agency_name ? ` · ${user.agency_name}` : ""}
+            </div>
           </div>
           <button className="btn btn-ghost btn-small" onClick={logout}>
             Sign out
           </button>
         </div>
       </aside>
-      <main className="main">
-        <PageErrorBoundary key={location.pathname}>
-          <Outlet context={{ reloadStats: stats.reload, paused: paused.map((a) => a.key) }} />
-        </PageErrorBoundary>
-      </main>
+      <div className="main-col">
+        <header className="topbar">
+          <h1 className="topbar-title">{pageTitle(location.pathname, user.role, user.agency_name)}</h1>
+          <div className="topbar-actions">
+            <span
+              className={`live-status ${connected ? "on" : ""}`}
+              title={connected ? "Changes appear as they happen" : "Reconnecting; refreshing every 15 seconds meanwhile"}
+            >
+              <span className="live-dot" aria-hidden /> {connected ? "Live" : "Reconnecting…"}
+            </span>
+            <TopSearch home={home} />
+            <Link to="/new" className="btn btn-primary btn-small">
+              <Icon name="plus" size={14} /> New ticket
+            </Link>
+          </div>
+        </header>
+        <main className="main">
+          <PageErrorBoundary key={location.pathname}>
+            <Outlet context={{ reloadStats: stats.reload, paused: paused.map((a) => a.key) }} />
+          </PageErrorBoundary>
+        </main>
+      </div>
     </div>
   );
 }

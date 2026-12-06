@@ -177,7 +177,9 @@ class LinkedTicket(BaseModel):
     id: int
     title: str
     status: str
+    intent: str | None
     intent_label: str | None
+    tboh: str | None
     created_at: datetime
     assignee_name: str | None
 
@@ -246,7 +248,8 @@ class TicketDetail(TicketSummary):
     routing_reason: str | None = None
     escalated_at: datetime | None = None
     escalation_reason: str | None = None
-    case: list[LinkedTicket]
+    case: list[LinkedTicket]  # same booking (or linked by hand)
+    related: list[LinkedTicket]  # confirmed as the same kind of issue on another booking; not part of the case
     suggested_links: list[SuggestedLink]
     timeline: list[EventOut]
     comments: list[CommentOut]

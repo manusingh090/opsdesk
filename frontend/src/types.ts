@@ -41,7 +41,9 @@ export interface LinkedTicket {
   id: number;
   title: string;
   status: string;
+  intent: string | null;
   intent_label: string | null;
+  tboh: string | null;
   created_at: string;
   assignee_name: string | null;
 }
@@ -60,7 +62,8 @@ export interface TicketDetail extends TicketSummary {
   routing_reason: string | null;
   escalated_at: string | null;
   escalation_reason: string | null;
-  case: LinkedTicket[];
+  case: LinkedTicket[]; // same booking, or linked by hand
+  related: LinkedTicket[]; // confirmed as the same kind of issue on another booking
   suggested_links: { link_id: number; ticket: LinkedTicket; reason: string }[];
   timeline: { id: number; at: string; kind: string; summary: string; actor_label: string; public: boolean }[];
   comments: { id: number; at: string; author_label: string; visibility: "external" | "internal"; body: string }[];
@@ -107,6 +110,7 @@ export interface Meta {
   statuses: string[];
   regions: { code: string; label: string }[];
   sla: { at_risk_elapsed: number; at_risk_remaining_seconds: number };
+  demo_mode: boolean;
 }
 
 export interface Booking {
