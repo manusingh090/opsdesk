@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import AwareDatetime, BaseModel, Field, field_validator
 
 from .services.intent_data import INTENTS
 
@@ -44,8 +44,10 @@ class TicketCreate(BaseModel):
     tboh: str | None = Field(None, pattern=r"^\d{5,12}$")
     priority: Priority = "P3"
     intent: str | None = None
-    check_in: datetime | None = None
-    lcd: datetime | None = None
+    # Must carry a time zone: a bare "2026-12-07T14:00" is ambiguous and cannot be
+    # compared with the booking's UTC times. Ignored when the ticket has a booking.
+    check_in: AwareDatetime | None = None
+    lcd: AwareDatetime | None = None
     agency_id: int | None = None  # staff creating on behalf of an agency
 
     @field_validator("intent")

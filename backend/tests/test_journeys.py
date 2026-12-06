@@ -40,11 +40,16 @@ def test_journey_a_context_and_linkage():
             "title": "Refund not received for cancelled stay",
             "description": "Third time asking: refund for TBOH 4471882 still not credited. Guest was due to check in tomorrow.",
             "tboh": "4471882",
-            "priority": "P1",
+            "priority": "P2",  # agencies pick P2 to P4
+            # Sent dates are ignored: the booking's check-in (in 18h) decides the deadline.
+            "check_in": "2020-01-01T00:00:00+00:00",
         },
     )
     assert r.status_code == 201, r.text
     t = r.json()
+    assert t["priority"] == "P1"  # raised by the travel clock: check-in within 24h
+    assert any(e["summary"].startswith("Priority raised from P2 to P1: check-in") for e in t["timeline"])
+    assert t["check_in"] > "2025"  # the booking's date, not the one the agency sent
     assert t["intent"] == "refund_delay"
     assert t["hotel_name"] == "Palm Crescent Resort"  # enriched from the booking
     assert len(t["case"]) == 2  # both earlier contacts on the same TBOH
@@ -240,6 +245,25 @@ def test_export_respects_roles_and_isolation():
     # The export link token cannot be used as a session, and a tampered link is refused.
     assert httpx.get(f"{API}/api/tickets", headers={"Authorization": f"Bearer {token}"}).status_code == 401
     assert httpx.get(f"{API}/api/exports/download", params={"token": token[:-3] + "abc"}).status_code == 401
+
+
+def test_agency_cannot_pick_p1():
+    agency = client("ops@skyline.demo")
+    r = agency.post(
+        "/api/tickets",
+        json={"title": "Everything is urgent", "description": "Please treat as P1.", "priority": "P1"},
+    )
+    assert r.status_code == 422
+    assert "P2 to P4" in r.text
+
+
+def test_travel_dates_must_have_a_time_zone():
+    agency = client("ops@skyline.demo")
+    r = agency.post(
+        "/api/tickets",
+        json={"title": "No booking yet", "description": "Guest arrives soon.", "check_in": "2030-01-01T10:00:00"},
+    )
+    assert r.status_code == 422
 
 
 def test_journey_b_routing_by_region_priority_and_availability():
