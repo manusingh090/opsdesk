@@ -61,54 +61,47 @@ export default function QueuePage() {
       return next;
     });
 
+  const showOwner = view !== "mine" || isRequester;
+
   function row(t: TicketSummary, more: { count: number; open: boolean; toggle: () => void } | null, child = false) {
+    const context = [`#${t.id}`, isRequester ? null : t.agency_name, t.tboh ? `TBOH ${t.tboh}` : null, ago(t.created_at, now)];
     return (
-              <tr key={t.id} className={child ? "queue-child" : undefined}>
-                <td className="mono">
-                  <Link to={`/tickets/${t.id}`}>#{t.id}</Link>
-                </td>
-                <td>
-                  <Link to={`/tickets/${t.id}`} className="ticket-title">
-                    {t.title}
-                  </Link>
-                  {t.channel === "email" && (
-                    <span className="muted small" title="Arrived by email">
-                      {" "}
-                      ✉
-                    </span>
-                  )}
-                  {more && (
-                    <button
-                      type="button"
-                      className="group-toggle"
-                      aria-expanded={more.open}
-                      onClick={more.toggle}
-                      title="Other active tickets from this agency on the same booking"
-                    >
-                      {more.open ? `Hide ${more.count}` : `+${more.count} on this booking`}
-                    </button>
-                  )}
-                  <div className="muted small">{ago(t.created_at, now)}</div>
-                </td>
-                {!isRequester && (
-                  <td>
-                    {t.agency_name}
-                    <div className="muted small">{t.region}</div>
-                  </td>
-                )}
-                <td className="mono">{t.tboh ?? "—"}</td>
-                <td>{t.intent_label ?? "—"}</td>
-                <td>
-                  <PriorityPill p={t.priority} />
-                </td>
-                <td>
-                  <SlaBadge sla={t.sla} createdAt={t.created_at} status={t.status} now={now} />
-                </td>
-                <td>
-                  <StatusPill s={t.status} />
-                </td>
-                <td>{t.assignee_name ?? <span className="muted">Unassigned</span>}</td>
-              </tr>
+      <tr key={t.id} className={child ? "queue-child" : undefined}>
+        <td>
+          <Link to={`/tickets/${t.id}`} className="ticket-title">
+            {t.title}
+          </Link>
+          {t.channel === "email" && (
+            <span className="muted small" title="Arrived by email">
+              {" "}
+              ✉
+            </span>
+          )}
+          {more && (
+            <button
+              type="button"
+              className="group-toggle"
+              aria-expanded={more.open}
+              onClick={more.toggle}
+              title="Other active tickets from this agency on the same booking"
+            >
+              {more.open ? `Hide ${more.count}` : `+${more.count} on this booking`}
+            </button>
+          )}
+          <div className="muted small">{context.filter(Boolean).join(" · ")}</div>
+        </td>
+        <td>{t.intent_label ?? "—"}</td>
+        <td>
+          <PriorityPill p={t.priority} />
+        </td>
+        <td>
+          <SlaBadge sla={t.sla} createdAt={t.created_at} status={t.status} now={now} />
+        </td>
+        <td>
+          <StatusPill s={t.status} />
+        </td>
+        {showOwner && <td>{t.assignee_name ?? <span className="muted">Unassigned</span>}</td>}
+      </tr>
     );
   }
 
@@ -166,15 +159,12 @@ export default function QueuePage() {
         <table className="queue">
           <thead>
             <tr>
-              <th>#</th>
               <th>Ticket</th>
-              {!isRequester && <th>Agency</th>}
-              <th>TBOH</th>
               <th>Intent</th>
               <th>Pri</th>
               <th>Travel clock</th>
               <th>Status</th>
-              <th>Owner</th>
+              {showOwner && <th>Owner</th>}
             </tr>
           </thead>
           <tbody>
