@@ -6,6 +6,14 @@ Defaults: region 0.35, skill 0.25, load 0.25, owner 0.15. An ops lead can tune t
 (stored in ``routing_config``, normalised to sum to 1) and preview the effect before
 saving.
 
+Same booking, same owner: if an eligible agent already owns an *active* ticket in
+the same case, that agent gets the ticket whatever the scores say, so one guest's
+problem is not split across people. Owners of the same booking (TBOH) come before
+owners of other bookings joined to the case by a confirmed link. Scoring decides
+only when no such owner is on shift and under capacity. (The owner weight still
+rewards owners of closed linked tickets, whose context helps but who are not
+mid-conversation with the agency.)
+
 Eligibility comes first, so it can never be outweighed:
   * available (not marked unavailable)  - availability
   * inside their shift window (UTC)     - time-based
@@ -22,7 +30,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..db import utcnow
-from ..models import REGIONS, WORKABLE_STATUSES, RoutingConfig, Ticket, User
+from ..models import ACTIVE_STATUSES, REGIONS, WORKABLE_STATUSES, RoutingConfig, Ticket, User
 from .side_threads import note_transfer
 from .timeline import add_event
 
@@ -107,7 +115,9 @@ def score_agents(
     agents: list[AgentSnapshot],
     now: datetime,
     weights: dict[str, float] | None = None,
+    active_owner_rank: dict[int, int] | None = None,
 ) -> RouteDecision:
+    """Score eligible agents; an eligible owner of an active ticket in the case wins outright."""
     w = weights or DEFAULT_WEIGHTS
     candidates: list[Candidate] = []
     excluded: list[tuple[AgentSnapshot, str]] = []
@@ -142,8 +152,14 @@ def score_agents(
         )
 
     candidates.sort(key=lambda c: (-c.score, c.agent.load, c.agent.id))
-    best = candidates[0]
-    return RouteDecision(best.agent.id, best.agent.name, best.score, best.reason, candidates, excluded, dict(w))
+    rank = active_owner_rank or {}
+    keepers = sorted((c for c in candidates if c.agent.id in rank), key=lambda c: rank[c.agent.id])  # stable: score order within a rank
+    if keepers:
+        best = keepers[0]
+        reason = f"Keeps the booking with its owner · {best.reason}"
+    else:
+        best, reason = candidates[0], candidates[0].reason
+    return RouteDecision(best.agent.id, best.agent.name, best.score, reason, candidates, excluded, dict(w))
 
 
 def load_weights(db: Session) -> dict[str, float]:
@@ -178,16 +194,20 @@ def agent_snapshots(db: Session) -> list[AgentSnapshot]:
     ]
 
 
-def _context(db: Session, ticket: Ticket, case_ids: set[int]) -> tuple[list[AgentSnapshot], dict[int, int]]:
+def _context(db: Session, ticket: Ticket, case_ids: set[int]) -> tuple[list[AgentSnapshot], dict[int, int], dict[int, int]]:
     linked_owner: dict[int, int] = {}
+    active_owners: dict[int, int] = {}  # owner -> 0 if they own an active ticket on this booking, else 1
     others = case_ids - {ticket.id}
     if others:
-        for tid, owner in db.execute(
-            select(Ticket.id, Ticket.assignee_id)
+        for tid, owner, status, tboh in db.execute(
+            select(Ticket.id, Ticket.assignee_id, Ticket.status, Ticket.tboh)
             .where(Ticket.id.in_(others), Ticket.assignee_id.is_not(None))
             .order_by(Ticket.id)
         ).all():
             linked_owner.setdefault(owner, tid)
+            if status in ACTIVE_STATUSES:
+                same = 0 if ticket.tboh is not None and tboh == ticket.tboh else 1
+                active_owners[owner] = min(active_owners.get(owner, 1), same)
 
     agents = agent_snapshots(db)
     # The ticket's own current owner should not count this ticket in their load.
@@ -196,14 +216,15 @@ def _context(db: Session, ticket: Ticket, case_ids: set[int]) -> tuple[list[Agen
             AgentSnapshot(**{**a.__dict__, "load": max(a.load - 1, 0)}) if a.id == ticket.assignee_id else a
             for a in agents
         ]
-    return agents, linked_owner
+    return agents, linked_owner, active_owners
 
 
 def explain(db: Session, ticket: Ticket, case_ids: set[int], weights: dict[str, float] | None = None) -> RouteDecision:
     """Score every agent for ``ticket`` right now without changing anything."""
-    agents, linked_owner = _context(db, ticket, case_ids)
+    agents, linked_owner, active_owners = _context(db, ticket, case_ids)
     return score_agents(
-        ticket.region, ticket.priority, set(linked_owner), linked_owner, agents, utcnow(), weights or load_weights(db)
+        ticket.region, ticket.priority, set(linked_owner), linked_owner, agents, utcnow(), weights or load_weights(db),
+        active_owners,
     )
 
 

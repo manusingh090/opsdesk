@@ -259,14 +259,19 @@ function Thread({ ticketId, th, busy, act, now }: { ticketId: number; th: SideTh
   );
 }
 
-export default function SideThreads({ t, busy, act, now }: { t: TicketDetail; busy: boolean; act: Act; now: number }) {
+/** `bare` drops the card and heading, for use inside the ticket page's Supplier tab. */
+export default function SideThreads({ t, busy, act, now, bare = false }: { t: TicketDetail; busy: boolean; act: Act; now: number; bare?: boolean }) {
   const [composing, setComposing] = useState(false);
   return (
-    <div className="card">
+    <div className={bare ? "side-threads" : "card"}>
       <div className="card-head">
-        <h3>
-          Side conversations {t.side_threads.length > 0 && <span className="count">{t.side_threads.length}</span>}
-        </h3>
+        {bare ? (
+          <span />
+        ) : (
+          <h3>
+            Side conversations {t.side_threads.length > 0 && <span className="count">{t.side_threads.length}</span>}
+          </h3>
+        )}
         {!composing && (
           <button className="btn btn-small" onClick={() => setComposing(true)}>
             New side conversation

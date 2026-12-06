@@ -26,6 +26,35 @@ def client(email: str) -> httpx.Client:
     return c
 
 
+DEMO_BOOKINGS = {"4471882", "4471950", "4472301", "4472610", "4473009", "5520417", "5520660", "5520999"}
+
+
+def _quiet_bookings(n: int = 1) -> list[str]:
+    """Skyline bookings from the bulk seed with no active ticket, so tests never touch the demo cases.
+
+    Tests resolve what they open, so the same bookings are picked again on the next run.
+    """
+    sky, lead = client("ops@skyline.demo"), client("lead@opsdesk.demo")
+    found: list[str] = []
+    for n_ in range(3000000, 3000400):
+        tboh = str(n_)
+        if tboh in DEMO_BOOKINGS or sky.get(f"/api/bookings/{tboh}").status_code != 200:
+            continue  # not Skyline's (RLS hides other agencies' bookings)
+        active = lead.get("/api/tickets", params={"view": "all", "tboh": tboh, "active_only": "true", "limit": 1}).json()
+        if active["total"] == 0:
+            found.append(tboh)
+            if len(found) == n:
+                return found
+    raise AssertionError("no quiet Skyline booking left in the bulk seed")
+
+
+def _resolve(*ids: int) -> None:
+    lead = client("lead@opsdesk.demo")
+    for tid in ids:
+        r = lead.patch(f"/api/tickets/{tid}", json={"status": "resolved"})
+        assert r.status_code == 200, r.text
+
+
 def test_wrong_password_rejected():
     r = httpx.post(f"{API}/api/auth/login", json={"email": "ops@skyline.demo", "password": "nope"})
     assert r.status_code == 401
@@ -323,7 +352,8 @@ def test_routing_weights_preview_and_save():
 
 def test_ticket_create_is_idempotent():
     sky = client("ops@skyline.demo")
-    body = {"title": "Retry-safe ticket", "description": "Created twice with one key", "tboh": "4471950", "priority": "P3"}
+    (tboh,) = _quiet_bookings()
+    body = {"title": "Retry-safe ticket", "description": "Created twice with one key", "tboh": tboh, "priority": "P3"}
     key = f"test-{uuid.uuid4()}"
     first = sky.post("/api/tickets", json=body, headers={"Idempotency-Key": key})
     again = sky.post("/api/tickets", json=body, headers={"Idempotency-Key": key})
@@ -338,6 +368,7 @@ def test_ticket_create_is_idempotent():
         results = list(pool.map(lambda _: sky.post("/api/tickets", json=body, headers={"Idempotency-Key": key2}), range(4)))
     assert {r.status_code for r in results} <= {200, 201}
     assert len({r.json()["id"] for r in results}) == 1
+    _resolve(first.json()["id"], results[0].json()["id"])
 
 
 def test_comment_is_idempotent():
@@ -345,9 +376,9 @@ def test_comment_is_idempotent():
     t = agent.get("/api/tickets", params={"view": "mine"}).json()["items"][0]
     key = f"test-{uuid.uuid4()}"
     for _ in range(3):
-        r = agent.post(f"/api/tickets/{t['id']}/comments", json={"body": "Only once please", "visibility": "internal"}, headers={"Idempotency-Key": key})
+        r = agent.post(f"/api/tickets/{t['id']}/comments", json={"body": f"Only once please ({key})", "visibility": "internal"}, headers={"Idempotency-Key": key})
         assert r.status_code in (200, 201)
-    assert sum(c["body"] == "Only once please" for c in r.json()["comments"]) == 1
+    assert sum(c["body"] == f"Only once please ({key})" for c in r.json()["comments"]) == 1  # unique text: reruns stay valid
 
 
 # ---------------------------------------------------------------- live updates
@@ -441,15 +472,16 @@ def _switch(lead, key: str, enabled: bool, reason: str = "e2e test"):
 def test_kill_switch_pauses_routing_linking_and_classification():
     lead = client("lead@opsdesk.demo")
     sky = client("ops@skyline.demo")
+    (tboh,) = _quiet_bookings()  # has one closed ticket, so a same-booking match exists
     try:
         _switch(lead, "auto_route", False, "Routing weights under review")
         _switch(lead, "auto_link", False, "Bad booking import")
         _switch(lead, "auto_classify", False, "Model check")
-        t = sky.post("/api/tickets", json={"title": "Refund still missing", "description": "Refund for the cancelled stay", "tboh": "4471882", "priority": "P2"}).json()
+        t = sky.post("/api/tickets", json={"title": "Refund still missing", "description": "Refund for the cancelled stay", "tboh": tboh, "priority": "P2"}).json()
         agent = client("agent07@opsdesk.demo")
         d = agent.get(f"/api/tickets/{t['id']}").json()
         assert d["assignee_id"] is None and d["status"] == "new"  # waits in triage
-        assert d["case"] == [] and any(s["reason"].startswith("Same TBOH 4471882") for s in d["suggested_links"])
+        assert d["case"] == [] and any(s["reason"].startswith(f"Same TBOH {tboh}") for s in d["suggested_links"])
         assert d["intent"] is None and d["intent_source"] == "auto_low"
         paused = [e["summary"] for e in d["timeline"] if e["kind"] == "paused"]
         assert len(paused) == 3
@@ -463,6 +495,7 @@ def test_kill_switch_pauses_routing_linking_and_classification():
         for key in ("auto_route", "auto_link", "auto_classify"):
             _switch(lead, key, True, "Back on after test")
     assert client("agent07@opsdesk.demo").post(f"/api/tickets/{t['id']}/reroute").json()["assignee_id"] is not None
+    _resolve(t["id"])
 
 
 def test_kill_switch_permissions():
@@ -487,17 +520,19 @@ def _inbound_secret() -> str:
 
 def test_email_creates_ticket_dedupes_and_threads_replies():
     agent = client("agent03@opsdesk.demo")
+    (tboh,) = _quiet_bookings()
     mid = f"<{uuid.uuid4()}@mail.skyline.demo>"
     email = {
         "message_id": mid, "from_email": "ops@skyline.demo", "from_name": "Farah",
-        "subject": "Refund pending for TBOH 4471950", "body": "Hello,\nThe refund is still pending.\n-- \nFarah",
+        "subject": f"Late checkout for TBOH {tboh}",
+        "body": "Hello,\nPlease arrange a late checkout till 4 pm for our guest.\n-- \nFarah",
     }
     first = httpx.post(f"{API}/api/inbound/email", json=email, headers={"X-Inbound-Secret": _inbound_secret()}).json()
     assert first["status"] == "ticket_created" and first["ticket_id"]
     t = agent.get(f"/api/tickets/{first['ticket_id']}").json()
-    assert t["channel"] == "email" and t["tboh"] == "4471950" and t["requester_name"].startswith("Farah")
-    assert t["description"] == "Hello,\nThe refund is still pending."  # signature stripped
-    assert t["intent"] == "refund_delay"
+    assert t["channel"] == "email" and t["tboh"] == tboh and t["requester_name"].startswith("Farah")
+    assert t["description"] == "Hello,\nPlease arrange a late checkout till 4 pm for our guest."  # signature stripped
+    assert t["intent"] == "special_request"
 
     # The provider retries the same email: recorded once, no second ticket.
     again = agent.post("/api/inbox/simulate", json=email).json()
@@ -512,6 +547,48 @@ def test_email_creates_ticket_dedupes_and_threads_replies():
     # Another agency can't append to Skyline's ticket by quoting its number.
     sneaky = agent.post("/api/inbox/simulate", json={"from_email": "desk@globetrek.demo", "subject": f"[OpsDesk #{first['ticket_id']}] hello", "body": "hi"}).json()
     assert sneaky["status"] == "ticket_created" and sneaky["ticket_id"] != first["ticket_id"]
+
+    # Resolve what this test opened, so a rerun starts clean and the queues stay free of test tickets.
+    _resolve(first["ticket_id"], sneaky["ticket_id"])
+
+
+def test_fresh_email_on_same_booking_and_issue_joins_the_open_ticket():
+    agent = client("agent03@opsdesk.demo")
+    lead = client("lead@opsdesk.demo")
+    (tboh,) = _quiet_bookings()
+
+    def booking_tickets() -> list[dict]:
+        return lead.get("/api/tickets", params={"view": "all", "tboh": tboh, "limit": 500}).json()["items"]
+
+    def send(subject: str, body: str) -> dict:
+        return agent.post("/api/inbox/simulate", json={"from_email": "ops@skyline.demo", "from_name": "Farah", "subject": subject, "body": body}).json()
+
+    first = send(f"Refund for TBOH {tboh} still pending", "The refund has still not been credited.")
+    target = first["ticket_id"]
+    before = len(booking_tickets())
+
+    # A new email (not a reply) about the same booking and the same issue: no new ticket.
+    urgent = send(f"URGENT refund for TBOH {tboh}", "Customer escalating, refund still not received.")
+    assert urgent["status"] == "appended" and urgent["ticket_id"] == target, urgent
+    assert len(booking_tickets()) == before
+    t = agent.get(f"/api/tickets/{target}").json()
+    assert t["intent"] == "refund_delay" and t["status"] in ("new", "open", "pending", "escalated")
+    assert any(c["body"].startswith("Customer escalating") and c["visibility"] == "external" for c in t["comments"])
+    assert t["priority"] in ("P1", "P2")  # urgent wording raised it from P3 (or the travel clock already had)
+
+    # Same booking, different issue: still its own ticket.
+    other = send(f"Change guest name on TBOH {tboh}", "Please correct the spelling of the lead guest name.")
+    assert other["status"] == "ticket_created" and other["ticket_id"] != target
+    _resolve(other["ticket_id"])
+
+    # While auto-linking is paused, emails are not merged.
+    try:
+        _switch(lead, "auto_link", False)
+        paused = send(f"Refund for TBOH {tboh}", "Still waiting on the refund.")
+        assert paused["status"] == "ticket_created" and paused["ticket_id"] != target
+    finally:
+        _switch(lead, "auto_link", True)
+    _resolve(paused["ticket_id"], target)
 
 
 def test_email_unknown_sender_paused_intake_and_webhook_auth():
@@ -535,3 +612,39 @@ def test_email_unknown_sender_paused_intake_and_webhook_auth():
 
     assert httpx.post(f"{API}/api/inbound/email", json={"from_email": "a@b.example", "body": "x"}, headers={"X-Inbound-Secret": "wrong"}).status_code == 401
     assert client("ops@skyline.demo").post("/api/inbox/simulate", json={"from_email": "a@b.example", "body": "x"}).status_code == 403
+
+
+def test_active_only_keeps_history_out_of_the_list():
+    for who, view in (("lead@opsdesk.demo", "all"), ("ops@skyline.demo", "all")):
+        c = client(who)
+        everything = c.get("/api/tickets", params={"view": view, "limit": 500}).json()
+        active = c.get("/api/tickets", params={"view": view, "active_only": "true", "limit": 500}).json()
+        assert active["total"] < everything["total"]
+        assert active["items"] and all(t["status"] in ("new", "open", "pending", "escalated") for t in active["items"])
+
+
+def test_related_links_never_chain_two_bookings_into_one_case():
+    sky, agent = client("ops@skyline.demo"), client("agent07@opsdesk.demo")
+    first_booking, second_booking = _quiet_bookings(2)
+
+    def raise_ticket(tboh: str, title: str) -> dict:
+        r = sky.post("/api/tickets", json={"title": title, "description": f"{title} for TBOH {tboh}.", "tboh": tboh, "priority": "P3", "intent": "special_request"})
+        assert r.status_code == 201, r.text
+        return r.json()
+
+    a = raise_ticket(first_booking, "Late checkout please")
+    a_again = raise_ticket(first_booking, "Also need an extra bed")  # same booking: same case
+    b = raise_ticket(second_booking, "Early check-in please")
+    try:
+        d = agent.get(f"/api/tickets/{b['id']}").json()
+        link = next(s for s in d["suggested_links"] if s["ticket"]["id"] in (a["id"], a_again["id"]))
+        d = agent.post(f"/api/tickets/{b['id']}/links/{link['link_id']}", json={"action": "confirm"}).json()
+
+        # The confirmed ticket shows as related, and its booking's other ticket is not pulled in.
+        assert [r["id"] for r in d["related"]] == [link["ticket"]["id"]]
+        assert all(c["tboh"] == second_booking for c in d["case"])
+        a_side = agent.get(f"/api/tickets/{a['id']}").json()
+        assert a_again["id"] in [c["id"] for c in a_side["case"]]
+        assert b["id"] not in [c["id"] for c in a_side["case"]]
+    finally:
+        _resolve(a["id"], a_again["id"], b["id"])

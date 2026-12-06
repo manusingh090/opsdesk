@@ -19,12 +19,12 @@ Wait 30 seconds after reseeding so the SLA monitor has auto-escalated the breach
 3. Subject: *Refund not received for cancelled stay*. Description: *Third time asking: the refund is still not credited and the guest was due to check in tomorrow.* Priority **P2** (agencies can only pick P2 to P4).
    - The intent box already says **Auto-detect: Refund delay (~89%)**. Leave it on auto.
 4. **Create ticket.** It shows **P1**: check-in is within 24 hours, so the travel clock raised it, and the timeline says why. The agency sees the **linked case: 3**, both earlier contacts, and a clean public timeline with no internal routing detail.
-5. Sign out; sign in as **Aisha Khan (Agent 07)** (`agent07@opsdesk.demo`). Open the new ticket (top of **My queue**).
+5. Sign out; sign in as **Aisha Khan (Agent 07)** (`agent07@opsdesk.demo`). Open the new ticket (top of **My queue**; it opens on the right of the list).
 6. Point out:
    - **Ownership → Why · 0.94:** *Middle East region · P1 skill · load 2/8 · owns #…*. "It came back to the agent who already owns this case, and the reason is on screen."
    - **Linked case:** the two earlier tickets on the same TBOH, linked automatically, with no third-party app.
    - **Suggested:** other Skyline refund tickets on different bookings. "Exact TBOH matches link automatically; looser matches are only suggested. Click **Link** or **Dismiss**."
-   - **Timeline:** classified, auto-linked, SLA set, routed, all internal and timestamped.
+   - **Timeline** (folded by default, click **Show**): classified, auto-linked, SLA set, routed, all internal and timestamped.
 
 ## Journey B: routing by region, priority and availability (Problem 2), about 75 seconds
 
@@ -47,10 +47,10 @@ Reseed (or set Priya back to available) before running Journey A again.
 **Say:** "In today's tool, side-conversation recipients follow the ticket's group. Transfer the ticket and the next email goes to the wrong people. Here the recipients belong to the thread."
 
 1. Sign in as **Aisha Khan (Agent 07)**. Open **Booking still on request, guest arrives tomorrow** (TBOH 4472610, in **My queue**).
-2. Scroll to **Side conversations**. Point out:
+2. Open the **Supplier and hotel** tab under the request. Point out:
    - **Recipients:** *BlueWave Beds, Reservations* (supplier) and *Corniche Pearl Hotel, Front office* (hotel), labelled "owned by this thread, unchanged by transfers".
    - The history: Omar started the thread, the supplier replied, Omar went off shift and the lead moved the ticket to Aisha. The **timeline** line *Transferred Omar → Aisha. 1 side conversation kept its recipients* proves it, and Aisha's follow-up was **delivered to** the same two.
-3. **Ownership → Transfer to… → Priya Nair.** The timeline adds *Transferred Aisha → Priya … kept their recipients*.
+3. **Transfer** (top right of the case) **→ Priya Nair.** The timeline adds *Transferred Aisha → Priya … kept their recipients*.
 4. Type a follow-up and click **Send to 2 recipients**. It shows **Delivered to BlueWave Beds, Reservations, Corniche Pearl Hotel, Front office**: no delivery error, no broken thread.
 5. Optional: **New side conversation** shows suggested recipients from the booking (supplier, hotel, regional TBO desk, agency), and any address can be added. **Log a reply received** records the supplier's answer against the thread.
 
@@ -58,10 +58,10 @@ Reseed (or set Priya back to available) before running Journey A again.
 
 **Say:** "A Globetrek guest lands in three hours and the hotel says it has no booking."
 
-1. Sign in as **Rohan Mehta (Agent 03)** (`agent03@opsdesk.demo`). Open **SLA at risk** (amber count in the sidebar).
+1. Sign in as **Rohan Mehta (Agent 03)** (`agent03@opsdesk.demo`). Open **SLA at risk** (its count turns red in the sidebar when tickets are at risk).
 2. Open **Hotel cannot find booking, guest arriving tonight** (TBOH 5520417).
    - **Travel clock:** about *1h left · at risk*, basis **check-in − 2h**. "A generic P2 SLA would give us 8 hours, which is after the guest is standing at reception."
-3. **Escalate to Escalation Manager** → reason *Guest lands in 3h; supplier has not reconfirmed* → **Escalate**. Ownership moves to **Daniel Ortiz (EM)** and the reason shows in red.
+3. **Escalate to EM** (top right of the case) → reason *Guest lands in 3h; supplier has not reconfirmed* → **Escalate**. Ownership moves to **Daniel Ortiz (EM)** and the reason shows in red.
 4. Sign in as **Daniel Ortiz** (`em.global@opsdesk.demo`). The **Escalation queue** shows:
    - the ticket just escalated, and
    - **Change guest name before the last cancellation date** (Northwind), **auto-escalated by the SLA monitor**: its LCD − 2h deadline passed. Open it and show the timeline line *Auto-escalated … SLA breached*.
@@ -71,7 +71,7 @@ Reseed (or set Priya back to available) before running Journey A again.
 
 **Say:** "Agencies tell us what's broken every day. Today those signals are trapped in tickets, AI help costs extra, and exports stop at about 3,000 rows."
 
-1. Sign in as **Sara Kapoor (Ops Lead)** (`lead@opsdesk.demo`). Open **Insights**.
+1. Sign in as **Sara Kapoor (Ops Lead)** (`lead@opsdesk.demo`). Open **Insights** under Workspace in the sidebar.
    - KPI row: tickets this week vs last week, repeat contacts, SLA missed, median time to resolve.
    - Top row: **Inventory / rate mismatch ▲ Rising, +97%**. Hover the sparkline to see the weekly jump.
 2. **Details** on that row: the mined phrases (*"portal differs", "room shown available", "says sold"*) and the latest tickets. "No LLM and no add-on: phrases come from the ticket text itself."
@@ -82,11 +82,11 @@ Reseed (or set Priya back to available) before running Journey A again.
 
 ## Optional extras (30 seconds each)
 
-- **Live updates:** open two browser windows, the lead on **Escalations** and an agent on a ticket. Escalate in one; the other updates within a second (watch the **● Live** dot in the sidebar).
+- **Live updates:** open two browser windows, the lead on **Escalations** and an agent on a ticket. Escalate in one; the other updates within a second (watch the **● Live** dot in the top bar).
 - **Pilot gate:** as the lead, open **Pilot gate**: *Go, 3 of 3 gates passing*, with repeat contacts linked into one case, time to owner (about 20s) and SLA breach rate against the baseline. Change a target to show the verdict flip to *Hold*.
-- **Email intake:** as an agent or the lead, open **Inbox** → **Deliver email** (the Skyline refund preset). A ticket appears *via email*, with the TBOH found in the text and the signature stripped. Try **Reply to the last Skyline email** (it lands on the same ticket) and **Same email delivered twice** (recorded once, no second ticket). The **Unknown sender** row waits for an agent to place it with an agency.
+- **Email intake:** as the lead, open **Inbox** (agents see it in their sidebar only while emails wait to be placed) → **Deliver email** (the Skyline refund preset). A ticket appears *via email*, with the TBOH found in the text and the signature stripped. Try **Reply to the last Skyline email** (it lands on the same ticket) and **Same email delivered twice** (recorded once, no second ticket). The **Unknown sender** row waits for an agent to place it with an agency.
 - **Kill switch:** as the lead, **Automations** → **Pause** auto-routing with a reason. A sidebar notice appears for every staff member, new tickets (try an email) stay in Triage with *Auto-routing is paused* on the timeline, and the Auto-route button is disabled. **Resume** puts it back; the change log shows both.
 - **No double tickets:** the API test suite fires the same ticket four times at once with one `Idempotency-Key` and gets one ticket back.
 
 - **Agency isolation:** as Skyline, search TBOH 5520417 (Globetrek's booking); it doesn't exist for them. Isolation is enforced by Postgres row-level security, not just the UI.
-- **Internal notes:** as an agent, add an *Internal note*; sign in as the agency and it isn't there.
+- **Internal notes:** as an agent, add a note on the **Internal** tab; sign in as the agency and it isn't there.

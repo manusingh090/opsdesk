@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useApi } from "../api";
 import { useAuth } from "../auth";
 import { ErrorBox, Loading } from "../components/ui";
+import { BrandMark } from "../components/icons";
 
 interface DemoAccount {
   email: string;
@@ -41,8 +42,9 @@ export default function LoginPage() {
   return (
     <div className="login">
       <div className="login-card">
-        <div className="brand brand-dark">
-          Ops<span>Desk</span>
+        <div className="login-brand">
+          <BrandMark />
+          OpsDesk
         </div>
         <p className="muted">Context-first operations for TBO's B2B travel desk.</p>
         <form onSubmit={submit} className="form">

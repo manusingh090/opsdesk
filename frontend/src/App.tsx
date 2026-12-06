@@ -35,7 +35,7 @@ function AppRoutes() {
   }
   return (
     <Routes>
-      <Route element={<Layout />}>
+      <Route element={<Layout home={HOME[user.role]} />}>
         <Route path="/" element={<Navigate to={HOME[user.role]} replace />} />
         <Route path="/queue/:view" element={<QueuePage />} />
         <Route path="/tickets/:id" element={<TicketPage />} />

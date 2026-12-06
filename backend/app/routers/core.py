@@ -3,6 +3,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from ..auth import Principal, get_db, get_principal, require_staff
+from ..config import get_settings
 from ..db import utcnow
 from ..models import (
     ACTIVE_STATUSES,
@@ -40,6 +41,8 @@ def meta() -> dict:
             "at_risk_remaining_seconds": int(AT_RISK_REMAINING.total_seconds()),
         },
         "intent_auto_threshold": intent_svc.AUTO_APPLY_THRESHOLD,
+        # Demo-only tools (the test email sender) show only when this is on.
+        "demo_mode": get_settings().demo_mode,
     }
 
 

@@ -58,6 +58,7 @@ def list_tickets(
     status_: str | None = Query(None, alias="status", max_length=12),
     tboh: str | None = Query(None, max_length=20),
     q: str | None = Query(None, max_length=100),
+    active_only: bool = False,  # drop resolved and closed tickets (any view, including an agency's)
     limit: int = Query(100, ge=1, le=500),
     offset: int = Query(0, ge=0),
     p: Principal = Depends(get_principal),
@@ -83,6 +84,8 @@ def list_tickets(
         ]
     elif view == "escalations":
         conds.append(Ticket.status == "escalated")
+    if active_only:
+        conds.append(Ticket.status.in_(ACTIVE_STATUSES))
     if region:
         conds.append(Ticket.region == region)
     if intent:

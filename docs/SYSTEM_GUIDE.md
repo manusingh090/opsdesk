@@ -291,7 +291,18 @@ for other in same_booking:
    suggested. An agent clicks Link or Dismiss.
 
 Links are stored as pairs (`a_id < b_id`). A "case" is everything you can reach
-by following links (`case_ticket_ids`).
+by following **same-booking** links and links an agent made by hand
+(`case_ticket_ids`, kinds `tboh` and `manual`). A confirmed same-intent link
+means "related", not "same case": the ticket page lists it under **Related**,
+but it is never followed further (`related_ticket_ids`). Before this rule, one
+confirmed refund link joined two bookings, and every ticket on the second
+booking, including unrelated payment tickets, showed in the first one's case.
+
+On the ticket page the case lists open tickets with the same intent first.
+Open tickets on the booking with other intents, and resolved or closed ones,
+are folded. Same-intent suggestions show at most three, open tickets only,
+newest first: every later ticket from the agency suggests itself back to
+earlier ones, so without the cap old tickets collect a long list.
 
 **Weak spots.**
 
@@ -302,10 +313,14 @@ by following links (`case_ticket_ids`).
 - **Every ticket links to every other, not into one case** (read). Ten contacts
   on one booking make 45 link rows. The live code and the seeded history also
   behave differently: history links each ticket only to the previous one.
-- **Linking does not change how work is done** (read). Three linked tickets
-  still have three deadlines and can have three owners. Routing gives a bonus
-  to the existing owner (section 8), but it is only 15% of the score and can
-  lose to region or load.
+- **Linking only partly changes how work is done** (read). Three linked tickets
+  still have three deadlines. Owners are now kept together: routing gives a new
+  ticket to whoever owns an active ticket on the same booking (section 8), and
+  email intake adds a same-issue email to the open ticket instead of opening
+  another (section 10). Tickets raised in the portal still open their own row.
+- **A hand-made link still joins two cases** (read). "Link manually" is an
+  explicit statement that two tickets are the same case, so it is followed,
+  and it pulls in both bookings. That is intended, but there is no undo yet.
 - **Same-intent suggestions are noisy** (read). "Same agency, same intent, last
   14 days" is not "same problem". A busy agency with 40 refund tickets a week
   gets 3 random refund suggestions on every new one.
@@ -394,8 +409,15 @@ score = 0.35 x region match + 0.25 x priority skill + 0.25 x (1 - load/capacity)
       + 0.15 x already owns a linked ticket
 ```
 
-The highest score wins. The full breakdown is saved on the timeline, so anyone
-can see why. A lead can change the weights on the Routing page and preview the
+The highest score wins, with one rule above it: **same booking, same owner**. If
+an eligible agent already owns an active ticket in the case, they get the new
+ticket whatever the scores say, so one guest's problem is not split across
+people. Owners of the same TBOH come before owners of other bookings joined to
+the case by a confirmed link. When no such owner is on shift and under
+capacity, the score decides. The owner weight still rewards owners of closed
+linked tickets. The reason starts with "Keeps the booking with its owner" when
+the rule applied. The full breakdown is saved on the timeline, so anyone can
+see why. A lead can change the weights on the Routing page and preview the
 effect before saving.
 
 New in this branch: routing locks the agent rows before counting their load, so
@@ -408,6 +430,9 @@ routing waits.
 - **Every routing now waits for the one before it** (read, from the fix). This
   is correct, and each routing takes milliseconds, so it's fine at TBO desk
   scale. At thousands of tickets a minute it would become a queue.
+- **The owner rule ignores skill and region** (read). A P1 on a booking whose
+  owner has no P1 skill still goes to that owner. This keeps the conversation
+  in one place, but a lead may want the rule to respect the P1 skill.
 - **Skill is yes or no** (read). An agent either has "P1" in their skills or
   not. There is no notion of language, product (hotel versus flights) or
   supplier expertise.
@@ -474,7 +499,14 @@ replies on existing tickets.
 3. **Reply or new**: `[OpsDesk #1234]` in the subject, or a reply to an email we
    already received, adds a comment to that ticket. This only happens if the
    ticket belongs to the sender's agency.
-4. **New ticket**: the TBOH is pulled from the text. Quoted history and
+4. **Same booking, same issue**: a fresh email (not a reply) that names one of
+   the agency's bookings is classified first. If an active ticket on that
+   booking has the same intent, the email is added to it as an agency reply
+   instead of opening another ticket, and urgent wording raises that ticket's
+   priority (never lowers it). This is skipped while auto-linking or intent
+   auto-classification is paused, and when the model's confidence is below the
+   auto-apply threshold.
+5. **New ticket**: the TBOH is pulled from the text. Quoted history and
    signatures are removed. Words like "urgent" or "stranded" raise priority to
    P2. The pipeline then runs as usual.
 
@@ -492,7 +524,9 @@ The provider webhook checks a shared secret with a constant-time comparison.
   address itself are skipped, so two auto-responders cannot loop. A message is
   marked read only after intake commits it; if it fails three times it is
   marked read and flagged in the mailbox for a person.
-- **Provider webhook** `POST /api/inbound/email`, and the Inbox simulator.
+- **Provider webhook** `POST /api/inbound/email`, and the Inbox test email
+  sender. The sender (and its endpoint, `/api/inbox/simulate`) exists only
+  while `demo_mode` is on, so real agents never see a fake-mail form.
 
 **Weak spots.**
 
@@ -509,6 +543,10 @@ The provider webhook checks a shared secret with a constant-time comparison.
 - **One mailbox, one API process** (read). Two API replicas would both poll the
   same mailbox. Message-ID dedupe stops double tickets, but the work is done
   twice. Run the poller in one process, or take a Postgres advisory lock per tick.
+- **Merging trusts the classifier** (read). If the model labels a new
+  problem with the same intent as an open ticket on that booking, the email
+  joins that ticket instead of opening its own. It stays visible as an agency
+  reply, but an agent has to split it out by hand if it was really separate.
 - **Attachments are named, not stored** (read). Agents see `[Attachments:
   voucher.pdf]` but cannot open the file from OpsDesk.
 
