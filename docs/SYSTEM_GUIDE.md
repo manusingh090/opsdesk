@@ -302,10 +302,11 @@ by following links (`case_ticket_ids`).
 - **Every ticket links to every other, not into one case** (read). Ten contacts
   on one booking make 45 link rows. The live code and the seeded history also
   behave differently: history links each ticket only to the previous one.
-- **Linking does not change how work is done** (read). Three linked tickets
-  still have three deadlines and can have three owners. Routing gives a bonus
-  to the existing owner (section 8), but it is only 15% of the score and can
-  lose to region or load.
+- **Linking only partly changes how work is done** (read). Three linked tickets
+  still have three deadlines. Owners are now kept together: routing gives a new
+  ticket to whoever owns an active ticket on the same booking (section 8), and
+  email intake adds a same-issue email to the open ticket instead of opening
+  another (section 10). Tickets raised in the portal still open their own row.
 - **Same-intent suggestions are noisy** (read). "Same agency, same intent, last
   14 days" is not "same problem". A busy agency with 40 refund tickets a week
   gets 3 random refund suggestions on every new one.
@@ -394,8 +395,15 @@ score = 0.35 x region match + 0.25 x priority skill + 0.25 x (1 - load/capacity)
       + 0.15 x already owns a linked ticket
 ```
 
-The highest score wins. The full breakdown is saved on the timeline, so anyone
-can see why. A lead can change the weights on the Routing page and preview the
+The highest score wins, with one rule above it: **same booking, same owner**. If
+an eligible agent already owns an active ticket in the case, they get the new
+ticket whatever the scores say, so one guest's problem is not split across
+people. Owners of the same TBOH come before owners of other bookings joined to
+the case by a confirmed link. When no such owner is on shift and under
+capacity, the score decides. The owner weight still rewards owners of closed
+linked tickets. The reason starts with "Keeps the booking with its owner" when
+the rule applied. The full breakdown is saved on the timeline, so anyone can
+see why. A lead can change the weights on the Routing page and preview the
 effect before saving.
 
 New in this branch: routing locks the agent rows before counting their load, so
@@ -408,6 +416,9 @@ routing waits.
 - **Every routing now waits for the one before it** (read, from the fix). This
   is correct, and each routing takes milliseconds, so it's fine at TBO desk
   scale. At thousands of tickets a minute it would become a queue.
+- **The owner rule ignores skill and region** (read). A P1 on a booking whose
+  owner has no P1 skill still goes to that owner. This keeps the conversation
+  in one place, but a lead may want the rule to respect the P1 skill.
 - **Skill is yes or no** (read). An agent either has "P1" in their skills or
   not. There is no notion of language, product (hotel versus flights) or
   supplier expertise.
