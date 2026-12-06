@@ -161,9 +161,14 @@ export default function NewTicketPage() {
                 <option key={p}>{p}</option>
               ))}
             </select>
-            {!staff && <span className="muted small">Becomes P1 automatically within 24h of check-in or the cancellation date.</span>}
           </label>
         </div>
+        {!staff && (
+          <div className="muted small">
+            Agencies choose P2 to P4. A ticket becomes P1 automatically within 24 hours of check-in or the last
+            cancellation date.
+          </div>
+        )}
         {suggestion && !intent && (
           <div className="muted small">
             Looks like <strong>{suggestion.label}</strong> ({Math.round(suggestion.confidence * 100)}% confident).
