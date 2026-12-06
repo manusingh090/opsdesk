@@ -22,3 +22,10 @@ def test_tboh_extraction_prefers_explicit_reference():
 def test_urgent_wording_raises_priority():
     assert priority_for("URGENT: guest at reception", "") == "P2"
     assert priority_for("Invoice copy", "please send when you can") == "P3"
+
+
+def test_public_mail_domains_never_match_by_domain():
+    from app.services.intake import PUBLIC_DOMAINS
+
+    assert {"gmail.com", "outlook.com", "yahoo.com"} <= PUBLIC_DOMAINS
+    assert "skyline.demo" not in PUBLIC_DOMAINS

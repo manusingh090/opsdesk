@@ -33,7 +33,25 @@ class Settings(BaseSettings):
     sla_sweep_seconds: int = 30
     # Shared secret the mail provider sends with inbound emails; empty disables the webhook.
     inbound_secret: str = ""
+    # IMAP support mailbox the poller reads complaint emails from; empty host disables the poller.
+    imap_host: str = ""
+    imap_port: int = 993
+    imap_ssl: bool = True  # False: plain connection upgraded with STARTTLS (never unencrypted)
+    imap_user: str = ""
+    imap_password: str = ""
+    imap_folder: str = "INBOX"
+    imap_poll_seconds: int = Field(30, ge=5)
+    # Other addresses of the support desk (comma-separated); mail from them is never turned into tickets.
+    imap_own_addresses: str = ""
     cors_origins: str = "http://localhost:5173,http://localhost:8080"
+
+    @property
+    def support_addresses(self) -> list[str]:
+        return [a.strip() for a in self.imap_own_addresses.split(",") if a.strip()]
+
+    @property
+    def imap_enabled(self) -> bool:
+        return bool(self.imap_host and self.imap_user and self.imap_password)
 
     @property
     def cors_origin_list(self) -> list[str]:

@@ -43,6 +43,12 @@ URGENT_RE = re.compile(
 )
 QUOTE_HEADER_RE = re.compile(r"^\s*On .{3,200} wrote:\s*$", re.IGNORECASE)
 MAX_BODY = 5000
+# Mailbox providers anyone can sign up to: a contact on one of these never vouches for the whole domain.
+PUBLIC_DOMAINS = frozenset({
+    "gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "msn.com", "yahoo.com",
+    "yahoo.co.in", "yahoo.co.uk", "ymail.com", "icloud.com", "me.com", "mac.com", "aol.com", "proton.me",
+    "protonmail.com", "zoho.com", "gmx.com", "gmx.net", "mail.com", "yandex.com", "rediffmail.com",
+})
 
 
 @dataclass(frozen=True)
@@ -98,6 +104,8 @@ def _sender(db: Session, email: str) -> tuple[Agency | None, User | None, str]:
     if user is not None:
         return db.get(Agency, user.agency_id), user, "known agency contact"
     domain = email.rsplit("@", 1)[-1]
+    if domain in PUBLIC_DOMAINS:  # only exact contacts count on public mail domains
+        return None, None, "sender not recognised"
     agency_ids = {
         u.agency_id
         for u in db.scalars(
