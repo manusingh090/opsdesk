@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Link, useOutletContext, useParams } from "react-router-dom";
 import { useApi } from "../api";
 import { useAuth } from "../auth";
 import { useLiveReload, usePollMs } from "../live";
 import { Empty, ErrorBox, Loading, PriorityPill, SlaBadge, StatusPill, ago, useNow } from "../components/ui";
+import { groupByBooking } from "../queueGroups";
 import type { Meta, TicketSummary } from "../types";
 
 const TITLES: Record<string, { title: string; hint: string }> = {
@@ -50,6 +51,66 @@ export default function QueuePage() {
     ? { title: `${user?.agency_name ?? "Our"} tickets`, hint: "Every ticket raised by your agency." }
     : TITLES[view] ?? TITLES.open;
   const filtered = region || intent || priority || debouncedQ;
+  const groups = page.data ? groupByBooking(page.data.items) : [];
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const toggle = (key: string) =>
+    setOpen((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+
+  function row(t: TicketSummary, more: { count: number; open: boolean; toggle: () => void } | null, child = false) {
+    return (
+              <tr key={t.id} className={child ? "queue-child" : undefined}>
+                <td className="mono">
+                  <Link to={`/tickets/${t.id}`}>#{t.id}</Link>
+                </td>
+                <td>
+                  <Link to={`/tickets/${t.id}`} className="ticket-title">
+                    {t.title}
+                  </Link>
+                  {t.channel === "email" && (
+                    <span className="muted small" title="Arrived by email">
+                      {" "}
+                      ✉
+                    </span>
+                  )}
+                  {more && (
+                    <button
+                      type="button"
+                      className="group-toggle"
+                      aria-expanded={more.open}
+                      onClick={more.toggle}
+                      title="Other active tickets from this agency on the same booking"
+                    >
+                      {more.open ? `Hide ${more.count}` : `+${more.count} on this booking`}
+                    </button>
+                  )}
+                  <div className="muted small">{ago(t.created_at, now)}</div>
+                </td>
+                {!isRequester && (
+                  <td>
+                    {t.agency_name}
+                    <div className="muted small">{t.region}</div>
+                  </td>
+                )}
+                <td className="mono">{t.tboh ?? "—"}</td>
+                <td>{t.intent_label ?? "—"}</td>
+                <td>
+                  <PriorityPill p={t.priority} />
+                </td>
+                <td>
+                  <SlaBadge sla={t.sla} createdAt={t.created_at} status={t.status} now={now} />
+                </td>
+                <td>
+                  <StatusPill s={t.status} />
+                </td>
+                <td>{t.assignee_name ?? <span className="muted">Unassigned</span>}</td>
+              </tr>
+    );
+  }
 
   return (
     <div className="page">
@@ -117,42 +178,11 @@ export default function QueuePage() {
             </tr>
           </thead>
           <tbody>
-            {page.data.items.map((t) => (
-              <tr key={t.id}>
-                <td className="mono">
-                  <Link to={`/tickets/${t.id}`}>#{t.id}</Link>
-                </td>
-                <td>
-                  <Link to={`/tickets/${t.id}`} className="ticket-title">
-                    {t.title}
-                  </Link>
-                  {t.channel === "email" && (
-                    <span className="muted small" title="Arrived by email">
-                      {" "}
-                      ✉
-                    </span>
-                  )}
-                  <div className="muted small">{ago(t.created_at, now)}</div>
-                </td>
-                {!isRequester && (
-                  <td>
-                    {t.agency_name}
-                    <div className="muted small">{t.region}</div>
-                  </td>
-                )}
-                <td className="mono">{t.tboh ?? "—"}</td>
-                <td>{t.intent_label ?? "—"}</td>
-                <td>
-                  <PriorityPill p={t.priority} />
-                </td>
-                <td>
-                  <SlaBadge sla={t.sla} createdAt={t.created_at} status={t.status} now={now} />
-                </td>
-                <td>
-                  <StatusPill s={t.status} />
-                </td>
-                <td>{t.assignee_name ?? <span className="muted">Unassigned</span>}</td>
-              </tr>
+            {groups.map((g) => (
+              <Fragment key={g.key}>
+                {row(g.lead, g.rest.length > 0 ? { count: g.rest.length, open: open.has(g.key), toggle: () => toggle(g.key) } : null)}
+                {open.has(g.key) && g.rest.map((t) => row(t, null, true))}
+              </Fragment>
             ))}
           </tbody>
         </table>

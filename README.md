@@ -97,6 +97,7 @@ Demo script: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md). How the system works in
 | P6 | Live updates: queues, tickets, counts and the team page refresh within about a second of any change, over WebSocket (Postgres LISTEN/NOTIFY); polling every 60s as a fallback | ✅ |
 | P6 | Idempotent writes: `Idempotency-Key` on ticket create, replies and side-conversation messages; retries and double-clicks act once | ✅ |
 | Pilot | Pilot gate page: repeat contacts linked into one case, median time to owner, SLA breach rate vs baseline, each with an 8-period trend and a go/hold verdict; targets and baseline editable by the lead | ✅ |
+| Queues | One row per booking: active tickets from one agency on the same TBOH collapse under the most urgent one, with a "+N on this booking" toggle to show the rest | ✅ |
 | Intake | Email intake: emails to the support mailbox become tickets (TBOH pulled from the text, quotes and signatures stripped, urgent wording raises priority) or replies on the right ticket (`[OpsDesk #id]` or In-Reply-To); a fresh email on the same booking and issue as an open ticket joins that ticket instead of opening a duplicate | ✅ |
 | Intake | Same email delivered twice is recorded once (unique Message-ID); unknown senders wait in the Inbox for an agent to place; replies never cross agencies | ✅ |
 | Intake | Provider webhook `POST /api/inbound/email` (shared secret) plus an Inbox page with a simulator for the demo | ✅ |

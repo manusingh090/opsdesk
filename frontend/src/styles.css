@@ -122,6 +122,10 @@ table.queue { width: 100%; border-collapse: separate; border-spacing: 0; backgro
 .queue td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
 .queue tr:last-child td { border-bottom: 0; }
 .queue tr:hover td { background: #fafbfc; }
+.group-toggle { margin-left: 8px; border: 1px solid var(--line); background: var(--blue-soft); color: var(--blue); border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 600; cursor: pointer; }
+.group-toggle:hover { border-color: var(--blue); }
+.queue tr.queue-child td { background: #fafbfc; font-size: 13px; }
+.queue tr.queue-child td:first-child { border-left: 3px solid var(--blue-soft); }
 .ticket-title { color: var(--ink); font-weight: 500; }
 .load { width: 80px; height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-bottom: 2px; }
 .load-bar { height: 100%; background: var(--ink-2); }
