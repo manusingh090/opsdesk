@@ -474,7 +474,14 @@ replies on existing tickets.
 3. **Reply or new**: `[OpsDesk #1234]` in the subject, or a reply to an email we
    already received, adds a comment to that ticket. This only happens if the
    ticket belongs to the sender's agency.
-4. **New ticket**: the TBOH is pulled from the text. Quoted history and
+4. **Same booking, same issue**: a fresh email (not a reply) that names one of
+   the agency's bookings is classified first. If an active ticket on that
+   booking has the same intent, the email is added to it as an agency reply
+   instead of opening another ticket, and urgent wording raises that ticket's
+   priority (never lowers it). This is skipped while auto-linking or intent
+   auto-classification is paused, and when the model's confidence is below the
+   auto-apply threshold.
+5. **New ticket**: the TBOH is pulled from the text. Quoted history and
    signatures are removed. Words like "urgent" or "stranded" raise priority to
    P2. The pipeline then runs as usual.
 
@@ -509,6 +516,10 @@ The provider webhook checks a shared secret with a constant-time comparison.
 - **One mailbox, one API process** (read). Two API replicas would both poll the
   same mailbox. Message-ID dedupe stops double tickets, but the work is done
   twice. Run the poller in one process, or take a Postgres advisory lock per tick.
+- **Merging trusts the classifier** (read). If the model labels a new
+  problem with the same intent as an open ticket on that booking, the email
+  joins that ticket instead of opening its own. It stays visible as an agency
+  reply, but an agent has to split it out by hand if it was really separate.
 - **Attachments are named, not stored** (read). Agents see `[Attachments:
   voucher.pdf]` but cannot open the file from OpsDesk.
 

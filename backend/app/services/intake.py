@@ -11,7 +11,12 @@ the Inbox simulator). For each email:
 3. Threading: a reply ("[OpsDesk #1234]" in the subject, or In-Reply-To an email
    we already took in) is added to that ticket as an agency reply, but only if the
    ticket belongs to the sender's agency.
-4. Otherwise a new ticket: the TBOH is pulled from the text and must belong to the
+4. Same booking, same issue: a fresh email (not a reply) that names one of the
+   agency's bookings and is classified with the same intent as a ticket still open
+   on that booking is added to that ticket instead of opening another one. A more
+   urgent email raises the ticket's priority. Skipped while auto-linking or intent
+   auto-classification is paused, or when the model is unsure of the intent.
+5. Otherwise a new ticket: the TBOH is pulled from the text and must belong to the
    sender's agency; quoted text and signatures are stripped; urgent wording raises
    the priority. The usual pipeline then classifies, links, sets the travel clock
    and routes (each step respecting its kill switch).
@@ -29,8 +34,9 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from ..db import SYSTEM, session_for, utcnow
-from ..models import Agency, Booking, Comment, InboundEmail, Ticket, User
+from ..models import ACTIVE_STATUSES, Agency, Booking, Comment, InboundEmail, Ticket, User
 from . import automations, linkage, pipeline
+from . import intent as intent_svc
 from .ticket_factory import new_ticket
 from .timeline import add_event
 
@@ -128,6 +134,54 @@ def _thread_target(db: Session, row: InboundEmail, agency: Agency) -> Ticket | N
     return t if t is not None and t.agency_id == agency.id else None  # never thread across agencies
 
 
+def _booking_for(db: Session, row: InboundEmail, agency: Agency) -> Booking | None:
+    for ref in tboh_candidates(row.subject, row.body):
+        b = db.get(Booking, ref)
+        if b is not None and b.agency_id == agency.id:  # only the sender's own bookings
+            return b
+    return None
+
+
+def _same_issue_target(db: Session, row: InboundEmail, agency: Agency) -> Ticket | None:
+    """An open ticket on the same booking with the same intent, if the email clearly matches one."""
+    if not (automations.is_enabled(db, "auto_link") and automations.is_enabled(db, "auto_classify")):
+        return None
+    booking = _booking_for(db, row, agency)
+    if booking is None:
+        return None
+    top = intent_svc.suggest(f"{clean_subject(row.subject)}\n{row.body}")[0]
+    if top.confidence < intent_svc.AUTO_APPLY_THRESHOLD:
+        return None
+    # Two emails on one booking arriving together (webhook and IMAP poller) must not both miss each other.
+    db.execute(select(func.pg_advisory_xact_lock(func.hashtext(f"intake:{agency.id}:{booking.tboh}"))))
+    return db.scalar(
+        select(Ticket)
+        .where(
+            Ticket.agency_id == agency.id,
+            Ticket.tboh == booking.tboh,
+            Ticket.intent == top.intent,
+            Ticket.status.in_(ACTIVE_STATUSES),
+        )
+        .order_by(Ticket.created_at.desc(), Ticket.id.desc())
+        .limit(1)
+        .with_for_update()
+    )
+
+
+def _raise_priority(db: Session, row: InboundEmail, t: Ticket, who: str) -> str:
+    wanted = priority_for(row.subject, row.body)
+    if wanted >= t.priority:  # "P1" < "P2": only ever raise
+        return ""
+    old, t.priority = t.priority, wanted
+    deadline = pipeline.apply_deadline(t)
+    add_event(
+        db, t, "priority",
+        f"Urgent follow-up email; priority {old} → {t.priority}, SLA now due {deadline.due_at:%d %b %H:%M} UTC ({deadline.basis})",
+        actor_label=who,
+    )
+    return f"; priority raised {old} → {t.priority}"
+
+
 def _append(db: Session, row: InboundEmail, t: Ticket, who: str, requester: User | None) -> str:
     if t.status == "closed":  # a closed case stays closed: open a follow-up linked to it
         follow = _create(db, row, db.get(Agency, t.agency_id), who, requester, title=f"Follow-up: {t.title}")
@@ -152,12 +206,7 @@ def _append(db: Session, row: InboundEmail, t: Ticket, who: str, requester: User
 
 
 def _create(db: Session, row: InboundEmail, agency: Agency, who: str, requester: User | None, title: str | None = None) -> Ticket:
-    booking = None
-    for ref in tboh_candidates(row.subject, row.body):
-        b = db.get(Booking, ref)
-        if b is not None and b.agency_id == agency.id:  # only the sender's own bookings
-            booking = b
-            break
+    booking = _booking_for(db, row, agency)
     subject = clean_subject(row.subject)
     t = new_ticket(
         db,
@@ -188,6 +237,12 @@ def _handle(db: Session, row: InboundEmail) -> None:
     target = _thread_target(db, row, agency)
     if target is not None:
         row.status, row.note = "appended", f"Reply from {matched_by}: " + _append(db, row, target, who, requester)
+        return
+    same = _same_issue_target(db, row, agency)
+    if same is not None:
+        note = _append(db, row, same, who, requester) + _raise_priority(db, row, same, who)
+        row.status = "appended"
+        row.note = f"Same booking and issue as open #{same.id} ({matched_by}): {note}"
         return
     t = _create(db, row, agency, who, requester)
     row.status = "ticket_created"

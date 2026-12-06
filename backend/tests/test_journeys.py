@@ -490,14 +490,15 @@ def test_email_creates_ticket_dedupes_and_threads_replies():
     mid = f"<{uuid.uuid4()}@mail.skyline.demo>"
     email = {
         "message_id": mid, "from_email": "ops@skyline.demo", "from_name": "Farah",
-        "subject": "Refund pending for TBOH 4471950", "body": "Hello,\nThe refund is still pending.\n-- \nFarah",
+        "subject": "Late checkout for TBOH 4472610",
+        "body": "Hello,\nPlease arrange a late checkout till 4 pm for our guest.\n-- \nFarah",
     }
     first = httpx.post(f"{API}/api/inbound/email", json=email, headers={"X-Inbound-Secret": _inbound_secret()}).json()
     assert first["status"] == "ticket_created" and first["ticket_id"]
     t = agent.get(f"/api/tickets/{first['ticket_id']}").json()
-    assert t["channel"] == "email" and t["tboh"] == "4471950" and t["requester_name"].startswith("Farah")
-    assert t["description"] == "Hello,\nThe refund is still pending."  # signature stripped
-    assert t["intent"] == "refund_delay"
+    assert t["channel"] == "email" and t["tboh"] == "4472610" and t["requester_name"].startswith("Farah")
+    assert t["description"] == "Hello,\nPlease arrange a late checkout till 4 pm for our guest."  # signature stripped
+    assert t["intent"] == "special_request"  # the booking's open ticket is a different issue, so a new ticket
 
     # The provider retries the same email: recorded once, no second ticket.
     again = agent.post("/api/inbox/simulate", json=email).json()
@@ -512,6 +513,49 @@ def test_email_creates_ticket_dedupes_and_threads_replies():
     # Another agency can't append to Skyline's ticket by quoting its number.
     sneaky = agent.post("/api/inbox/simulate", json={"from_email": "desk@globetrek.demo", "subject": f"[OpsDesk #{first['ticket_id']}] hello", "body": "hi"}).json()
     assert sneaky["status"] == "ticket_created" and sneaky["ticket_id"] != first["ticket_id"]
+
+    # Resolve what this test opened, so a rerun starts clean and the queues stay free of test tickets.
+    lead = client("lead@opsdesk.demo")
+    for tid in (first["ticket_id"], sneaky["ticket_id"]):
+        assert lead.patch(f"/api/tickets/{tid}", json={"status": "resolved"}).status_code == 200
+
+
+def test_fresh_email_on_same_booking_and_issue_joins_the_open_ticket():
+    agent = client("agent03@opsdesk.demo")
+    lead = client("lead@opsdesk.demo")
+
+    def booking_tickets() -> list[dict]:
+        return lead.get("/api/tickets", params={"view": "all", "tboh": "4471950", "limit": 500}).json()["items"]
+
+    def send(subject: str, body: str) -> dict:
+        return agent.post("/api/inbox/simulate", json={"from_email": "ops@skyline.demo", "from_name": "Farah", "subject": subject, "body": body}).json()
+
+    first = send("Refund for TBOH 4471950 still pending", "The refund has still not been credited.")
+    target = first["ticket_id"]
+    before = len(booking_tickets())
+
+    # A new email (not a reply) about the same booking and the same issue: no new ticket.
+    urgent = send("URGENT refund for TBOH 4471950", "Customer escalating, refund still not received.")
+    assert urgent["status"] == "appended" and urgent["ticket_id"] == target, urgent
+    assert len(booking_tickets()) == before
+    t = agent.get(f"/api/tickets/{target}").json()
+    assert t["intent"] == "refund_delay" and t["status"] in ("new", "open", "pending", "escalated")
+    assert any(c["body"].startswith("Customer escalating") and c["visibility"] == "external" for c in t["comments"])
+    assert t["priority"] in ("P1", "P2")  # urgent wording raised it from P3 (or it was already higher)
+
+    # Same booking, different issue: still its own ticket.
+    other = send("Change guest name on TBOH 4471950", "Please correct the spelling of the lead guest name.")
+    assert other["status"] == "ticket_created" and other["ticket_id"] != target
+    assert lead.patch(f"/api/tickets/{other['ticket_id']}", json={"status": "resolved"}).status_code == 200
+
+    # While auto-linking is paused, emails are not merged.
+    try:
+        _switch(lead, "auto_link", False)
+        paused = send("Refund for TBOH 4471950", "Still waiting on the refund.")
+        assert paused["status"] == "ticket_created" and paused["ticket_id"] != target
+    finally:
+        _switch(lead, "auto_link", True)
+    assert lead.patch(f"/api/tickets/{paused['ticket_id']}", json={"status": "resolved"}).status_code == 200
 
 
 def test_email_unknown_sender_paused_intake_and_webhook_auth():
