@@ -59,8 +59,7 @@ p { margin: 0 0 8px; }
 .brand-mark { width: 28px; height: 28px; border-radius: 8px; background: var(--teal); color: #fff; display: grid; place-items: center; flex: none; }
 .brand-name { font-size: 14px; font-weight: 600; color: var(--ink); letter-spacing: -.01em; line-height: 1.2; }
 .brand-sub { font-size: 11px; color: var(--muted); }
-.brand-dark { color: var(--ink); padding: 0 0 6px; font-size: 26px; font-weight: 700; }
-.brand-dark span { color: var(--teal); }
+.login-brand { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 700; letter-spacing: -.01em; color: var(--ink); margin-bottom: 8px; }
 .jump { margin: 0 12px 12px; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--faint); box-shadow: var(--shadow); }
 .jump:focus-within { border-color: var(--teal); box-shadow: 0 0 0 3px #14b8a633; }
 .jump input { border: 0; padding: 6px 0; font-size: 12px; background: transparent; outline: none; min-width: 0; }
