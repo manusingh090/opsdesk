@@ -49,6 +49,14 @@ p { margin: 0 0 8px; }
 .nav { display: flex; justify-content: space-between; align-items: center; color: #cbd5e1; padding: 8px 10px; border-radius: 8px; }
 .nav:hover { background: var(--navy-2); text-decoration: none; }
 .nav.active { background: var(--navy-2); color: #fff; box-shadow: inset 3px 0 0 var(--amber); }
+.nav-group { margin-top: 10px; border-top: 1px solid #ffffff1a; padding-top: 8px; }
+.nav-group > summary { list-style: none; cursor: pointer; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: #94a3b8; }
+.nav-group > summary::-webkit-details-marker { display: none; }
+.nav-group > summary::after { content: "Show"; text-transform: none; letter-spacing: 0; }
+.nav-group[open] > summary::after { content: "Hide"; }
+.nav-group > .nav { padding-left: 18px; }
+.check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap; }
+.filters .check input { width: auto; margin: 0; }
 .count { background: #ffffff1a; color: inherit; border-radius: 999px; padding: 1px 8px; font-size: 12px; }
 .card .count { background: var(--line); }
 .count-warn { background: var(--amber); color: var(--navy); font-weight: 600; }

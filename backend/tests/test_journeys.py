@@ -579,3 +579,12 @@ def test_email_unknown_sender_paused_intake_and_webhook_auth():
 
     assert httpx.post(f"{API}/api/inbound/email", json={"from_email": "a@b.example", "body": "x"}, headers={"X-Inbound-Secret": "wrong"}).status_code == 401
     assert client("ops@skyline.demo").post("/api/inbox/simulate", json={"from_email": "a@b.example", "body": "x"}).status_code == 403
+
+
+def test_active_only_keeps_history_out_of_the_list():
+    for who, view in (("lead@opsdesk.demo", "all"), ("ops@skyline.demo", "all")):
+        c = client(who)
+        everything = c.get("/api/tickets", params={"view": view, "limit": 500}).json()
+        active = c.get("/api/tickets", params={"view": view, "active_only": "true", "limit": 500}).json()
+        assert active["total"] < everything["total"]
+        assert active["items"] and all(t["status"] in ("new", "open", "pending", "escalated") for t in active["items"])

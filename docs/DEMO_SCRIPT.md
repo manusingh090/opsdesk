@@ -71,7 +71,7 @@ Reseed (or set Priya back to available) before running Journey A again.
 
 **Say:** "Agencies tell us what's broken every day. Today those signals are trapped in tickets, AI help costs extra, and exports stop at about 3,000 rows."
 
-1. Sign in as **Sara Kapoor (Ops Lead)** (`lead@opsdesk.demo`). Open **Insights**.
+1. Sign in as **Sara Kapoor (Ops Lead)** (`lead@opsdesk.demo`). Open **Admin → Insights** in the sidebar.
    - KPI row: tickets this week vs last week, repeat contacts, SLA missed, median time to resolve.
    - Top row: **Inventory / rate mismatch ▲ Rising, +97%**. Hover the sparkline to see the weekly jump.
 2. **Details** on that row: the mined phrases (*"portal differs", "room shown available", "says sold"*) and the latest tickets. "No LLM and no add-on: phrases come from the ticket text itself."

@@ -33,7 +33,14 @@ export default function QueuePage() {
     return () => window.clearTimeout(id);
   }, [q]);
 
-  const params = new URLSearchParams({ view, limit: "200" });
+  // "All open" and "All tickets" are one list with a switch: history stays out of the way unless asked for.
+  const historyView = view === "open" || view === "all" || user?.role === "requester";
+  const [includeDone, setIncludeDone] = useState(view === "all" && user?.role !== "requester");
+  useEffect(() => setIncludeDone(view === "all" && user?.role !== "requester"), [view, user?.role]);
+  const listView = historyView ? (includeDone ? "all" : "open") : view;
+
+  const params = new URLSearchParams({ view: listView, limit: "200" });
+  if (historyView && !includeDone) params.set("active_only", "true");
   if (region) params.set("region", region);
   if (intent) params.set("intent", intent);
   if (priority) params.set("priority", priority);
@@ -49,7 +56,7 @@ export default function QueuePage() {
   const isRequester = user?.role === "requester";
   const heading = isRequester
     ? { title: `${user?.agency_name ?? "Our"} tickets`, hint: "Every ticket raised by your agency." }
-    : TITLES[view] ?? TITLES.open;
+    : TITLES[listView] ?? TITLES.open;
   const filtered = region || intent || priority || debouncedQ;
   const groups = page.data ? groupByBooking(page.data.items) : [];
   const [open, setOpen] = useState<Set<string>>(new Set());
@@ -145,6 +152,11 @@ export default function QueuePage() {
             <option key={p}>{p}</option>
           ))}
         </select>
+        {historyView && (
+          <label className="check small">
+            <input type="checkbox" checked={includeDone} onChange={(e) => setIncludeDone(e.target.checked)} /> Include resolved and closed
+          </label>
+        )}
         {page.data && <span className="muted small">{page.data.total} tickets</span>}
       </div>
 
@@ -152,7 +164,7 @@ export default function QueuePage() {
       {page.error && <ErrorBox message={page.error} onRetry={page.reload} />}
       {page.data && page.data.items.length === 0 && (
         <Empty title={filtered ? "No tickets match these filters" : "Nothing here right now"}>
-          {filtered ? "Clear a filter to see more." : view === "triage" ? "Every ticket has an owner." : null}
+          {filtered ? "Clear a filter to see more." : listView === "triage" ? "Every ticket has an owner." : null}
         </Empty>
       )}
       {page.data && page.data.items.length > 0 && (
