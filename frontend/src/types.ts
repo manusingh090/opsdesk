@@ -164,7 +164,7 @@ export interface Insights {
   themes: InsightTheme[];
   needs_review: {
     count: number;
-    samples: { id: number; title: string; agency: string; created_at: string; intent_label: string; confidence: number }[];
+    samples: { id: number; title: string; agency: string; created_at: string; intent_label: string | null; confidence: number | null }[];
   };
 }
 

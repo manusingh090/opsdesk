@@ -1,7 +1,8 @@
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useApi } from "../api";
 import { useAuth } from "../auth";
 import { useLive, useLiveReload, usePollMs } from "../live";
+import PageErrorBoundary from "./PageErrorBoundary";
 import type { Automations, Role } from "../types";
 
 interface NavItem {
@@ -62,6 +63,7 @@ const ROLE_LABEL: Record<Role, string> = {
 
 export default function Layout() {
   const { user, logout } = useAuth();
+  const location = useLocation();
   const stats = useApi<Record<string, number>>("/stats", usePollMs());
   const { connected } = useLive();
   useLiveReload(stats.reload, (ev) => ev.type === "ticket" || ev.type === "inbox");
@@ -109,7 +111,9 @@ export default function Layout() {
         </div>
       </aside>
       <main className="main">
-        <Outlet context={{ reloadStats: stats.reload, paused: paused.map((a) => a.key) }} />
+        <PageErrorBoundary key={location.pathname}>
+          <Outlet context={{ reloadStats: stats.reload, paused: paused.map((a) => a.key) }} />
+        </PageErrorBoundary>
       </main>
     </div>
   );
