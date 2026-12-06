@@ -472,15 +472,16 @@ def _switch(lead, key: str, enabled: bool, reason: str = "e2e test"):
 def test_kill_switch_pauses_routing_linking_and_classification():
     lead = client("lead@opsdesk.demo")
     sky = client("ops@skyline.demo")
+    (tboh,) = _quiet_bookings()  # has one closed ticket, so a same-booking match exists
     try:
         _switch(lead, "auto_route", False, "Routing weights under review")
         _switch(lead, "auto_link", False, "Bad booking import")
         _switch(lead, "auto_classify", False, "Model check")
-        t = sky.post("/api/tickets", json={"title": "Refund still missing", "description": "Refund for the cancelled stay", "tboh": "4471882", "priority": "P2"}).json()
+        t = sky.post("/api/tickets", json={"title": "Refund still missing", "description": "Refund for the cancelled stay", "tboh": tboh, "priority": "P2"}).json()
         agent = client("agent07@opsdesk.demo")
         d = agent.get(f"/api/tickets/{t['id']}").json()
         assert d["assignee_id"] is None and d["status"] == "new"  # waits in triage
-        assert d["case"] == [] and any(s["reason"].startswith("Same TBOH 4471882") for s in d["suggested_links"])
+        assert d["case"] == [] and any(s["reason"].startswith(f"Same TBOH {tboh}") for s in d["suggested_links"])
         assert d["intent"] is None and d["intent_source"] == "auto_low"
         paused = [e["summary"] for e in d["timeline"] if e["kind"] == "paused"]
         assert len(paused) == 3
@@ -494,6 +495,7 @@ def test_kill_switch_pauses_routing_linking_and_classification():
         for key in ("auto_route", "auto_link", "auto_classify"):
             _switch(lead, key, True, "Back on after test")
     assert client("agent07@opsdesk.demo").post(f"/api/tickets/{t['id']}/reroute").json()["assignee_id"] is not None
+    _resolve(t["id"])
 
 
 def test_kill_switch_permissions():

@@ -6,7 +6,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from .auth import Principal
-from .models import Comment, Ticket, TicketLink, TimelineEvent
+from .models import ACTIVE_STATUSES, Comment, Ticket, TicketLink, TimelineEvent
 from .schemas import (
     CommentOut,
     EventOut,
@@ -134,10 +134,18 @@ def detail(db: Session, p: Principal, t: Ticket, now: datetime) -> TicketDetail:
                 select(Ticket).options(selectinload(Ticket.assignee)).where(Ticket.id.in_(other_ids))
             )
         }
-        for lk in links:
+        # Same-booking suggestions (auto-linking paused) always show. Same-intent ones pile up as
+        # later tickets suggest themselves back to this one, so show only open ones, newest first.
+        same_intent = 0
+        for lk in sorted(links, key=lambda lk: lk.id, reverse=True):
             other = others.get(lk.b_id if lk.a_id == t.id else lk.a_id)
-            if other is not None:
-                suggestions.append(SuggestedLink(link_id=lk.id, ticket=_linked(other), reason=lk.reason))
+            if other is None:
+                continue
+            if lk.kind == "intent":
+                if other.status not in ACTIVE_STATUSES or same_intent >= linkage.MAX_SUGGESTIONS:
+                    continue
+                same_intent += 1
+            suggestions.append(SuggestedLink(link_id=lk.id, ticket=_linked(other), reason=lk.reason))
 
     # RLS already hides internal notes and non-public events from agencies.
     events = db.scalars(

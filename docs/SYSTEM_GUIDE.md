@@ -300,7 +300,9 @@ booking, including unrelated payment tickets, showed in the first one's case.
 
 On the ticket page the case lists open tickets with the same intent first.
 Open tickets on the booking with other intents, and resolved or closed ones,
-are folded.
+are folded. Same-intent suggestions show at most three, open tickets only,
+newest first: every later ticket from the agency suggests itself back to
+earlier ones, so without the cap old tickets collect a long list.
 
 **Weak spots.**
 

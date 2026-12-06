@@ -51,6 +51,9 @@ export default function TicketPage() {
   if (!t) return null;
   const isDone = (status: string) => status === "resolved" || status === "closed";
   const activeCase = t.case.filter((c) => !isDone(c.status));
+  // Same issue first; other issues on the booking are folded (all count as "same issue" while this ticket has no intent).
+  const sameIssue = activeCase.filter((c) => !t.intent || c.intent === t.intent);
+  const otherIssues = activeCase.filter((c) => t.intent && c.intent !== t.intent);
   const doneCase = t.case.filter((c) => isDone(c.status));
 
   return (
@@ -216,8 +219,18 @@ export default function TicketPage() {
           <div className="card">
             <h3>Linked case {t.case.length > 0 && <span className="count">{t.case.length + 1}</span>}</h3>
             {t.case.length === 0 && <p className="muted small">No linked tickets.</p>}
-            {activeCase.length > 0 && <CaseList items={activeCase} />}
-            {t.case.length > 0 && activeCase.length === 0 && <p className="muted small">No other open tickets in this case.</p>}
+            {sameIssue.length > 0 && <CaseList items={sameIssue} />}
+            {t.case.length > 0 && sameIssue.length === 0 && (
+              <p className="muted small">No other open tickets about this issue.</p>
+            )}
+            {otherIssues.length > 0 && (
+              <details className="more">
+                <summary className="muted small">
+                  {otherIssues.length} open on this booking about other issues
+                </summary>
+                <CaseList items={otherIssues} />
+              </details>
+            )}
             {doneCase.length > 0 && (
               <details className="more">
                 <summary className="muted small">
@@ -225,6 +238,12 @@ export default function TicketPage() {
                 </summary>
                 <CaseList items={doneCase} />
               </details>
+            )}
+            {t.related.length > 0 && (
+              <>
+                <h4 title="Confirmed as the same kind of issue; not part of this booking's case">Related, other bookings</h4>
+                <CaseList items={t.related} showBooking />
+              </>
             )}
             {staff && t.suggested_links.length > 0 && (
               <>
@@ -255,13 +274,14 @@ export default function TicketPage() {
   );
 }
 
-function CaseList({ items }: { items: TicketDetail["case"] }) {
+function CaseList({ items, showBooking = false }: { items: TicketDetail["case"]; showBooking?: boolean }) {
   return (
     <ul className="links">
       {items.map((c) => (
         <li key={c.id}>
           <Link to={`/tickets/${c.id}`}>#{c.id}</Link> {c.title}
           <div className="muted small">
+            {showBooking && c.tboh && `TBOH ${c.tboh} · `}
             {c.intent_label} · {fmt(c.created_at)} · <StatusPill s={c.status} />
           </div>
         </li>
