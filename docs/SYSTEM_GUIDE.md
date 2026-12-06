@@ -510,7 +510,9 @@ The provider webhook checks a shared secret with a constant-time comparison.
   address itself are skipped, so two auto-responders cannot loop. A message is
   marked read only after intake commits it; if it fails three times it is
   marked read and flagged in the mailbox for a person.
-- **Provider webhook** `POST /api/inbound/email`, and the Inbox simulator.
+- **Provider webhook** `POST /api/inbound/email`, and the Inbox test email
+  sender. The sender (and its endpoint, `/api/inbox/simulate`) exists only
+  while `demo_mode` is on, so real agents never see a fake-mail form.
 
 **Weak spots.**
 

@@ -100,7 +100,7 @@ Demo script: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md). How the system works in
 | Queues | One row per booking: active tickets from one agency on the same TBOH collapse under the most urgent one, with a "+N on this booking" toggle to show the rest | ✅ |
 | Intake | Email intake: emails to the support mailbox become tickets (TBOH pulled from the text, quotes and signatures stripped, urgent wording raises priority) or replies on the right ticket (`[OpsDesk #id]` or In-Reply-To); a fresh email on the same booking and issue as an open ticket joins that ticket instead of opening a duplicate | ✅ |
 | Intake | Same email delivered twice is recorded once (unique Message-ID); unknown senders wait in the Inbox for an agent to place; replies never cross agencies | ✅ |
-| Intake | Provider webhook `POST /api/inbound/email` (shared secret) plus an Inbox page with a simulator for the demo | ✅ |
+| Intake | Provider webhook `POST /api/inbound/email` (shared secret) plus an Inbox page; its test email sender shows only in demo mode (`OPSDESK_DEMO_MODE`), and its endpoint is switched off outside it | ✅ |
 | Intake | IMAP poller reads a real support mailbox (Gmail, Outlook, any IMAP) every 30s: MIME parsing (encoded headers, HTML-only mail, attachments listed), out-of-office/bounce/bulk mail skipped, marked read only after intake commits, failing messages flagged after 3 tries | ✅ (set `OPSDESK_IMAP_*` in `.env`) |
 | Safety | Kill switch per automation (auto-routing, auto-linking, SLA auto-escalation, intent auto-classification, email intake): lead pauses with a reason, work waits for a person, each skipped step is noted on the ticket, every change is logged | ✅ |
 | **MVP-7** | Roles: requester, agent, Escalation Manager, lead | ✅ |

@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { api, useApi } from "../api";
 import { Empty, ErrorBox, Loading, ago, useNow } from "../components/ui";
 import { useLiveReload } from "../live";
-import type { InboxEmail, InboxResult } from "../types";
+import type { InboxEmail, InboxResult, Meta } from "../types";
 
 const STATUS: Record<InboxEmail["status"], { label: string; kind: string }> = {
   ticket_created: { label: "New ticket", kind: "status-new" },
@@ -174,6 +174,7 @@ function Convert({ email, onDone }: { email: InboxEmail; onDone: () => void }) {
 }
 
 export default function InboxPage() {
+  const meta = useApi<Meta>("/meta");
   const data = useApi<{ intake_enabled: boolean; counts: Record<string, number>; emails: InboxEmail[] }>("/inbox");
   const [result, setResult] = useState<InboxResult | null>(null);
   const now = useNow();
@@ -194,7 +195,7 @@ export default function InboxPage() {
       {d && !d.intake_enabled && (
         <div className="paused-banner">❚❚ Email intake is paused. New emails are held and processed when it resumes (Automations).</div>
       )}
-      {d && <Simulator inbox={d.emails} onDone={(r) => { setResult(r); data.reload(); }} />}
+      {d && meta.data?.demo_mode && <Simulator inbox={d.emails} onDone={(r) => { setResult(r); data.reload(); }} />}
       {result && (
         <div className="state">
           <strong>{result.duplicate ? "Duplicate delivery ignored." : STATUS[result.status].label + "."}</strong>{" "}

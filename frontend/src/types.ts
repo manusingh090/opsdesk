@@ -107,6 +107,7 @@ export interface Meta {
   statuses: string[];
   regions: { code: string; label: string }[];
   sla: { at_risk_elapsed: number; at_risk_remaining_seconds: number };
+  demo_mode: boolean;
 }
 
 export interface Booking {

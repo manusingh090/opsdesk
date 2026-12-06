@@ -9,6 +9,7 @@ interface NavItem {
   to: string;
   label: string;
   stat?: string;
+  onlyWhenCounted?: boolean; // hidden while its count is zero
 }
 
 const NAV: Record<Role, NavItem[]> = {
@@ -21,9 +22,7 @@ const NAV: Record<Role, NavItem[]> = {
     { to: "/queue/mine", label: "My queue", stat: "mine" },
     { to: "/queue/triage", label: "Triage", stat: "triage" },
     { to: "/queue/at_risk", label: "SLA at risk", stat: "at_risk" },
-    { to: "/queue/open", label: "All open", stat: "open" },
-    { to: "/queue/escalations", label: "Escalations", stat: "escalations" },
-    { to: "/inbox", label: "Inbox", stat: "inbox" },
+    { to: "/inbox", label: "Inbox", stat: "inbox", onlyWhenCounted: true },
     { to: "/new", label: "New ticket" },
   ],
   em: [
@@ -80,7 +79,9 @@ export default function Layout() {
           Ops<span>Desk</span>
         </div>
         <nav>
-          {NAV[user.role].map((item) => (
+          {NAV[user.role]
+            .filter((item) => !item.onlyWhenCounted || (item.stat && stats.data?.[item.stat]) || location.pathname === item.to)
+            .map((item) => (
             <NavLink key={item.to} to={item.to} className={({ isActive }) => (isActive ? "nav active" : "nav")}>
               <span>{item.label}</span>
               {item.stat && stats.data && (
