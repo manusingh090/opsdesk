@@ -243,8 +243,24 @@ def decision_payload(decision: RouteDecision) -> dict[str, Any]:
     }
 
 
+def lock_staff(db: Session) -> None:
+    """Lock every agent and Escalation Manager row until this transaction ends.
+
+    Assigning work is "count each person's open tickets, then pick one". Without a lock,
+    two tickets routed at the same moment both see "one free slot" on the same agent and
+    both land there, past capacity. With it, the second routing waits (milliseconds) until
+    the first commits, then counts again and sees the new load.
+
+    Every caller locks the same rows in the same order (by id), so two routings cannot
+    deadlock each other. Toggling availability on the Team page also waits, which is right:
+    the decision should not use an availability that is changing underneath it.
+    """
+    db.execute(select(User.id).where(User.role.in_(("agent", "em"))).order_by(User.id).with_for_update())
+
+
 def route_ticket(db: Session, ticket: Ticket, case_ids: set[int], actor_label: str = "OpsDesk router") -> RouteDecision:
     """Score agents for ``ticket`` and assign the best one (or leave it in triage)."""
+    lock_staff(db)  # before counting loads, so the counts include any routing that just committed
     decision = explain(db, ticket, case_ids)
     previous_owner = ticket.assignee_id
     ticket.routing_reason = decision.reason

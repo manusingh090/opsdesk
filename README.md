@@ -76,6 +76,7 @@ Demo script: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
 | P3 | Recipient suggestions from the booking's supplier and hotel, the regional TBO desk and the agency; any address can be added | ✅ |
 | P3 | Supplier replies logged against a recipient; threads close and reopen | ✅ (replies logged by agents; inbound email parsing next) |
 | P2 | Transfer to a named agent (shows region, load, availability) | ✅ |
+| P2 | Routing and Escalation Manager picks lock the staff rows before counting load, so two tickets routed at once cannot both take an agent's last slot | ✅ |
 | **P4 / MVP-4** | Travel clock: `due = min(created + target[priority], check-in − 2h, LCD − 2h)` | ✅ |
 | P4 | At-risk (70% elapsed or < 2h left) and breached flags in every queue, live countdown | ✅ |
 | P4 | One-click escalate to an Escalation Manager (region-matched, least loaded); EM queue; return to agent | ✅ |
