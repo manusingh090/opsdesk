@@ -85,6 +85,18 @@ export default function QueuePage() {
     setParams(next);
   };
 
+  // Open the selected ticket's booking group if it is folded, then bring its card into view
+  // (for example after a refresh or a shared link).
+  const loaded = !!page.data;
+  const selectedGroup = selected ? groups.find((g) => g.rest.some((t) => t.id === selected))?.key : undefined;
+  useEffect(() => {
+    if (selectedGroup) setOpen((prev) => (prev.has(selectedGroup) ? prev : new Set(prev).add(selectedGroup)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedGroup, selected]);
+  useEffect(() => {
+    if (loaded && selected) document.querySelector(".qcard.active")?.scrollIntoView({ block: "nearest" });
+  }, [loaded, selected, selectedGroup]);
+
   const filtered = region || intent || priority || q || quick !== "all";
   const moreFilters = [region, intent, priority].filter(Boolean).length;
   const showOwner = view !== "mine" || isRequester;
@@ -97,8 +109,13 @@ export default function QueuePage() {
           <div className="qcard-top">
             <span className="qcard-id tabular">#{t.id}</span>
             <PriorityPill p={t.priority} />
-            {t.status === "escalated" && <span className="tag-em">EM</span>}
-            {t.status !== "escalated" && t.status !== "open" && <StatusPill s={t.status} />}
+            {t.status === "escalated" && !isRequester ? (
+              <span className="tag-em" title="Escalated to an Escalation Manager">
+                EM
+              </span>
+            ) : (
+              t.status !== "open" && <StatusPill s={t.status} />
+            )}
             {t.channel === "email" && (
               <span className="muted" title="Arrived by email">
                 <Icon name="mail" size={12} />

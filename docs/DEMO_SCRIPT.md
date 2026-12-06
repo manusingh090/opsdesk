@@ -47,10 +47,10 @@ Reseed (or set Priya back to available) before running Journey A again.
 **Say:** "In today's tool, side-conversation recipients follow the ticket's group. Transfer the ticket and the next email goes to the wrong people. Here the recipients belong to the thread."
 
 1. Sign in as **Aisha Khan (Agent 07)**. Open **Booking still on request, guest arrives tomorrow** (TBOH 4472610, in **My queue**).
-2. Scroll to **Side conversations**. Point out:
+2. Open the **Supplier and hotel** tab under the request. Point out:
    - **Recipients:** *BlueWave Beds, Reservations* (supplier) and *Corniche Pearl Hotel, Front office* (hotel), labelled "owned by this thread, unchanged by transfers".
    - The history: Omar started the thread, the supplier replied, Omar went off shift and the lead moved the ticket to Aisha. The **timeline** line *Transferred Omar → Aisha. 1 side conversation kept its recipients* proves it, and Aisha's follow-up was **delivered to** the same two.
-3. **Ownership → Transfer to… → Priya Nair.** The timeline adds *Transferred Aisha → Priya … kept their recipients*.
+3. **Transfer** (top right of the case) **→ Priya Nair.** The timeline adds *Transferred Aisha → Priya … kept their recipients*.
 4. Type a follow-up and click **Send to 2 recipients**. It shows **Delivered to BlueWave Beds, Reservations, Corniche Pearl Hotel, Front office**: no delivery error, no broken thread.
 5. Optional: **New side conversation** shows suggested recipients from the booking (supplier, hotel, regional TBO desk, agency), and any address can be added. **Log a reply received** records the supplier's answer against the thread.
 
@@ -61,7 +61,7 @@ Reseed (or set Priya back to available) before running Journey A again.
 1. Sign in as **Rohan Mehta (Agent 03)** (`agent03@opsdesk.demo`). Open **SLA at risk** (its count turns red in the sidebar when tickets are at risk).
 2. Open **Hotel cannot find booking, guest arriving tonight** (TBOH 5520417).
    - **Travel clock:** about *1h left · at risk*, basis **check-in − 2h**. "A generic P2 SLA would give us 8 hours, which is after the guest is standing at reception."
-3. **Escalate to Escalation Manager** → reason *Guest lands in 3h; supplier has not reconfirmed* → **Escalate**. Ownership moves to **Daniel Ortiz (EM)** and the reason shows in red.
+3. **Escalate to EM** (top right of the case) → reason *Guest lands in 3h; supplier has not reconfirmed* → **Escalate**. Ownership moves to **Daniel Ortiz (EM)** and the reason shows in red.
 4. Sign in as **Daniel Ortiz** (`em.global@opsdesk.demo`). The **Escalation queue** shows:
    - the ticket just escalated, and
    - **Change guest name before the last cancellation date** (Northwind), **auto-escalated by the SLA monitor**: its LCD − 2h deadline passed. Open it and show the timeline line *Auto-escalated … SLA breached*.
@@ -89,4 +89,4 @@ Reseed (or set Priya back to available) before running Journey A again.
 - **No double tickets:** the API test suite fires the same ticket four times at once with one `Idempotency-Key` and gets one ticket back.
 
 - **Agency isolation:** as Skyline, search TBOH 5520417 (Globetrek's booking); it doesn't exist for them. Isolation is enforced by Postgres row-level security, not just the UI.
-- **Internal notes:** as an agent, add an *Internal note*; sign in as the agency and it isn't there.
+- **Internal notes:** as an agent, add a note on the **Internal** tab; sign in as the agency and it isn't there.
