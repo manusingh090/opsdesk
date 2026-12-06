@@ -2,7 +2,6 @@ import pytest
 from fastapi import HTTPException
 from fastapi.security import HTTPAuthorizationCredentials
 
-from app.services.history import _pg_text_array, trend_multiplier
 from app.services.insights import mine_phrases
 
 
@@ -20,11 +19,6 @@ def test_phrases_characterise_each_theme():
 
 def test_phrases_need_two_themes():
     assert mine_phrases({"only": ["a b c"]}) == {"only": []}
-
-
-def test_history_trend_and_array_literal():
-    assert trend_multiplier("inventory_sync", 0) > 2 and trend_multiplier("inventory_sync", 3) == 1
-    assert _pg_text_array(["hotel can't find booking", 'a"b']) == '{"hotel can\'t find booking","a\\"b"}'
 
 
 def test_export_link_token_is_not_a_session(monkeypatch):

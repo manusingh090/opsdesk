@@ -71,19 +71,21 @@ Reseed (or set Priya back to available) before running Journey A again.
 
 **Say:** "Agencies tell us what's broken every day. Today those signals are trapped in tickets, AI help costs extra, and exports stop at about 3,000 rows."
 
+Only the demo tickets are seeded (no bulk history), so Insights and export show just those tickets plus anything created during the demo. There is no built-in trend to point at.
+
 1. Sign in as **Sara Kapoor (Ops Lead)** (`lead@opsdesk.demo`). Open **Insights** under Workspace in the sidebar.
    - KPI row: tickets this week vs last week, repeat contacts, SLA missed, median time to resolve.
-   - Top row: **Inventory / rate mismatch ▲ Rising, +97%**. Hover the sparkline to see the weekly jump.
-2. **Details** on that row: the mined phrases (*"portal differs", "room shown available", "says sold"*) and the latest tickets. "No LLM and no add-on: phrases come from the ticket text itself."
-3. **Send to product backlog** → **Create backlog item**. The theme now shows **OPS-1**: the insight reaches the roadmap.
+   - Theme rows: the demo tickets grouped by theme, largest first.
+2. **Details** on a row: the mined phrases and the latest tickets. "No add-on: phrases come from the ticket text itself."
+3. **Send to product backlog**, then **Create backlog item**. The theme now shows **OPS-1**: the insight reaches the roadmap.
 4. Point at **Needs a theme**: low-confidence tickets that may be a new problem.
-5. Open **Data export** → **Prepare export** with no filters: **50,311 rows ready**. Click **Download**: the whole CSV streams in about a second. "Today's tool stops at about 3,000 rows."
+5. Open **Data export**, then **Prepare export** with no filters, then **Download**. The export streams from the database with no row cap, unlike today's tool, which stops at about 3,000 rows.
 6. Optional: choose **NDJSON** and set **Updated since** to show the incremental feed for near-realtime sync. Sign in as an agency and export: only that agency's rows.
 
 ## Optional extras (30 seconds each)
 
 - **Live updates:** open two browser windows, the lead on **Escalations** and an agent on a ticket. Escalate in one; the other updates within a second (watch the **● Live** dot in the top bar).
-- **Pilot gate:** as the lead, open **Pilot gate**: *Go, 3 of 3 gates passing*, with repeat contacts linked into one case, time to owner (about 20s) and SLA breach rate against the baseline. Change a target to show the verdict flip to *Hold*.
+- **Pilot gate:** as the lead, open **Pilot gate**: on a fresh seed it shows *Hold, 2 of 3 gates passing*. Repeat contacts linked into one case and time to owner (about 20s) pass; the SLA breach rate (25% of only a dozen demo tickets) is above the baseline. Loosen the breach baseline to show the verdict flip to *Go*.
 - **Email intake:** as the lead, open **Inbox** (agents see it in their sidebar only while emails wait to be placed) → **Deliver email** (the Skyline refund preset). A ticket appears *via email*, with the TBOH found in the text and the signature stripped. Try **Reply to the last Skyline email** (it lands on the same ticket) and **Same email delivered twice** (recorded once, no second ticket). The **Unknown sender** row waits for an agent to place it with an agency.
 - **Kill switch:** as the lead, **Automations** → **Pause** auto-routing with a reason. A sidebar notice appears for every staff member, new tickets (try an email) stay in Triage with *Auto-routing is paused* on the timeline, and the Auto-route button is disabled. **Resume** puts it back; the change log shows both.
 - **No double tickets:** the API test suite fires the same ticket four times at once with one `Idempotency-Key` and gets one ticket back.

@@ -27,8 +27,6 @@ class Settings(BaseSettings):
     demo_mode: bool = True
     demo_password: str = Field(min_length=6)
     seed_on_start: bool = True
-    seed_bulk_tickets: int = 300
-    seed_history_tickets: int = 50000
 
     sla_sweep_seconds: int = 30
     # Shared secret the mail provider sends with inbound emails; empty disables the webhook.
