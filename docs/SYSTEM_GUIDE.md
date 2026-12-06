@@ -480,21 +480,41 @@ replies on existing tickets.
 
 The provider webhook checks a shared secret with a constant-time comparison.
 
+**Where emails come from.** Two doors, one intake:
+
+- **IMAP poller** (`backend/app/services/imap_poller.py`). Set `OPSDESK_IMAP_HOST`,
+  `OPSDESK_IMAP_USER` and `OPSDESK_IMAP_PASSWORD` (Gmail and Outlook need an app
+  password). Every 30 seconds it reads unread mail from the folder. Each message
+  is parsed by `mail_parse.py`: encoded headers, multipart and HTML-only bodies,
+  attachment names listed at the end, a stable Message-ID made from the content
+  when the sender left it out, and `References` used when `In-Reply-To` is
+  missing. Out-of-office replies, bounces, bulk mail and mail from the support
+  address itself are skipped, so two auto-responders cannot loop. A message is
+  marked read only after intake commits it; if it fails three times it is
+  marked read and flagged in the mailbox for a person.
+- **Provider webhook** `POST /api/inbound/email`, and the Inbox simulator.
+
 **Weak spots.**
 
-- **Free email domains** (read). If one agency's contact uses `gmail.com`,
-  every Gmail sender in the world is matched to that agency. Combined with
-  sequential ticket numbers, a stranger could add replies to that agency's
-  tickets by guessing `[OpsDesk #51320]`.
+- **Free email domains** (fixed). Domain matching skips public providers
+  (`PUBLIC_DOMAINS` in `intake.py`: Gmail, Outlook, Yahoo and others), so an
+  agency contact on `gmail.com` matches only that exact address. Ticket numbers
+  in subjects are still guessable by a real agency contact (see below).
 - **The sender address is trusted as written** (read, also in the README).
   Anyone can fake a From address.
 - **Held emails are processed in one transaction** (read). If one email fails
   when intake is switched back on, none of them are processed.
+- **The poller keeps its retry count in memory** (read). A restart resets it,
+  so a message that always fails is tried three more times after each restart.
+- **One mailbox, one API process** (read). Two API replicas would both poll the
+  same mailbox. Message-ID dedupe stops double tickets, but the work is done
+  twice. Run the poller in one process, or take a Postgres advisory lock per tick.
+- **Attachments are named, not stored** (read). Agents see `[Attachments:
+  voucher.pdf]` but cannot open the file from OpsDesk.
 
 **How to improve it.**
 
-- Never match on public email domains (keep a blocklist), or let each agency
-  register verified domains.
+- Let each agency register verified domains (public domains are already skipped).
 - Check the provider's signature and the email's SPF and DKIM results before
   matching.
 - Put an unguessable token in the reply address instead of relying on the

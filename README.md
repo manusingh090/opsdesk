@@ -99,7 +99,8 @@ Demo script: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md). How the system works in
 | Pilot | Pilot gate page: repeat contacts linked into one case, median time to owner, SLA breach rate vs baseline, each with an 8-period trend and a go/hold verdict; targets and baseline editable by the lead | ✅ |
 | Intake | Email intake: emails to the support mailbox become tickets (TBOH pulled from the text, quotes and signatures stripped, urgent wording raises priority) or replies on the right ticket (`[OpsDesk #id]` or In-Reply-To) | ✅ |
 | Intake | Same email delivered twice is recorded once (unique Message-ID); unknown senders wait in the Inbox for an agent to place; replies never cross agencies | ✅ |
-| Intake | Provider webhook `POST /api/inbound/email` (shared secret) plus an Inbox page with a simulator for the demo | ✅ (mock mailbox; no real mail provider wired up) |
+| Intake | Provider webhook `POST /api/inbound/email` (shared secret) plus an Inbox page with a simulator for the demo | ✅ |
+| Intake | IMAP poller reads a real support mailbox (Gmail, Outlook, any IMAP) every 30s: MIME parsing (encoded headers, HTML-only mail, attachments listed), out-of-office/bounce/bulk mail skipped, marked read only after intake commits, failing messages flagged after 3 tries | ✅ (set `OPSDESK_IMAP_*` in `.env`) |
 | Safety | Kill switch per automation (auto-routing, auto-linking, SLA auto-escalation, intent auto-classification, email intake): lead pauses with a reason, work waits for a person, each skipped step is noted on the ticket, every change is logged | ✅ |
 | **MVP-7** | Roles: requester, agent, Escalation Manager, lead | ✅ |
 | MVP-7 | Strict agency isolation in Postgres row-level security (FORCE RLS), not just app code | ✅ |
@@ -188,7 +189,7 @@ backend/app/
   schema.py          tables, app role, grants, RLS policies
   auth.py            demo login, JWT, role guards, RLS-scoped DB session
   routers/           auth, core (meta, bookings, agents, stats), tickets, side_threads (+ contacts), insights, exports, routing
-  services/          sla, routing, intent, linkage, escalation, side_threads, insights, history, pipeline, timeline
+  services/          intake, mail_parse, imap_poller, sla, routing, intent, linkage, escalation, side_threads, insights, history, pipeline, timeline
   seed.py            synthetic data built around the demo journeys
 frontend/src/
   pages/             Login, Queue, Ticket, New ticket, Team, Insights, Data export, Routing
