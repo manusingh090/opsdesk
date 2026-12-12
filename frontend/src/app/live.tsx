@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { tokenStore } from "./api";
+import { tokenStore } from "../api/client";
 import { useAuth } from "./auth";
 
 export interface LiveEvent {

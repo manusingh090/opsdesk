@@ -1,9 +1,9 @@
 import { Fragment, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { api, useApi } from "../api";
+import { api, useApi } from "../api/client";
 import { Delta, ShareBar, Sparkline, StatTile, compact, pct } from "../components/charts";
 import { Empty, ErrorBox, Loading, StatusPill, fmt } from "../components/ui";
-import type { InsightTheme, Insights } from "../types";
+import type { InsightTheme, Insights } from "../api/types";
 
 function periodLabels(endIso: string, days: number, n: number): string[] {
   const end = Date.parse(endIso);

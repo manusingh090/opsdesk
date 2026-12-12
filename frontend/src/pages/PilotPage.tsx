@@ -1,10 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { api, useApi } from "../api";
-import { useAuth } from "../auth";
+import { api, useApi } from "../api/client";
+import { useAuth } from "../app/auth";
 import { Sparkline, pct } from "../components/charts";
 import { ErrorBox, Loading, fmt } from "../components/ui";
-import { useLiveReload } from "../live";
-import type { Pilot, PilotGate } from "../types";
+import { useLiveReload } from "../app/live";
+import type { Pilot, PilotGate } from "../api/types";
 
 const METHOD: Record<PilotGate["key"], string> = {
   auto_link:

@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { useApi } from "../api";
-import { useAuth } from "../auth";
-import { useLive, useLiveReload, usePollMs } from "../live";
+import { useApi } from "../api/client";
+import { useAuth } from "../app/auth";
+import { useLive, useLiveReload, usePollMs } from "../app/live";
 import PageErrorBoundary from "./PageErrorBoundary";
 import { BrandMark, Icon, type IconName } from "./icons";
-import type { Automations, Role } from "../types";
+import type { Automations, Role } from "../api/types";
 
 interface NavItem {
   to: string;

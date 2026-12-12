@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { api, useApi } from "../api";
-import { useAuth } from "../auth";
-import { useLiveReload, usePollMs } from "../live";
+import { api, useApi } from "../api/client";
+import { useAuth } from "../app/auth";
+import { useLiveReload, usePollMs } from "../app/live";
 import { Empty, ErrorBox, Loading } from "../components/ui";
-import type { Agent } from "../types";
+import type { Agent } from "../api/types";
 
 export default function AgentsPage() {
   const { user } = useAuth();

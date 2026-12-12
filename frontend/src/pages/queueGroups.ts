@@ -1,4 +1,4 @@
-import type { TicketSummary } from "./types";
+import type { TicketSummary } from "../api/types";
 
 export interface BookingGroup {
   key: string;

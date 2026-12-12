@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { useApi } from "../api";
-import { useAuth } from "../auth";
+import { useApi } from "../api/client";
+import { useAuth } from "../app/auth";
 import { ErrorBox, Loading } from "../components/ui";
 import { BrandMark } from "../components/icons";
 

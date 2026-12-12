@@ -1,8 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { api, useApi } from "../api";
-import { isStaff, useAuth } from "../auth";
+import { api, useApi } from "../api/client";
+import { isStaff, useAuth } from "../app/auth";
 import { ErrorBox } from "../components/ui";
-import type { ExportLink, Meta } from "../types";
+import type { ExportLink, Meta } from "../api/types";
 
 export default function ExportPage() {
   const { user } = useAuth();

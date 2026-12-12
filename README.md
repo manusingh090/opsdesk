@@ -203,8 +203,12 @@ backend/app/
   reports/           insights (weekly themes) and pilot go/hold gates
   platform/          kill switches (automations) and live updates (LISTEN/NOTIFY)
 frontend/src/
-  pages/             Login, Queue, Ticket, New ticket, Team, Insights, Data export, Routing
-  components/        Layout, SideThreads, RoutingBreakdown, charts (stat tile, sparkline), shared UI
+  main.tsx, App.tsx  entry point and routes
+  api/               client.ts (fetch helper, useApi hook, auth token) and types.ts (API shapes)
+  app/               auth (signed-in user) and live (WebSocket updates)
+  pages/             one file per page; ticket/ holds the ticket page split by section (header, travel
+                     clock, owner, linked case, conversation tabs, side threads, timeline)
+  components/        shared pieces: Layout, RoutingBreakdown, charts (stat tile, sparkline), icons, UI
 ```
 
 ## AI tools used

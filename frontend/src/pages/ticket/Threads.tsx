@@ -1,0 +1,118 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { newKey } from "../../api/client";
+import type { TicketDetail } from "../../api/types";
+import { ago } from "../../components/ui";
+import type { Act } from "./shared";
+import SideThreads from "./SideThreads";
+
+type Tab = "agency" | "supplier" | "internal";
+
+/** Agency replies, side conversations with suppliers and hotels, and internal notes, one tab each. */
+export default function Threads({ t, staff, busy, act, now }: { t: TicketDetail; staff: boolean; busy: boolean; act: Act; now: number }) {
+  const [tab, setTab] = useState<Tab>("agency");
+  const external = t.comments.filter((c) => c.visibility !== "internal");
+  const internal = t.comments.filter((c) => c.visibility === "internal");
+  const tabs: [Tab, string, number][] = [
+    ["agency", "Agency", external.length],
+    ["supplier", "Supplier and hotel", t.side_threads.length],
+    ["internal", "Internal", internal.length],
+  ];
+
+  return (
+    <div className="card threads">
+      <div className="tabs" role={staff ? "tablist" : undefined}>
+        {staff ? (
+          tabs.map(([k, label, n]) => (
+            <button key={k} type="button" role="tab" aria-selected={tab === k} className={`tab tab-${k}${tab === k ? " on" : ""}`} onClick={() => setTab(k)}>
+              {label} <span className="tab-count">{n}</span>
+            </button>
+          ))
+        ) : (
+          <span className="tab on">Conversation</span>
+        )}
+      </div>
+      <div className="threads-body">
+        {tab === "supplier" && staff ? (
+          <SideThreads t={t} busy={busy} act={act} now={now} bare />
+        ) : (
+          <Messages
+            key={tab}
+            items={tab === "internal" ? internal : external}
+            internal={tab === "internal"}
+            placeholder={tab === "internal" ? "Add an internal note (only TBO staff see this)" : staff ? `Reply to ${t.agency_name}` : "Write to the TBO ops desk"}
+            closed={t.status === "closed"}
+            busy={busy}
+            now={now}
+            onSend={(body, key) => act("/comments", { body, visibility: tab === "internal" ? "internal" : "external" }, "POST", key)}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Messages({
+  items,
+  internal,
+  placeholder,
+  closed,
+  busy,
+  now,
+  onSend,
+}: {
+  items: TicketDetail["comments"];
+  internal: boolean;
+  placeholder: string;
+  closed: boolean;
+  busy: boolean;
+  now: number;
+  onSend: (body: string, key: string) => Promise<boolean>;
+}) {
+  const [body, setBody] = useState("");
+  const [key, setKey] = useState(newKey); // one key per draft: retries and double-clicks post once
+  useEffect(() => setKey(newKey()), [body]);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (await onSend(body, key)) {
+      setBody("");
+      setKey(newKey());
+    }
+  };
+
+  return (
+    <>
+      {items.length === 0 && <p className="muted small empty-thread">{internal ? "No internal notes yet." : "No replies yet."}</p>}
+      {items.length > 0 && (
+        <ul className="comments">
+          {items.map((c) => (
+            <li key={c.id} className={`comment${internal ? " internal" : ""}`}>
+              <div className="comment-head">
+                <strong>{c.author_label}</strong>
+                <span className="muted small push-right">{ago(c.at, now)}</span>
+              </div>
+              <p className="pre">{c.body}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+      {!closed && (
+        <form onSubmit={submit} className="composer">
+          <textarea
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+            rows={3}
+            placeholder={placeholder}
+            className={internal ? "internal" : ""}
+            required
+          />
+          <div className="composer-foot">
+            <button className={`btn btn-small ${internal ? "btn-amber" : "btn-primary"}`} disabled={busy || !body.trim()}>
+              {internal ? "Save note" : "Send reply"}
+            </button>
+          </div>
+        </form>
+      )}
+    </>
+  );
+}

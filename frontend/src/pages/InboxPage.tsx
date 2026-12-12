@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { api, useApi } from "../api";
+import { api, useApi } from "../api/client";
 import { Empty, ErrorBox, Loading, ago, useNow } from "../components/ui";
-import { useLiveReload } from "../live";
-import type { InboxEmail, InboxResult, Meta } from "../types";
+import { useLiveReload } from "../app/live";
+import type { InboxEmail, InboxResult, Meta } from "../api/types";
 
 const STATUS: Record<InboxEmail["status"], { label: string; kind: string }> = {
   ticket_created: { label: "New ticket", kind: "status-new" },

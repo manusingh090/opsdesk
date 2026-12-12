@@ -1,9 +1,9 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { ApiError, api, newKey, useApi } from "../api";
-import { isStaff, useAuth } from "../auth";
+import { ApiError, api, newKey, useApi } from "../api/client";
+import { isStaff, useAuth } from "../app/auth";
 import { fmt } from "../components/ui";
-import type { Booking, Meta, TicketDetail } from "../types";
+import type { Booking, Meta, TicketDetail } from "../api/types";
 
 interface Suggestion {
   intent: string;

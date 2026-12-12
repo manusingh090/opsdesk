@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from "react";
-import { api, useApi } from "../api";
-import { useAuth } from "../auth";
+import { api, useApi } from "../api/client";
+import { useAuth } from "../app/auth";
 import { ErrorBox, Loading, fmt } from "../components/ui";
-import { useLiveReload } from "../live";
-import type { AutomationState, Automations } from "../types";
+import { useLiveReload } from "../app/live";
+import type { AutomationState, Automations } from "../api/types";
 
 function SwitchCard({ a, canEdit, onChanged }: { a: AutomationState; canEdit: boolean; onChanged: (d: Automations) => void }) {
   const [open, setOpen] = useState(false);

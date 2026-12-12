@@ -1,9 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { newKey, useApi } from "../api";
-import type { ContactSuggestion, Recipient, RecipientKind, SideThread, TicketDetail } from "../types";
-import { ago } from "./ui";
-
-type Act = (path: string, body?: unknown, method?: string, idempotencyKey?: string) => Promise<boolean>;
+import { newKey, useApi } from "../../api/client";
+import type { ContactSuggestion, Recipient, RecipientKind, SideThread, TicketDetail } from "../../api/types";
+import { ago } from "../../components/ui";
+import type { Act } from "./shared";
 
 const KIND_LABEL: Record<RecipientKind, string> = {
   supplier: "Supplier",

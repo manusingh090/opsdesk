@@ -1,6 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
-import { AuthProvider, useAuth } from "./auth";
-import { LiveProvider } from "./live";
+import { AuthProvider, useAuth } from "./app/auth";
+import { LiveProvider } from "./app/live";
 import Layout from "./components/Layout";
 import { Loading } from "./components/ui";
 import AgentsPage from "./pages/AgentsPage";
@@ -13,8 +13,8 @@ import NewTicketPage from "./pages/NewTicketPage";
 import PilotPage from "./pages/PilotPage";
 import QueuePage from "./pages/QueuePage";
 import RoutingPage from "./pages/RoutingPage";
-import TicketPage from "./pages/TicketPage";
-import type { Role } from "./types";
+import TicketPage from "./pages/ticket/TicketPage";
+import type { Role } from "./api/types";
 
 const HOME: Record<Role, string> = {
   requester: "/queue/all",

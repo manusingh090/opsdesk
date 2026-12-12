@@ -147,7 +147,7 @@ same time as wrong passwords, so an attacker cannot tell which emails exist.
   changes, their old token keeps working for up to 12 hours.
 - **No limit on login attempts** (read). Someone can try passwords as fast as
   the server answers.
-- **The token is kept in `localStorage`** (read, `frontend/src/api.ts`). Any
+- **The token is kept in `localStorage`** (read, `frontend/src/api/client.ts`). Any
   script that manages to run on the page can read it.
 - **`demo_mode` is on by default** (read, `config.py`). In demo mode,
   `GET /api/auth/demo-accounts` lists every account to anyone who asks. If this
@@ -771,8 +771,8 @@ providers that do not store or train on prompts (`data_collection: deny`). Tests
 **What it does.** The screens for agencies, agents, EMs and leads.
 
 **How it works.** React 19 with TypeScript, built by Vite, served by nginx.
-`src/api.ts` has a small `api()` helper and a `useApi()` hook that loads and
-optionally polls data. `src/live.tsx` keeps one WebSocket per browser tab.
+`src/api/client.ts` has a small `api()` helper and a `useApi()` hook that loads and
+optionally polls data. `src/app/live.tsx` keeps one WebSocket per browser tab.
 Pages are in `src/pages/`.
 
 **Weak spots.**
@@ -780,7 +780,7 @@ Pages are in `src/pages/`.
 - **No tests and no linter** (checked). Only the TypeScript compiler checks the
   code, and it can only catch what the types describe. The Insights crash
   happened because a type said `number` where the API sends `number | null`.
-- **Types are written by hand** (read). `src/types.ts` duplicates the Python
+- **Types are written by hand** (read). `src/api/types.ts` duplicates the Python
   schemas and can drift from them, as it did here.
 - **No security headers** (read, `nginx.conf`). There is no Content Security
   Policy and no frame protection. Combined with the token in `localStorage`,
