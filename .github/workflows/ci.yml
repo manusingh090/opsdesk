@@ -1,0 +1,111 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_DB: opsdesk
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci-admin-password
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d opsdesk"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+    env:
+      # Throwaway values for this run only. The tests create and use their own opsdesk_test database.
+      OPSDESK_DB_HOST: localhost
+      OPSDESK_DB_PORT: "5432"
+      OPSDESK_DB_ADMIN_PASSWORD: ci-admin-password
+      OPSDESK_DB_APP_PASSWORD: ci-app-password
+      OPSDESK_JWT_SECRET: ci-jwt-secret-not-used-anywhere-else-0123456789
+      OPSDESK_DEMO_PASSWORD: ci-demo-password
+      OPSDESK_INBOUND_SECRET: ci-inbound-secret
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Unit and database tests
+        run: python -m pytest -q tests
+
+  frontend:
+    name: Frontend type-check and build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build
+
+  journeys:
+    name: Demo journeys (Docker Compose, end to end)
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Write a throwaway .env
+        run: |
+          cp .env.example .env
+          sed -i "s/^OPSDESK_DB_ADMIN_PASSWORD=.*/OPSDESK_DB_ADMIN_PASSWORD=$(openssl rand -hex 16)/" .env
+          sed -i "s/^OPSDESK_DB_APP_PASSWORD=.*/OPSDESK_DB_APP_PASSWORD=$(openssl rand -hex 16)/" .env
+          sed -i "s/^OPSDESK_JWT_SECRET=.*/OPSDESK_JWT_SECRET=$(openssl rand -hex 32)/" .env
+          sed -i "s/^OPSDESK_INBOUND_SECRET=.*/OPSDESK_INBOUND_SECRET=$(openssl rand -hex 16)/" .env
+          sed -i "s/^OPSDESK_DEMO_PASSWORD=.*/OPSDESK_DEMO_PASSWORD=ci-demo-password/" .env
+      - name: Build and start the stack
+        run: docker compose up -d --build
+      - name: Wait for the API through nginx
+        run: |
+          for i in $(seq 1 90); do
+            curl -fsS http://localhost:8080/api/health && exit 0
+            sleep 2
+          done
+          docker compose logs api
+          exit 1
+      - name: Reseed the demo data
+        run: docker compose exec -T api python -m app.db.seed --reset
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - run: pip install -r backend/requirements-dev.txt
+      - name: Journey tests against the running app
+        working-directory: backend
+        env:
+          OPSDESK_TEST_API: http://localhost:8080
+          OPSDESK_DEMO_PASSWORD: ci-demo-password
+        run: |
+          export OPSDESK_INBOUND_SECRET=$(grep '^OPSDESK_INBOUND_SECRET=' ../.env | cut -d= -f2-)
+          python -m pytest -q tests/test_journeys.py
+      - name: API logs on failure
+        if: failure()
+        run: docker compose logs api --tail 200

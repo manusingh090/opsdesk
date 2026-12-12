@@ -16,6 +16,12 @@ from app.ai.triage import _user_message
         ("office (020) 7946 0958", "office [phone]"),
         ("ring 020-7946-0958", "ring [phone]"),
         ("ring 555.123.4567", "ring [phone]"),
+        ("Passport No: J8369854", "Passport No: [passport]"),
+        ("passport number 123456789 for the guest", "passport number [passport] for the guest"),
+        ("guest passport K1234567, TBOH 1234567", "guest passport [passport], TBOH 1234567"),
+        ("pp#AB1234567 attached", "pp#[passport] attached"),
+        ("ID copy A1234567 attached", "ID copy [passport] attached"),
+        ("P<INDRAO<<ANITA<<<<<<<<<<<<<<<<<<<<<<<<<<<", "[passport]"),
     ],
 )
 def test_contact_details_are_masked(text: str, masked: str) -> None:
@@ -32,6 +38,10 @@ def test_contact_details_are_masked(text: str, masked: str) -> None:
         "on 12.03.2026 at 10 30",
         "room 1204, 2 adults, INR 12 500 000",
         "rate 4500.00 per night",
+        "passport expired last month",
+        "flight EK512 lands at 10:30",
+        "invoice INV2026001 and PNR ABC123",
+        "booking 4471882, room 1204",
     ],
 )
 def test_booking_numbers_dates_and_amounts_survive(text: str) -> None:
@@ -42,6 +52,11 @@ def test_mixed_email_keeps_what_the_model_needs() -> None:
     body = "Guest Anita Rao, TBOH 1234567, Hotel Grand, 12-03-2026. Reach me on +91 98765 43210 or anita@agency.com"
     out = mask_pii(body)
     assert out == "Guest Anita Rao, TBOH 1234567, Hotel Grand, 12-03-2026. Reach me on [phone] or [email]"
+
+
+def test_passport_masked_but_booking_and_name_kept() -> None:
+    body = "Lead guest Anita Rao, passport J8369854, TBOH 4471882, check-in 12-03-2026"
+    assert mask_pii(body) == "Lead guest Anita Rao, passport [passport], TBOH 4471882, check-in 12-03-2026"
 
 
 def test_prompt_sent_to_the_llm_is_masked() -> None:

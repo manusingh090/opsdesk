@@ -172,6 +172,10 @@ cd backend; .venv\Scripts\python -m pytest -q tests
 
 Unit tests cover the travel clock, routing score, intent classifier, recipient validation, phrase mining, export-token scoping, the LLM client and triage (with a fake LLM, no network). Tests that need Postgres use their own database, `opsdesk_test` on the compose server, created and seeded on first run (`tests/conftest.py`), so running them never adds tickets to the data you use. `tests/test_intake_llm.py` checks there that the LLM is never called inside a transaction and that two workers never decide one email twice. `tests/test_journeys.py` drives Journeys A, C, D and E, agency isolation (including exports), and hiding internal notes and side conversations from agencies, over HTTP. Set `OPSDESK_TEST_API` to a freshly seeded API, for example `http://localhost:8080`; these go through that API, so they write to whatever database it uses.
 
+### CI
+
+`.github/workflows/ci.yml` runs on every pull request and every push to `master`: the backend suite against a Postgres service, the frontend type-check and build, and then the demo journeys end to end against the real Docker Compose stack (`tests/test_journeys.py` through nginx). Each run uses throwaway secrets it generates itself, so the repository needs no secrets.
+
 ## Local development (without the API container)
 
 ```powershell

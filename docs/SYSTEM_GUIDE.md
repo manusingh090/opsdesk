@@ -675,7 +675,7 @@ when the database still had the bulk seed.
    prediction (the field already exists).
 3. **Real theme discovery.** Cluster the embeddings of "needs review" tickets
    each week, and show clusters that grow as "possible new theme".
-4. **PII masking** (done for email addresses and phone numbers, see
+4. **PII masking** (done for email addresses, phone numbers and passport numbers, see
    `ai/redact.py`). Guest names and hotel names still go to the LLM because it needs
    them; masking names would need a name-recognition model.
 
@@ -782,8 +782,8 @@ cost, so only the call limit stops them before the provider's own cap). For
 default low); without the cap a thinking model can spend the whole token limit
 reasoning and return nothing, which is logged as "answer cut off". Answers
 must match a strict JSON schema and are checked again in code. The email is
-sent as untrusted data inside a fenced block, with email addresses and phone
-numbers replaced by `[email]` and `[phone]` (`ai/redact.py`), and OpenRouter only routes it to
+sent as untrusted data inside a fenced block, with email addresses, phone
+numbers and passport numbers replaced by `[email]`, `[phone]` and `[passport]` (`ai/redact.py`), and OpenRouter only routes it to
 providers that do not store or train on prompts (`data_collection: deny`). Tests use a fake backend and never call the network.
 
 ---
@@ -869,7 +869,7 @@ the background reading runs it shows a turning ring and updates by itself.
 | Retrain only if eval beats current | No test set, no retraining |
 | Themes from weekly clusters | Themes are the 8 fixed intents |
 | Copilot (LLM, stretch) | Not built |
-| PII masked before any model call | Email addresses and phone numbers masked before the LLM (`ai/redact.py`); guest names are not |
+| PII masked before any model call | Email addresses, phone numbers and passport numbers masked before the LLM (`ai/redact.py`); guest names are not (deck v9 wording matches) |
 | Notifications: email, Slack, Teams | None |
 | Valkey cache and queues | Not used |
 | Outbox events (Kafka at scale) | Postgres NOTIFY only, no outbox table |
