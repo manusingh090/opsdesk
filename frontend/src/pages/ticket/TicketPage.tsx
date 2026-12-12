@@ -9,6 +9,7 @@ import { ErrorBox, Loading, fmt, useNow } from "../../components/ui";
 import CaseHeader from "./CaseHeader";
 import LinkedCase from "./LinkedCase";
 import Ownership from "./Ownership";
+import ReadingCard from "./ReadingCard";
 import { CaseHref, type Act } from "./shared";
 import Threads from "./Threads";
 import Timeline from "./Timeline";
@@ -92,6 +93,7 @@ function TicketBody({ id }: { id: number }) {
         </section>
 
         <aside className="col-side">
+          {staff && <ReadingCard t={t} />}
           <TravelClock t={t} now={now} />
           {staff && (
             <Ownership

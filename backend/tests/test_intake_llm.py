@@ -134,5 +134,5 @@ def test_abandoned_email_is_finished_later():
         stale, fresh = db.get(InboundEmail, stale_id), db.get(InboundEmail, fresh_id)
         assert stale.status in ("ticket_created", "appended")
         assert fresh.status == "reading"  # may still be in progress elsewhere: left alone
-        fresh.status = "duplicate"  # tidy up so later runs do not pick it up
+        fresh.status, fresh.note = "duplicate", "Test email, closed by the test"  # tidy up so later runs do not pick it up
         db.commit()

@@ -547,7 +547,11 @@ email row and checks it is still waiting. Two workers that read the same email
 can therefore never both decide it. An email left "reading" by a crash is
 finished by a monitor that runs every minute and picks up emails older than two
 minutes. Each step (sender, read, booking, match, result) is saved on the email
-as a `trace` for the Inbox to show.
+as a `trace`. In the Inbox, "How it was handled" opens the email and draws
+these steps top to bottom (`components/FlowPath.tsx`): a tick for done, amber
+for something to check, red where it stopped, a dash for a skipped step, and a
+turning ring while the email is still being read. The AI's one-line summary
+and the full email sit beside it.
 
 The provider webhook checks a shared secret with a constant-time comparison.
 
@@ -773,7 +777,11 @@ providers that do not store or train on prompts (`data_collection: deny`). Tests
 **How it works.** React 19 with TypeScript, built by Vite, served by nginx.
 `src/api/client.ts` has a small `api()` helper and a `useApi()` hook that loads and
 optionally polls data. `src/app/live.tsx` keeps one WebSocket per browser tab.
-Pages are in `src/pages/`.
+Pages are in `src/pages/`. On the ticket page, staff see "What the agency
+needs" at the top of the side column (`pages/ticket/ReadingCard.tsx`): the AI's
+summary, the issue and how sure the reading is, booking numbers and dates found
+in the text, urgency, and who read it (the AI, or the classifier and why). While
+the background reading runs it shows a turning ring and updates by itself.
 
 **Weak spots.**
 

@@ -300,6 +300,17 @@ export interface InboxEmail {
   note: string;
   ticket_id: number | null;
   agency: string | null;
+  trace: FlowStep[]; // how intake handled it, step by step (empty for emails from before tracing)
+  summary: string | null; // the AI's one-line summary, when the AI read it
+}
+
+/** One step of a flow (backend intake._step). "pending" is only used by the frontend while reading. */
+export interface FlowStep {
+  key: string;
+  state: "ok" | "warn" | "stop" | "skip" | "pending";
+  label: string;
+  value: string;
+  detail?: string;
 }
 
 export interface InboxResult {

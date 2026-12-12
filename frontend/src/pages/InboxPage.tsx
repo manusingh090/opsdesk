@@ -1,9 +1,10 @@
-import { useState, type FormEvent } from "react";
+import { Fragment, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { api, useApi } from "../api/client";
+import FlowPath from "../components/FlowPath";
 import { Empty, ErrorBox, Loading, ago, useNow } from "../components/ui";
 import { useLiveReload } from "../app/live";
-import type { InboxEmail, InboxResult, Meta } from "../api/types";
+import type { FlowStep, InboxEmail, InboxResult, Meta } from "../api/types";
 
 const STATUS: Record<InboxEmail["status"], { label: string; kind: string }> = {
   ticket_created: { label: "New ticket", kind: "status-new" },
@@ -14,6 +15,40 @@ const STATUS: Record<InboxEmail["status"], { label: string; kind: string }> = {
   reading: { label: "Reading", kind: "status-pending" },
   converted: { label: "Placed by agent", kind: "status-resolved" },
 };
+
+const READING: FlowStep[] = [{ key: "read", state: "pending", label: "Read", value: "Reading the email", detail: "Usually a few seconds" }];
+
+/** The steps to draw for an email: its saved trace, or a moving step while it is still being read. */
+function stepsFor(e: InboxEmail): FlowStep[] {
+  if (e.status === "reading") return READING;
+  return e.trace;
+}
+
+/** The opened email: how it was handled on the left; what the agency needs and the email itself on the right. */
+function EmailDetail({ email, id }: { email: InboxEmail; id: string }) {
+  return (
+    <tr className="inbox-detail" id={id}>
+      <td colSpan={5}>
+        <div className="inbox-detail-grid">
+          <section>
+            <h4>How this email was handled</h4>
+            <FlowPath steps={stepsFor(email)} label={`How email ${email.id} was handled`} />
+          </section>
+          <section>
+            {email.summary && (
+              <>
+                <h4>What the agency needs</h4>
+                <p className="reading-quote">{email.summary}</p>
+              </>
+            )}
+            <h4>The email</h4>
+            <p className="inbox-body">{email.body || "(empty email)"}</p>
+          </section>
+        </div>
+      </td>
+    </tr>
+  );
+}
 
 interface Preset {
   label: string;
@@ -178,6 +213,14 @@ export default function InboxPage() {
   const meta = useApi<Meta>("/meta");
   const data = useApi<{ intake_enabled: boolean; counts: Record<string, number>; emails: InboxEmail[] }>("/inbox");
   const [result, setResult] = useState<InboxResult | null>(null);
+  const [open, setOpen] = useState<Set<number>>(new Set());
+  const toggle = (id: number) =>
+    setOpen((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   const now = useNow();
   useLiveReload(data.reload, (ev) => ev.type === "inbox" || ev.type === "automations");
 
@@ -196,7 +239,7 @@ export default function InboxPage() {
       {d && !d.intake_enabled && (
         <div className="paused-banner">❚❚ Email intake is paused. New emails are held and processed when it resumes (Automations).</div>
       )}
-      {d && meta.data?.demo_mode && <Simulator inbox={d.emails} onDone={(r) => { setResult(r); data.reload(); }} />}
+      {d && meta.data?.demo_mode && <Simulator inbox={d.emails} onDone={(r) => { setResult(r); setOpen((prev) => new Set(prev).add(r.id)); data.reload(); }} />}
       {result && (
         <div className="state">
           <strong>{result.duplicate ? "Duplicate delivery ignored." : STATUS[result.status].label + "."}</strong>{" "}
@@ -223,26 +266,42 @@ export default function InboxPage() {
             </tr>
           </thead>
           <tbody>
-            {d.emails.map((e) => (
-              <tr key={e.id}>
-                <td className="small">{ago(e.received_at, now)}</td>
-                <td>
-                  {e.from_name || e.from_email}
-                  <div className="muted small">{e.from_email}</div>
-                  {e.agency && <div className="muted small">{e.agency}</div>}
-                </td>
-                <td>
-                  {e.subject || <span className="muted">(no subject)</span>}
-                  <div className="muted small">{e.body.slice(0, 90)}</div>
-                </td>
-                <td>
-                  <span className={`pill pill-${STATUS[e.status].kind}`}>{STATUS[e.status].label}</span>
-                  <div className="muted small">{e.note}</div>
-                  {e.status === "unmatched" && <Convert email={e} onDone={data.reload} />}
-                </td>
-                <td>{e.ticket_id ? <Link to={`/tickets/${e.ticket_id}`}>#{e.ticket_id}</Link> : "—"}</td>
-              </tr>
-            ))}
+            {d.emails.map((e) => {
+              const shown = open.has(e.id);
+              const hasFlow = e.trace.length > 0 || e.status === "reading";
+              const detailId = `email-${e.id}-detail`;
+              return (
+                <Fragment key={e.id}>
+                  <tr>
+                    <td className="small">{ago(e.received_at, now)}</td>
+                    <td>
+                      {e.from_name || e.from_email}
+                      <div className="muted small">{e.from_email}</div>
+                      {e.agency && <div className="muted small">{e.agency}</div>}
+                    </td>
+                    <td>
+                      {e.subject || <span className="muted">(no subject)</span>}
+                      <div className="muted small">{e.body.slice(0, 90)}</div>
+                    </td>
+                    <td>
+                      <span className={`pill pill-${STATUS[e.status].kind}`}>{STATUS[e.status].label}</span>
+                      {hasFlow ? (
+                        <div>
+                          <button type="button" className="row-toggle" aria-expanded={shown} aria-controls={detailId} onClick={() => toggle(e.id)}>
+                            {shown ? "Hide" : "How it was handled"}
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="muted small">{e.note}</div>
+                      )}
+                      {e.status === "unmatched" && <Convert email={e} onDone={data.reload} />}
+                    </td>
+                    <td>{e.ticket_id ? <Link to={`/tickets/${e.ticket_id}`}>#{e.ticket_id}</Link> : "—"}</td>
+                  </tr>
+                  {shown && hasFlow && <EmailDetail email={e} id={detailId} />}
+                </Fragment>
+              );
+            })}
           </tbody>
         </table>
       )}
