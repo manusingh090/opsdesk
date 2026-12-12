@@ -3,7 +3,7 @@
 Before you present, reseed so every clock is fresh:
 
 ```powershell
-docker compose exec api python -m app.seed --reset
+docker compose exec api python -m app.db.seed --reset
 ```
 
 Wait 30 seconds after reseeding so the SLA monitor has auto-escalated the breached Northwind ticket. Open http://localhost:8080. Password for every account: the `OPSDESK_DEMO_PASSWORD` value (default `opsdesk-demo`).

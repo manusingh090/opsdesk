@@ -1,6 +1,6 @@
 import pytest
 
-from app.services.side_threads import Recipient, ThreadError, normalize_recipients, recipient_diff
+from app.tickets.side_threads import Recipient, ThreadError, normalize_recipients, recipient_diff
 
 
 def r(email, name="X", kind="supplier"):

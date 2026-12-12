@@ -5,7 +5,7 @@ from typing import Any
 
 import httpx
 
-from app.services.llm import EMBED_DIM, LlmError, Usage
+from app.ai.llm import EMBED_DIM, LlmError, Usage
 
 
 class FakeLLM:

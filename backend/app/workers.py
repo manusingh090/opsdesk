@@ -1,0 +1,81 @@
+"""Background jobs that run inside the API process, started and stopped by main.lifespan.
+
+Each job is a plain function run in a thread on a fixed interval. A failing run is
+logged and retried on the next tick; it never stops the loop.
+
+- SLA monitor: auto-escalates tickets past their travel-clock deadline, and purges
+  expired idempotency keys.
+- Reading monitor: finishes reading that a crash or restart left half-done (emails
+  still "reading", portal tickets still unread). Safe on every API instance: each
+  item is decided under a row lock and checked again first.
+- IMAP poller: reads the support mailbox (only when OPSDESK_IMAP_* is set).
+"""
+
+import asyncio
+import logging
+from collections.abc import Callable
+
+from app.ai import ticket_reading
+from app.config import Settings
+from app.mail import intake
+from app.mail.imap_poller import ImapPoller
+from app.tickets.escalation import sweep_breaches
+from app.tickets.idempotency import purge_expired as purge_expired_keys
+
+log = logging.getLogger(__name__)
+
+READING_SWEEP_SECONDS = 60
+
+
+async def every(stop: asyncio.Event, seconds: float, name: str, job: Callable[[], str | None]) -> None:
+    """Run ``job`` in a thread every ``seconds`` until ``stop`` is set. ``job`` returns a line to log, or None."""
+    while not stop.is_set():
+        try:
+            message = await asyncio.to_thread(job)
+            if message:
+                log.info("%s: %s", name, message)
+        except Exception:  # keep the loop alive; the next tick retries
+            log.exception("%s failed", name)
+        try:
+            await asyncio.wait_for(stop.wait(), timeout=seconds)
+        except TimeoutError:
+            pass
+
+
+def sla_job() -> str | None:
+    n = sweep_breaches()
+    purge_expired_keys()
+    return f"auto-escalated {n} ticket(s)" if n else None
+
+
+def email_reading_job() -> str | None:
+    n = intake.recover_stale()
+    return f"finished reading {n} email(s) left half-done" if n else None
+
+
+def ticket_reading_job() -> str | None:
+    n = ticket_reading.recover_stale()
+    return f"finished reading {n} ticket(s) left half-done" if n else None
+
+
+def imap_job(poller: ImapPoller) -> Callable[[], str | None]:
+    def job() -> str | None:
+        res = poller.poll_once()
+        return res.summary() if res.fetched else None
+
+    return job
+
+
+def start(stop: asyncio.Event, settings: Settings) -> list[asyncio.Task[None]]:
+    tasks = [
+        asyncio.create_task(every(stop, settings.sla_sweep_seconds, "SLA monitor", sla_job)),
+        asyncio.create_task(every(stop, READING_SWEEP_SECONDS, "Email reading monitor", email_reading_job)),
+        asyncio.create_task(every(stop, READING_SWEEP_SECONDS, "Ticket reading monitor", ticket_reading_job)),
+    ]
+    if settings.imap_enabled:
+        log.info("IMAP poller watching %s@%s/%s every %ss", settings.imap_user, settings.imap_host,
+                 settings.imap_folder, settings.imap_poll_seconds)
+        tasks.append(asyncio.create_task(every(stop, settings.imap_poll_seconds, "IMAP poll", imap_job(ImapPoller(settings)))))
+    elif settings.imap_host:
+        log.warning("OPSDESK_IMAP_HOST is set but user or password is missing; IMAP poller is off")
+    return tasks

@@ -13,13 +13,13 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import OperationalError
 
+from app.ai import llm, ticket_reading
 from app.config import get_settings
-from app.db import SYSTEM, session_for, utcnow
+from app.db.models import Ticket, TimelineEvent
+from app.db.session import SYSTEM, session_for, utcnow
 from app.main import app
-from app.models import Ticket, TimelineEvent
-from app.services import llm, ticket_reading
 from tests.fake_llm import FakeLLM
-from tests.test_llm_triage import answer
+from tests.test_ai_triage import answer
 
 REQUESTER = "ops@skyline.demo"
 AGENT = "agent07@opsdesk.demo"

@@ -1,7 +1,7 @@
 import pytest
 
-from app.services.llm_triage import _user_message
-from app.services.redact import mask_pii
+from app.ai.redact import mask_pii
+from app.ai.triage import _user_message
 
 
 @pytest.mark.parametrize(

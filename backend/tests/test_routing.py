@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from app.services.routing import AgentSnapshot, score_agents
+from app.tickets.routing import AgentSnapshot, score_agents
 
 NOW = datetime(2026, 12, 5, 12, 0, tzinfo=UTC)
 
@@ -44,7 +44,7 @@ def test_nobody_eligible_leaves_ticket_in_triage():
 
 
 def test_normalize_weights():
-    from app.services.routing import normalize_weights
+    from app.tickets.routing import normalize_weights
 
     w = normalize_weights({"region": 2, "skill": 1, "load": 1, "owner": 0})
     assert w == {"region": 0.5, "skill": 0.25, "load": 0.25, "owner": 0.0}

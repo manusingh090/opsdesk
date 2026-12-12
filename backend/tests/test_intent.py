@@ -1,6 +1,6 @@
 import pytest
 
-from app.services.intent import AUTO_APPLY_THRESHOLD, suggest
+from app.ai.intent import AUTO_APPLY_THRESHOLD, suggest
 
 
 @pytest.mark.parametrize(

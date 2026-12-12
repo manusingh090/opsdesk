@@ -13,11 +13,12 @@ import pytest
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import OperationalError
 
-from app.db import SYSTEM, session_for, utcnow
-from app.models import Comment, InboundEmail, Ticket
-from app.services import intake, llm
+from app.ai import llm
+from app.db.models import Comment, InboundEmail, Ticket
+from app.db.session import SYSTEM, session_for, utcnow
+from app.mail import intake
 from tests.fake_llm import TIMEOUT, FakeLLM
-from tests.test_llm_triage import answer
+from tests.test_ai_triage import answer
 
 SKYLINE = "ops@skyline.demo"
 

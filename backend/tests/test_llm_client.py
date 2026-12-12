@@ -1,7 +1,7 @@
 import pytest
 from pydantic import BaseModel
 
-from app.services import llm
+from app.ai import llm
 from tests.fake_llm import TIMEOUT, FakeLLM
 
 

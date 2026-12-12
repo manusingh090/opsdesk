@@ -16,9 +16,9 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
-from .config import get_settings
-from .db import RlsContext, session_for, utcnow
-from .models import User
+from app.config import get_settings
+from app.db.models import User
+from app.db.session import RlsContext, session_for, utcnow
 
 _ITERATIONS = 210_000
 STAFF_ROLES = ("agent", "em", "lead")

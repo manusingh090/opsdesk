@@ -9,9 +9,9 @@ import pytest
 from sqlalchemy import select, text
 from sqlalchemy.exc import OperationalError
 
-from app.db import SYSTEM, session_for
-from app.models import WORKABLE_STATUSES, Ticket
-from app.services import escalation, routing
+from app.db.models import WORKABLE_STATUSES, Ticket
+from app.db.session import SYSTEM, session_for
+from app.tickets import escalation, routing
 
 
 def _db_or_skip() -> None:
