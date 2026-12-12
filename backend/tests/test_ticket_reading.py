@@ -1,7 +1,7 @@
 """Portal tickets read in the background, against the real database (a fake LLM).
 
-Like the journey tests these write to the compose database: each run adds a few
-Skyline Travels tickets. Skipped when the database or the demo data is missing.
+Runs against the separate test database (see conftest.py): each run adds a few
+Skyline Travels tickets there. Skipped when the database or the demo data is missing.
 """
 
 import time

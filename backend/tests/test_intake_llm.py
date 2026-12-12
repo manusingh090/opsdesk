@@ -1,7 +1,7 @@
 """Email intake with the LLM (a fake) against the real database.
 
-Like the journey tests these write to the compose database: each run adds a few emails
-and tickets for Skyline Travels. Skipped when the database is not reachable.
+Runs against the separate test database (see conftest.py): each run adds a few emails
+and tickets for Skyline Travels there. Skipped when the database is not reachable.
 """
 
 import time
