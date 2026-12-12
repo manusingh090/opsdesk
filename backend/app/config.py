@@ -56,6 +56,9 @@ class Settings(BaseSettings):
     llm_reasoning_effort: Literal["", "minimal", "low", "medium", "high"] = "low"
     # Calls stop for the rest of the UTC day once this much has been spent (USD, from usage.cost).
     llm_daily_budget_usd: float = Field(2.0, ge=0)
+    # Calls stop for the day after this many reach the provider (0 = no limit). Free models
+    # report no cost, so the budget never stops them; the provider's own daily cap would.
+    llm_daily_call_limit: int = Field(500, ge=0)
 
     @property
     def support_addresses(self) -> list[str]:

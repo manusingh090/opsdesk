@@ -6,7 +6,7 @@ Rules every caller gets for free:
     caller validates it again. Anything else counts as a failed call, never as an answer.
   * Never call this inside a database transaction: a slow provider would hold locks.
   * Every call is logged to ``llm_calls`` (model, prompt version, tokens, cost, latency,
-    outcome), and calls stop for the day once the daily budget is spent.
+    outcome), and calls stop for the day once the daily budget or the daily call limit is used up.
   * Only providers that do not keep request data are used (``data_collection: deny``).
 """
 
@@ -156,16 +156,32 @@ def chat_model() -> str:
     return get_settings().llm_model or "fake"
 
 
-def _spent_today() -> float:
+_STOPPED = ("budget", "limit")  # calls refused before reaching the provider
+
+
+def _used_today() -> tuple[float, int]:
+    """Spend and number of calls that reached the provider since UTC midnight."""
     start = datetime.combine(utcnow().date(), dtime.min, tzinfo=utcnow().tzinfo)
     with session_for(SYSTEM) as db:
-        return float(db.scalar(select(func.coalesce(func.sum(LlmCall.cost_usd), 0.0)).where(LlmCall.at >= start)) or 0.0)
+        spent, calls = db.execute(
+            select(func.coalesce(func.sum(LlmCall.cost_usd), 0.0), func.count())
+            .where(LlmCall.at >= start, LlmCall.outcome.not_in(_STOPPED))
+        ).one()
+    return float(spent or 0.0), int(calls)
 
 
-def _over_budget() -> bool:
+def _stopped_today() -> tuple[str, str] | None:
+    """(status, reason) once today's budget or call limit is used up. The call limit matters
+    for free models, which report no cost, so the budget alone would never stop them."""
     if _override is not None:  # fakes cost nothing and must not need a database
-        return False
-    return _spent_today() >= get_settings().llm_daily_budget_usd
+        return None
+    s = get_settings()
+    spent, calls = _used_today()
+    if spent >= s.llm_daily_budget_usd:
+        return "budget", "daily budget spent"
+    if s.llm_daily_call_limit and calls >= s.llm_daily_call_limit:
+        return "limit", f"daily limit of {s.llm_daily_call_limit} calls reached"
+    return None
 
 
 def _record(purpose: str, model: str, prompt_version: str, outcome: str, error: str, usage: Usage, started: float) -> None:
@@ -187,7 +203,7 @@ def _record(purpose: str, model: str, prompt_version: str, outcome: str, error: 
 @dataclass(frozen=True)
 class Outcome[R]:
     value: R | None
-    status: str  # ok | invalid | error | timeout | budget | off
+    status: str  # ok | invalid | error | timeout | budget | limit | off
     model: str
     error: str = ""
 
@@ -209,9 +225,9 @@ def chat_json(
     if backend is None:
         return Outcome(None, "off", model)
     started = time.monotonic()
-    if _over_budget():
-        _record(purpose, model, prompt_version, "budget", "daily budget spent", Usage(), started)
-        return Outcome(None, "budget", model, "daily budget spent")
+    if stop := _stopped_today():
+        _record(purpose, model, prompt_version, stop[0], stop[1], Usage(), started)
+        return Outcome(None, stop[0], model, stop[1])
     usage = Usage()
     try:
         content, usage = backend.chat(
@@ -245,8 +261,8 @@ def embed(texts: list[str]) -> list[list[float]] | None:
     if backend is None or not texts:
         return None
     started = time.monotonic()
-    if _over_budget():
-        _record("embed", model, "", "budget", "daily budget spent", Usage(), started)
+    if stop := _stopped_today():
+        _record("embed", model, "", stop[0], stop[1], Usage(), started)
         return None
     usage = Usage()
     try:
@@ -289,6 +305,7 @@ def usage_today() -> dict[str, Any]:
         "failed": calls - ok,
         "spent_usd": round(spent, 4),
         "budget_usd": s.llm_daily_budget_usd,
+        "call_limit": s.llm_daily_call_limit or None,
         "avg_latency_ms": int(sum(lat) / calls) if calls else None,
         "by_purpose": {p: sum(r[2] for r in rows if r[0] == p) for p in sorted({r[0] for r in rows})},
     }

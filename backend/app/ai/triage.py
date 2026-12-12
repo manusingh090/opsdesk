@@ -138,7 +138,7 @@ class Triage:
     urgency_reason: str | None = None
     model: str = intent_svc.MODEL_VERSION
     prompt_version: str = ""
-    fallback: str | None = None  # why the classifier was used: off | switched_off | timeout | invalid | error | budget
+    fallback: str | None = None  # why the classifier was used: off | switched_off | timeout | invalid | error | budget | limit
     classifier_intent: str | None = None  # the classifier's own guess, kept for comparison
     classifier_confidence: float | None = None
 

@@ -11,6 +11,7 @@ const FALLBACK: Record<string, string> = {
   invalid: "AI answer was unusable",
   error: "AI call failed",
   budget: "AI over today's budget",
+  limit: "AI over today's call limit",
 };
 
 /** "check_in" or "check-in date" as the AI wrote it, shown as "Check in" / "Check-in date". */

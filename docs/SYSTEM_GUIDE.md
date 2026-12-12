@@ -775,7 +775,9 @@ need tests on every screen.
 
 **LLM safety** (`backend/app/ai/llm.py`). Every LLM call is logged in
 `llm_calls` (purpose, model, prompt version, outcome, tokens, cost, time).
-Calls stop for the day once `OPSDESK_LLM_DAILY_BUDGET_USD` is spent. For
+Calls stop for the day once `OPSDESK_LLM_DAILY_BUDGET_USD` is spent, or once
+`OPSDESK_LLM_DAILY_CALL_LIMIT` calls have been made (free models report no
+cost, so only the call limit stops them before the provider's own cap). For
 "thinking" models the client caps reasoning (`OPSDESK_LLM_REASONING_EFFORT`,
 default low); without the cap a thinking model can spend the whole token limit
 reasoning and return nothing, which is logged as "answer cut off". Answers

@@ -129,7 +129,7 @@ def _read_step(tri: Triage) -> dict[str, str]:
 
 FALLBACK_TEXT = {
     "switched_off": "switched off", "timeout": "timed out", "invalid": "gave an unusable answer",
-    "error": "failed", "budget": "over today's budget",
+    "error": "failed", "budget": "over today's budget", "limit": "over today's call limit",
 }
 
 

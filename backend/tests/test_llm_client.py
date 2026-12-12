@@ -95,3 +95,20 @@ def test_answer_cut_off_by_thinking_is_reported_as_such():
     }
     with pytest.raises(llm.LlmError, match=r"cut off at the 500-token limit \(thinking used 498\)"):
         _chat(_router("low", cut, []))
+
+
+def _limits(monkeypatch, *, spent: float, calls: int, budget: float, limit: int) -> tuple[str, str] | None:
+    monkeypatch.setattr(llm, "_override", None)
+    monkeypatch.setattr(llm, "_used_today", lambda: (spent, calls))
+    monkeypatch.setattr(llm, "get_settings", lambda: type("S", (), {"llm_daily_budget_usd": budget, "llm_daily_call_limit": limit})())
+    return llm._stopped_today()
+
+
+def test_call_limit_stops_free_models_that_never_cost_anything(monkeypatch):
+    assert _limits(monkeypatch, spent=0.0, calls=44, budget=2.0, limit=45) is None
+    assert _limits(monkeypatch, spent=0.0, calls=45, budget=2.0, limit=45) == ("limit", "daily limit of 45 calls reached")
+
+
+def test_budget_still_wins_and_zero_means_no_call_limit(monkeypatch):
+    assert _limits(monkeypatch, spent=2.0, calls=1, budget=2.0, limit=45) == ("budget", "daily budget spent")
+    assert _limits(monkeypatch, spent=0.0, calls=10_000, budget=2.0, limit=0) is None
