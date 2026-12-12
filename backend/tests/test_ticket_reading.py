@@ -15,7 +15,7 @@ from sqlalchemy.exc import OperationalError
 
 from app.ai import llm, ticket_reading
 from app.config import get_settings
-from app.db.models import Ticket, TimelineEvent
+from app.db.models import Booking, Ticket, TicketLink, TimelineEvent
 from app.db.session import SYSTEM, session_for, utcnow
 from app.main import app
 from tests.fake_llm import FakeLLM
@@ -164,3 +164,40 @@ def test_abandoned_ticket_is_finished_by_the_monitor(client: TestClient):
         left = db.scalar(select(func.count()).select_from(Ticket).where(Ticket.id == fresh["id"], Ticket.intent.is_(None)))
     assert left == 1
     ticket_reading.read_ticket(fresh["id"])  # tidy up: finish it with the classifier
+
+
+def _events(ticket_id: int, kind: str) -> list[str]:
+    with session_for(SYSTEM) as db:
+        return list(db.scalars(select(TimelineEvent.summary).where(TimelineEvent.ticket_id == ticket_id, TimelineEvent.kind == kind)))
+
+
+def test_booking_named_in_the_text_is_attached(client: TestClient):
+    with llm.use_backend(FakeLLM([answer(intent="payment_issue", booking_refs=["4472301"])])):
+        out = _create(client, title="Hotel says room not paid", description="Corniche Pearl says booking 4472301 is unpaid.")
+    with session_for(SYSTEM) as db:
+        t = db.get(Ticket, out["id"])
+        b = db.get(Booking, "4472301")
+        assert t.tboh == "4472301" and t.hotel_name == b.hotel_name and t.check_in == b.check_in and t.lcd == b.lcd
+    assert any("4472301" in e and "attached" in e for e in _events(out["id"], "booking"))
+    assert len(_events(out["id"], "sla")) == 2  # first without a booking, then with the booking's travel clock
+
+
+def test_another_agencys_booking_is_never_attached(client: TestClient):
+    with llm.use_backend(FakeLLM([answer(intent="supplier_no_show", booking_refs=["5520999"])])):
+        out = _create(client, description="Hotel cannot find booking 5520999.")  # a Globetrek booking
+    with session_for(SYSTEM) as db:
+        assert db.get(Ticket, out["id"]).tboh is None
+    assert _events(out["id"], "booking") == []
+
+
+def test_second_booking_is_noted_and_its_open_ticket_suggested(client: TestClient):
+    with llm.use_backend(FakeLLM([answer(intent="special_request", booking_refs=[])] * 2)):
+        other = _create(client, title="Invoice copy", description="Invoice copy please.", tboh="4472301", intent="payment_issue")
+        out = _create(client, title="Dates", description="Move TBOH 4471950 and TBOH 4472301 to 24 Dec.")
+    with session_for(SYSTEM) as db:
+        t = db.get(Ticket, out["id"])
+        assert t.tboh == "4471950"
+        a, b = sorted((t.id, other["id"]))
+        link = db.scalar(select(TicketLink).where(TicketLink.a_id == a, TicketLink.b_id == b))
+        assert link is not None and link.status == "suggested" and link.reason == "Also mentions booking 4472301"
+    assert any("Also mentions booking 4472301" in e for e in _events(out["id"], "booking"))

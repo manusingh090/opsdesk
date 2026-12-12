@@ -12,7 +12,7 @@ from app.ai.triage import Triage, classifier_only
 from app.db.models import Ticket
 from app.db.session import utcnow
 from app.platform import automations
-from app.tickets import linkage, routing, sla
+from app.tickets import bookings, linkage, routing, sla
 from app.tickets.timeline import add_event
 
 
@@ -49,11 +49,20 @@ def start_unread(db: Session, ticket_id: int) -> None:
 
 def apply_reading(db: Session, t: Ticket, triage: Triage) -> None:
     """Second half of ``start_unread``. The caller holds the ticket row lock and has
-    checked it is still unread."""
+    checked it is still unread.
+
+    If the agency picked no booking but the text names one of theirs, it is attached now
+    (travel clock and deadline follow); further bookings mentioned are noted beside it."""
     was_unset = t.intent is None
     chosen_by = "an agent" if t.intent_source == "agent" else "requester"
     _classify(db, t, triage, chosen_by)
-    if was_unset and t.intent is not None:  # booking links were made at creation; add the intent suggestions
+    owned = bookings.own_bookings(db, t.agency_id, bookings.tboh_candidates(t.title, t.description) + triage.booking_refs)
+    attached = t.tboh is None and bool(owned)
+    if attached:
+        bookings.attach(db, t, owned[0])
+        deadline = apply_deadline(t)
+        add_event(db, t, "sla", f"SLA due {deadline.due_at:%d %b %H:%M} UTC ({deadline.basis})")
+    if attached or (was_unset and t.intent is not None):  # links for the new booking and the intent
         auto, suggested = linkage.link_on_create(db, t, auto=automations.is_enabled(db, "auto_link"))
         if auto:  # a ticket on the same booking that arrived while this one was being read
             ids = ", ".join(f"#{o.id}" for o in auto)
@@ -61,6 +70,7 @@ def apply_reading(db: Session, t: Ticket, triage: Triage) -> None:
         if suggested:
             ids = ", ".join(f"#{o.id}" for o in suggested)
             add_event(db, t, "link_suggested", f"Suggested links {ids}: same agency and intent", data={"ids": [o.id for o in suggested]})
+    bookings.note_others(db, t, owned)
     t.reading_since = None
 
 

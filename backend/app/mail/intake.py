@@ -51,12 +51,11 @@ from app.ai.triage import read as read_email
 from app.db.models import ACTIVE_STATUSES, Agency, Booking, Comment, InboundEmail, Ticket, User
 from app.db.session import SYSTEM, session_for, utcnow
 from app.platform import automations
-from app.tickets import linkage, pipeline
+from app.tickets import bookings, linkage, pipeline
+from app.tickets.bookings import tboh_candidates
 from app.tickets.factory import new_ticket
 from app.tickets.timeline import add_event
 
-TBOH_RE = re.compile(r"\bTBOH\s*[:#-]?\s*(\d{5,12})\b", re.IGNORECASE)
-BARE_REF_RE = re.compile(r"(?<![\d.])(\d{7})(?![\d.])")
 TICKET_REF_RE = re.compile(r"\[OpsDesk\s*#(\d+)\]", re.IGNORECASE)
 PREFIX_RE = re.compile(r"^\s*((re|fw|fwd|aw)\s*:\s*)+", re.IGNORECASE)
 QUOTE_HEADER_RE = re.compile(r"^\s*On .{3,200} wrote:\s*$", re.IGNORECASE)
@@ -107,13 +106,6 @@ def clean_subject(subject: str) -> str:
 def ticket_ref(subject: str) -> int | None:
     m = TICKET_REF_RE.search(subject or "")
     return int(m.group(1)) if m else None
-
-
-def tboh_candidates(subject: str, body: str) -> list[str]:
-    text = f"{subject}\n{body}"
-    explicit = TBOH_RE.findall(text)
-    bare = [r for r in BARE_REF_RE.findall(text) if r not in explicit]
-    return explicit + bare  # explicit "TBOH 1234567" first, then bare 7-digit numbers
 
 
 def priority_for(subject: str, body: str, tri: Triage | None = None) -> str:
@@ -171,14 +163,17 @@ def _thread_target(db: Session, row: InboundEmail, agency: Agency) -> Ticket | N
     return t if t is not None and t.agency_id == agency.id else None  # never thread across agencies
 
 
-def _booking_for(db: Session, row: InboundEmail, agency: Agency, tri: Triage | None = None) -> Booking | None:
-    refs = tboh_candidates(row.subject, row.body)
-    refs += [r for r in (tri.booking_refs if tri else []) if r not in refs]
-    for ref in refs:
-        b = db.get(Booking, ref)
-        if b is not None and b.agency_id == agency.id:  # only the sender's own bookings
-            return b
-    return None
+def _bookings_for(db: Session, row: InboundEmail, agency: Agency, tri: Triage | None = None) -> list[Booking]:
+    """The sender's own bookings named in the email; the first is the ticket's main booking."""
+    refs = tboh_candidates(row.subject, row.body) + (tri.booking_refs if tri else [])
+    return bookings.own_bookings(db, agency.id, refs)
+
+
+def _booking_step(owned: list[Booking], none_found: str) -> dict[str, str]:
+    if not owned:
+        return _step("booking", "warn", "Booking", "None found", none_found)
+    also = f"; also mentions {', '.join(b.tboh for b in owned[1:])}" if len(owned) > 1 else ""
+    return _step("booking", "ok", "Booking", owned[0].tboh, f"{owned[0].hotel_name}{also}")
 
 
 def _same_issue_target(db: Session, agency: Agency, tri: Triage, booking: Booking | None) -> tuple[Ticket | None, str]:
@@ -225,7 +220,7 @@ def _append(db: Session, row: InboundEmail, t: Ticket, who: str, requester: User
     if t.status == "closed":  # a closed case stays closed: open a follow-up linked to it
         agency = db.get(Agency, t.agency_id)
         tri = Triage.from_json(row.triage) or classifier_only(f"{row.subject}\n{row.body}", "not_read")
-        follow = _create(db, row, agency, who, requester, tri, _booking_for(db, row, agency, tri), title=f"Follow-up: {t.title}")
+        follow = _create(db, row, agency, who, requester, tri, _bookings_for(db, row, agency, tri), title=f"Follow-up: {t.title}")
         linkage.add_link(db, t, follow, "manual", "confirmed", f"Follow-up email on closed #{t.id}")
         return f"#{t.id} is closed; opened follow-up #{follow.id}"
     db.add(
@@ -248,13 +243,13 @@ def _append(db: Session, row: InboundEmail, t: Ticket, who: str, requester: User
 
 def _create(
     db: Session, row: InboundEmail, agency: Agency, who: str, requester: User | None, tri: Triage,
-    booking: Booking | None, title: str | None = None,
+    owned: list[Booking], title: str | None = None,
 ) -> Ticket:
     subject = clean_subject(row.subject)
     t = new_ticket(
         db,
         agency=agency,
-        booking=booking,
+        booking=owned[0] if owned else None,
         requester_id=requester.id if requester else None,
         title=title or subject or row.body.split("\n", 1)[0][:120] or "(no subject)",
         description=row.body or "(empty email)",
@@ -265,6 +260,7 @@ def _create(
         actor_id=requester.id if requester else None,
     )
     pipeline.on_ticket_created(db, t.id, tri)
+    bookings.note_others(db, t, owned[1:])
     row.ticket_id = t.id
     return t
 
@@ -297,22 +293,19 @@ def _handle(db: Session, row: InboundEmail, tri: Triage | None) -> None:
     tri = tri or classifier_only(f"{row.subject}\n{row.body}", "not_read")
     row.triage = tri.to_json()
     trace.append(_read_step(tri))
-    booking = _booking_for(db, row, agency, tri)
-    trace.append(
-        _step("booking", "ok", "Booking", booking.tboh, booking.hotel_name)
-        if booking
-        else _step("booking", "warn", "Booking", "None found", "No number of theirs in the email")
-    )
-    same, why = _same_issue_target(db, agency, tri, booking)
+    owned = _bookings_for(db, row, agency, tri)
+    trace.append(_booking_step(owned, "No number of theirs in the email"))
+    same, why = _same_issue_target(db, agency, tri, owned[0] if owned else None)
     if same is not None:
         trace.append(_step("match", "ok", "Same issue", f"Open #{same.id}", "Same booking and issue"))
         note = _append(db, row, same, who, requester) + _raise_priority(db, row, same, who, tri)
+        bookings.note_others(db, same, owned[1:])
         trace.append(_step("result", "ok", "Result", f"Added to #{row.ticket_id}", note))
         row.status, row.trace = "appended", trace
         row.note = f"Same booking and issue as open #{same.id} ({matched_by}): {note}"
         return
     trace.append(_step("match", "skip", "Same issue", "No match", why))
-    t = _create(db, row, agency, who, requester, tri, booking)
+    t = _create(db, row, agency, who, requester, tri, owned)
     trace.append(_step("result", "ok", "Result", f"New ticket #{t.id}", f"{t.priority}, {INTENTS.get(t.intent or '', 'intent to set')}"))
     row.status, row.trace = "ticket_created", trace
     row.note = f"New ticket #{t.id} for {agency.name} ({matched_by})" + (f", TBOH {t.tboh}" if t.tboh else ", no TBOH found")
@@ -431,15 +424,14 @@ def convert(email_id: int, agency_id: int, actor_label: str) -> dict[str, Any]:
         agency = db.get(Agency, agency_id)
         row.agency_id = agency.id
         row.triage = tri.to_json()
-        booking = _booking_for(db, row, agency, tri)
-        t = _create(db, row, agency, row.from_name or row.from_email, None, tri, booking)
+        owned = _bookings_for(db, row, agency, tri)
+        t = _create(db, row, agency, row.from_name or row.from_email, None, tri, owned)
         row.status = "converted"
         row.note = f"Placed with {agency.name} by {actor_label}; ticket #{t.id}"
         row.trace = [
             _step("sender", "warn", "Sender", agency.name, f"Placed by {actor_label}"),
             _read_step(tri),
-            _step("booking", "ok", "Booking", booking.tboh, booking.hotel_name) if booking
-            else _step("booking", "warn", "Booking", "None found", f"No {agency.name} booking in the email"),
+            _booking_step(owned, f"No {agency.name} booking in the email"),
             _step("result", "ok", "Result", f"New ticket #{t.id}", f"{t.priority}, {INTENTS.get(t.intent or '', 'intent to set')}"),
         ]
         db.commit()

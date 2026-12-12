@@ -253,7 +253,11 @@ clock do not need the intent, so nothing waits for it. Step 2 marks the ticket
 then locks the ticket, checks it is still unread and applies the reading: the
 intent (unless the requester or an agent already chose one, in which case the
 reading is only recorded beside it), the themes and intent-based link
-suggestions. Its commit sends the usual live update, so an open ticket page
+suggestions. If the agency picked no booking but the text names one of their
+own bookings, it is attached now (`tickets/bookings.py`): hotel, supplier, the
+booking's travel dates, the 24-hour P1 rule, a new SLA deadline and
+same-booking links. The owner chosen at step 2 is kept. A number that belongs
+to another agency is never attached. Its commit sends the usual live update, so an open ticket page
 refreshes. If the process dies before step 3 finishes, the reading monitor
 (`workers.py`, every minute) finishes any ticket unread for over two
 minutes. The row lock means a ticket is never read into twice.
@@ -543,6 +547,11 @@ replies on existing tickets.
    anyone can type them, including an instruction injected into the email. Only
    the classifier fallback uses those words. The pipeline then runs
    as usual.
+7. **More than one booking**: a ticket has one main booking (the first of the
+   agency's own bookings named). Any others are shown in the Inbox step ("also
+   mentions ...") and noted on the ticket's timeline, and an open ticket on one
+   of them is suggested as a link, never linked silently. The same applies to
+   portal tickets when they are read.
 
 **Never inside a transaction.** The LLM call can take seconds, so intake works
 in three steps: store and commit the email ("reading"), read it with no

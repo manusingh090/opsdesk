@@ -14,7 +14,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.exc import OperationalError
 
 from app.ai import llm
-from app.db.models import Comment, InboundEmail, Ticket
+from app.db.models import Comment, InboundEmail, Ticket, TimelineEvent
 from app.db.session import SYSTEM, session_for, utcnow
 from app.mail import intake
 from tests.fake_llm import TIMEOUT, FakeLLM
@@ -136,3 +136,17 @@ def test_abandoned_email_is_finished_later():
         assert fresh.status == "reading"  # may still be in progress elsewhere: left alone
         fresh.status, fresh.note = "duplicate", "Test email, closed by the test"  # tidy up so later runs do not pick it up
         db.commit()
+
+
+def test_email_naming_two_bookings_keeps_the_first_and_notes_the_second():
+    with session_for(SYSTEM) as db:
+        started = db.scalar(select(func.now()))
+    with llm.use_backend(FakeLLM([answer(intent="amendment_request", booking_refs=["4471950", "4472301"])])):
+        out = _send("Date change", "Please move TBOH 4471950 and TBOH 4472301 to 24 Dec.")
+    with session_for(SYSTEM) as db:
+        row = db.get(InboundEmail, out["id"])
+        step = next(s for s in row.trace if s["key"] == "booking")
+        assert step["value"] == "4471950" and step["detail"].endswith("also mentions 4472301")
+        t = db.get(Ticket, out["ticket_id"])
+        notes = db.scalars(select(TimelineEvent.summary).where(TimelineEvent.ticket_id == t.id, TimelineEvent.kind == "booking", TimelineEvent.at >= started)).all()
+        assert any(n.startswith("Also mentions booking 4472301") for n in notes)

@@ -104,7 +104,7 @@ Demo script: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md). How the system works in
 | Intake | Same email delivered twice is recorded once (unique Message-ID); unknown senders wait in the Inbox for an agent to place; replies never cross agencies | ✅ |
 | Intake | Provider webhook `POST /api/inbound/email` (shared secret) plus an Inbox page; its test email sender shows only in demo mode (`OPSDESK_DEMO_MODE`), and its endpoint is switched off outside it | ✅ |
 | Intake | IMAP poller reads a real support mailbox (Gmail, Outlook, any IMAP) every 30s: MIME parsing (encoded headers, HTML-only mail, attachments listed), out-of-office/bounce/bulk mail skipped, marked read only after intake commits, failing messages flagged after 3 tries | ✅ (set `OPSDESK_IMAP_*` in `.env`) |
-| Intake | LLM reads each fresh email (intent, booking numbers, urgency, summary) outside any transaction, and each portal ticket in the background after it is routed, with the classifier as fallback; each call logged with cost, daily budget, kill switch; contact details masked first; the Inbox shows each email's handling as a step-by-step path and the ticket page a "What the agency needs" card for staff | ✅ (set `OPSDESK_LLM_*` in `.env`; without it the classifier is used) |
+| Intake | LLM reads each fresh email (intent, booking numbers, urgency, summary) outside any transaction, and each portal ticket in the background after it is routed (attaching a booking named in the text when the agency gave none, and noting any further bookings), with the classifier as fallback; each call logged with cost, daily budget, kill switch; contact details masked first; the Inbox shows each email's handling as a step-by-step path and the ticket page a "What the agency needs" card for staff | ✅ (set `OPSDESK_LLM_*` in `.env`; without it the classifier is used) |
 | Safety | Kill switch per automation (auto-routing, auto-linking, SLA auto-escalation, intent auto-classification, AI reading, email intake): lead pauses with a reason, work waits for a person, each skipped step is noted on the ticket, every change is logged | ✅ |
 | **MVP-7** | Roles: requester, agent, Escalation Manager, lead | ✅ |
 | MVP-7 | Strict agency isolation in Postgres row-level security (FORCE RLS), not just app code | ✅ |
@@ -195,7 +195,7 @@ backend/app/
   auth.py            demo login, JWT, role guards, RLS-scoped DB session
   api/               HTTP layer: routes/ (one file per area), request and response schemas, serializers
   db/                session, ORM models, setup (tables, app role, grants, RLS, migrations), seed
-  tickets/           ticket lifecycle: factory, pipeline, priority rules, linkage, routing, travel clock (sla),
+  tickets/           ticket lifecycle: factory, pipeline, bookings, priority rules, linkage, routing, travel clock (sla),
                      escalation, timeline, side threads, idempotency
   mail/              email intake, IMAP poller, MIME parsing
   ai/                LLM client, triage (reading a complaint), background ticket reading, PII masking,
