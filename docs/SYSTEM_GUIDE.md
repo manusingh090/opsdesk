@@ -531,13 +531,17 @@ replies on existing tickets.
 5. **Same booking, same issue**: if the email names one of the agency's own
    bookings and the reading is confident (LLM 0.6, classifier 0.45), an active
    ticket on that booking with the same intent gets the email as an agency
-   reply instead of a new ticket. Urgent wording raises that ticket's priority
+   reply instead of a new ticket. An urgent email raises that ticket's priority
    (never lowers it). This is skipped while auto-linking or intent
    auto-classification is paused.
 6. **New ticket**: the TBOH comes from the text (the LLM's booking numbers are
    used only if they appear in the email and belong to the sender's agency).
-   Quoted history and signatures are removed. Urgent wording raises priority to
-   P2, never P1 (P1 comes only from the travel clock). The pipeline then runs
+   Quoted history and signatures are removed. An urgent email raises priority to
+   P2, never P1 (P1 comes only from the travel clock). When the LLM reads the
+   email it judges urgency from the situation (guest at the hotel now, check-in
+   today or tomorrow); the words "urgent" or "asap" alone do not count, because
+   anyone can type them, including an instruction injected into the email. Only
+   the classifier fallback uses those words. The pipeline then runs
    as usual.
 
 **Never inside a transaction.** The LLM call can take seconds, so intake works
