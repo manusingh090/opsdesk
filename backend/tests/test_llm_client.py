@@ -1,3 +1,6 @@
+import json
+
+import httpx
 import pytest
 from pydantic import BaseModel
 
@@ -56,3 +59,39 @@ def test_embed_checks_the_vector_size():
     with llm.use_backend(FakeLLM()):
         vectors = llm.embed(["a", "b"])
     assert vectors is not None and len(vectors) == 2 and len(vectors[0]) == llm.EMBED_DIM
+
+
+# The real OpenRouter class against a stand-in server: what it sends and how it reads answers.
+
+
+def _router(effort: str, answer: dict, seen: list) -> llm.OpenRouter:
+    def handle(request: httpx.Request) -> httpx.Response:
+        seen.append(json.loads(request.content))
+        return httpx.Response(200, json=answer)
+
+    r = llm.OpenRouter("test-key", "https://example.invalid/api/v1", 5, effort)
+    r._http = httpx.Client(base_url="https://example.invalid/api/v1", transport=httpx.MockTransport(handle))
+    return r
+
+
+def _chat(r: llm.OpenRouter) -> tuple[str, llm.Usage]:
+    return r.chat(model="m", messages=[{"role": "user", "content": "x"}], schema_name="s", schema={}, max_tokens=500)
+
+
+def test_reasoning_cap_is_sent_only_when_set():
+    ok = {"choices": [{"message": {"content": "{}"}, "finish_reason": "stop"}]}
+    seen: list = []
+    _chat(_router("low", ok, seen))
+    _chat(_router("", ok, seen))
+    assert seen[0]["reasoning"] == {"effort": "low"}
+    assert "reasoning" not in seen[1]
+    assert seen[0]["provider"]["data_collection"] == "deny"
+
+
+def test_answer_cut_off_by_thinking_is_reported_as_such():
+    cut = {
+        "choices": [{"message": {"content": None}, "finish_reason": "length"}],
+        "usage": {"completion_tokens": 500, "completion_tokens_details": {"reasoning_tokens": 498}},
+    }
+    with pytest.raises(llm.LlmError, match=r"cut off at the 500-token limit \(thinking used 498\)"):
+        _chat(_router("low", cut, []))

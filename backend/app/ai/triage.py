@@ -202,7 +202,7 @@ def read(subject: str, body: str, *, switch_on: bool | None = None) -> Triage:
 
     out = llm.chat_json(
         purpose="triage", prompt_version=PROMPT_VERSION, system=SYSTEM_PROMPT, user=_user_message(subject, body),
-        schema_name="triage", schema=SCHEMA, parse=LlmAnswer.model_validate, max_tokens=500,
+        schema_name="triage", schema=SCHEMA, parse=LlmAnswer.model_validate, max_tokens=1000,
     )
     if out.value is None:
         return classifier_only(text, out.status)

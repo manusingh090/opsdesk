@@ -762,7 +762,10 @@ need tests on every screen.
 
 **LLM safety** (`backend/app/ai/llm.py`). Every LLM call is logged in
 `llm_calls` (purpose, model, prompt version, outcome, tokens, cost, time).
-Calls stop for the day once `OPSDESK_LLM_DAILY_BUDGET_USD` is spent. Answers
+Calls stop for the day once `OPSDESK_LLM_DAILY_BUDGET_USD` is spent. For
+"thinking" models the client caps reasoning (`OPSDESK_LLM_REASONING_EFFORT`,
+default low); without the cap a thinking model can spend the whole token limit
+reasoning and return nothing, which is logged as "answer cut off". Answers
 must match a strict JSON schema and are checked again in code. The email is
 sent as untrusted data inside a fenced block, with email addresses and phone
 numbers replaced by `[email]` and `[phone]` (`ai/redact.py`), and OpenRouter only routes it to

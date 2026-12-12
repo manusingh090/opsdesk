@@ -1,4 +1,5 @@
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -50,6 +51,9 @@ class Settings(BaseSettings):
     llm_model: str = ""
     llm_embed_model: str = "openai/text-embedding-3-small"
     llm_timeout_seconds: float = Field(12.0, gt=0, le=60)
+    # Cap on a thinking model's reasoning (OpenRouter "reasoning.effort"). Empty for models
+    # without thinking: OpenRouter would refuse them because the parameter is required.
+    llm_reasoning_effort: Literal["", "minimal", "low", "medium", "high"] = "low"
     # Calls stop for the rest of the UTC day once this much has been spent (USD, from usage.cost).
     llm_daily_budget_usd: float = Field(2.0, ge=0)
 

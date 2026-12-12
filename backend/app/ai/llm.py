@@ -58,8 +58,17 @@ def _usage(body: dict[str, Any]) -> Usage:
     return Usage(int(u.get("prompt_tokens") or 0), int(u.get("completion_tokens") or 0), float(u.get("cost") or 0.0))
 
 
+def _reasoning_tokens(body: dict[str, Any]) -> int:
+    details = (body.get("usage") or {}).get("completion_tokens_details") or {}
+    return int(details.get("reasoning_tokens") or 0)
+
+
 class OpenRouter:
-    def __init__(self, api_key: str, base_url: str, timeout: float) -> None:
+    def __init__(self, api_key: str, base_url: str, timeout: float, reasoning_effort: str = "") -> None:
+        # Thinking models spend output tokens on reasoning first; without a cap they can use the
+        # whole max_tokens and return no answer. Empty = do not send (models without thinking
+        # would otherwise be filtered out by require_parameters).
+        self._reasoning = {"reasoning": {"effort": reasoning_effort}} if reasoning_effort else {}
         self._http = httpx.Client(
             base_url=base_url.rstrip("/"),
             timeout=timeout,
@@ -88,12 +97,16 @@ class OpenRouter:
                 "max_tokens": max_tokens,
                 "response_format": {"type": "json_schema", "json_schema": {"name": schema_name, "strict": True, "schema": schema}},
                 "provider": _PROVIDER,
+                **self._reasoning,
             },
         )
         try:
-            content = body["choices"][0]["message"]["content"]
+            choice = body["choices"][0]
+            content = choice["message"]["content"]
         except (KeyError, IndexError, TypeError) as exc:
             raise LlmError("no message in the response") from exc
+        if choice.get("finish_reason") == "length":
+            raise LlmError(f"answer cut off at the {max_tokens}-token limit (thinking used {_reasoning_tokens(body)})")
         if not isinstance(content, str):
             raise LlmError("message content was not text")
         return content, _usage(body)
@@ -131,7 +144,7 @@ def _backend() -> Backend | None:
     if not s.llm_enabled:
         return None
     if _default is None:
-        _default = OpenRouter(s.llm_api_key, s.llm_base_url, s.llm_timeout_seconds)
+        _default = OpenRouter(s.llm_api_key, s.llm_base_url, s.llm_timeout_seconds, s.llm_reasoning_effort)
     return _default
 
 
