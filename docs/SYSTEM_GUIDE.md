@@ -635,8 +635,9 @@ when the database still had the bulk seed.
    prediction (the field already exists).
 3. **Real theme discovery.** Cluster the embeddings of "needs review" tickets
    each week, and show clusters that grow as "possible new theme".
-4. **PII masking** before any future LLM call (the deck promises it; there is no
-   code for it yet).
+4. **PII masking** (done for email addresses and phone numbers, see
+   `redact.py`). Guest names and hotel names still go to the LLM because it needs
+   them; masking names would need a name-recognition model.
 
 ---
 
@@ -736,7 +737,8 @@ need tests on every screen.
 `llm_calls` (purpose, model, prompt version, outcome, tokens, cost, time).
 Calls stop for the day once `OPSDESK_LLM_DAILY_BUDGET_USD` is spent. Answers
 must match a strict JSON schema and are checked again in code. The email is
-sent as untrusted data inside a fenced block, and OpenRouter only routes it to
+sent as untrusted data inside a fenced block, with email addresses and phone
+numbers replaced by `[email]` and `[phone]` (`redact.py`), and OpenRouter only routes it to
 providers that do not store or train on prompts (`data_collection: deny`). Tests use a fake backend and never call the network.
 
 ---
@@ -818,7 +820,7 @@ Pages are in `src/pages/`.
 | Retrain only if eval beats current | No test set, no retraining |
 | Themes from weekly clusters | Themes are the 8 fixed intents |
 | Copilot (LLM, stretch) | Not built |
-| PII masked before any model call | No masking code |
+| PII masked before any model call | Email addresses and phone numbers masked before the LLM (`redact.py`); guest names are not |
 | Notifications: email, Slack, Teams | None |
 | Valkey cache and queues | Not used |
 | Outbox events (Kafka at scale) | Postgres NOTIFY only, no outbox table |
