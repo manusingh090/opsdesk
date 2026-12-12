@@ -660,7 +660,7 @@ when the database still had the bulk seed.
   tickets and 50,000 generated history tickets with built-in trends) was
   removed, because the trends were put there by the generator rather than
   found by the system. Insights, the pilot gate and export now cover only the
-  demo tickets and whatever is created live, so trends and period comparisons
+  six demo tickets and whatever is created live, so trends and period comparisons
   are mostly empty until real tickets accumulate.
 - **Agent corrections are logged but never used** (read). The deck's "retrain
   only if it beats the current model" is not built.

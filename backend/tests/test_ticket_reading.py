@@ -201,3 +201,13 @@ def test_second_booking_is_noted_and_its_open_ticket_suggested(client: TestClien
         link = db.scalar(select(TicketLink).where(TicketLink.a_id == a, TicketLink.b_id == b))
         assert link is not None and link.status == "suggested" and link.reason == "Also mentions booking 4472301"
     assert any("Also mentions booking 4472301" in e for e in _events(out["id"], "booking"))
+
+
+def test_same_agency_and_intent_is_suggested_as_a_link(client: TestClient):
+    with llm.use_backend(FakeLLM([answer(intent="inventory_sync", booking_refs=[])] * 2)):
+        first = _create(client, title="Rate mismatch", description="Portal rate is lower than the hotel's.")
+        second = _create(client, title="Rate mismatch again", description="Another rate difference at check-in.")
+    with session_for(SYSTEM) as db:
+        a, b = sorted((first["id"], second["id"]))
+        link = db.scalar(select(TicketLink).where(TicketLink.a_id == a, TicketLink.b_id == b))
+    assert link is not None and link.status == "suggested" and link.reason.startswith("Same agency and intent")

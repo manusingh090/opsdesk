@@ -20,7 +20,7 @@ docker compose up -d --build
 
 Open http://localhost:8080. The API is on http://localhost:8000 (OpenAPI docs at `/docs`).
 
-The database seeds itself on first start with the demo agencies, staff and the hand-written demo tickets only (no bulk history), so Insights, export and the pilot gate show just those tickets plus what you create. To reset the demo (timestamps are relative to "now", so reseed before presenting):
+The database seeds itself on first start with the demo agencies, staff, eleven bookings and six demo tickets, one or two per journey (listed at the top of `backend/app/db/seed.py`); no bulk history, so Insights, export and the pilot gate show just those plus what you create. Six bookings have no ticket, for raising your own. To reset the demo (timestamps are relative to "now", so reseed before presenting):
 
 ```powershell
 docker compose exec api python -m app.db.seed --reset

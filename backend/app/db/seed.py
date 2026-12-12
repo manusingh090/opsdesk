@@ -1,18 +1,23 @@
 """Synthetic seed data, built around the brief's demo journeys.
 
 All times are relative to "now", so the SLA clocks are live whenever you seed.
-Only the agencies, staff and the hand-written demo tickets are seeded: no bulk or
-generated history, so Insights and export show just these plus what is created live.
+Kept minimal on purpose: the agencies, staff, eleven bookings and six demo tickets,
+one or two per journey, so everything else on screen is what you create yourself.
 
-    python -m app.seed            # seed if empty
-    python -m app.seed --reset    # wipe and reseed
+    python -m app.db.seed            # seed if empty
+    python -m app.db.seed --reset    # wipe and reseed
 
-Story data:
-  Journey A  Skyline Travels, TBOH 4471882: two earlier refund contacts owned by Agent 07.
-             The agency raises a third one live; it auto-links and routes back to Agent 07.
-  Journey D  Globetrek ticket, check-in in 3h -> at risk; agent escalates to the EM live.
-             Northwind ticket whose LCD-driven deadline already passed -> the SLA monitor
-             auto-escalates it on startup. Two items already sit in the EM queue.
+The six tickets:
+  Journey A  Skyline Travels, TBOH 4471882: a resolved refund and its follow-up, both
+             owned by Agent 07. A third contact on that booking auto-links and routes back.
+  Journey B  Globetrek, TBOH 5520660: guest refused at check-in, P1, waiting in Triage.
+  Journey C  Skyline, TBOH 4472610: booking on request, a supplier and hotel thread that
+             stays with the ticket after it is transferred from Omar to Aisha.
+  Journey D  Globetrek, TBOH 5520417 (arrived by email): check-in in 3h, at risk.
+             Northwind, TBOH 6610233: its LCD-driven deadline has passed, so the SLA
+             monitor auto-escalates it on startup (that fills the Escalation Manager queue).
+Bookings with no ticket (4471950, 4472301, 4473009, 5520999, 6610777, 7730881) are there
+for raising your own tickets and emails. One email from an unknown sender waits in the Inbox.
 """
 
 import argparse
@@ -219,7 +224,7 @@ def seed(db: Session, now: datetime | None = None) -> None:
     b_a.hotel_name, b_a.city, b_a.hotel_tz, b_a.supplier_name, b_a.status = (
         "Palm Crescent Resort", "Dubai", "Asia/Dubai", "Desert Rose Hotels", "cancelled",
     )
-    a07, a22 = staff["a07"], staff["a22"]
+    a07 = staff["a07"]
     t1 = _ticket(
         db, agency=sky, requester=requesters["ME"], booking=b_a, intent="refund_delay", priority="P2",
         title="Refund request for cancelled booking",
@@ -240,15 +245,8 @@ def seed(db: Session, now: datetime | None = None) -> None:
     linkage.add_link(db, t1, t2, "tboh", "auto", "Same TBOH 4471882")
     add_event(db, t2, "linked", f"Auto-linked to #{t1.id}: same TBOH 4471882", at=now - 6 * H)
 
-    # A same-intent ticket on another booking -> shows as a *suggested* link in Journey A.
-    b_a2 = _booking(db, "4471950", sky, rng, now + 9 * D, now - 1 * D)
-    _ticket(
-        db, agency=sky, requester=requesters["ME"], booking=b_a2, intent="refund_delay", priority="P3",
-        title="Refund pending for amended booking",
-        description="Price difference refund after downgrading the room type has not been credited.",
-        created_at=now - 8 * H, status="open", assignee=a22,
-        routing_reason="Middle East region · P3 skill · load 1/4", routing_score=0.79,
-    )
+    # Bookings with no ticket yet: for raising your own tickets and emails against.
+    _booking(db, "4471950", sky, rng, now + 9 * D, now - 1 * D)
 
     # ---------------- Journey D: travel clock + escalation ----------------
     b_d1 = _booking(db, "5520417", glo, rng, now + 3 * H, now - 2 * D)
@@ -286,29 +284,9 @@ def seed(db: Session, now: datetime | None = None) -> None:
         routing_reason="Europe region · P3 skill · load 0/6", routing_score=0.85,
     )  # LCD − 2h has already passed -> breached -> auto-escalated by the SLA monitor on startup
 
-    b_d3 = _booking(db, "4472301", sky, rng, now + 2 * D, now + 1 * D)
-    _ticket(
-        db, agency=sky, requester=requesters["ME"], booking=b_d3, intent="payment_issue", priority="P1",
-        title="Amount debited twice for the same booking",
-        description="Our wallet was charged twice for TBOH 4472301. Please reverse the duplicate charge.",
-        created_at=now - 3 * H, status="open", assignee=a22,
-        routing_reason="Middle East region · P1 skill · load 2/4", routing_score=0.72,
-    )  # P1 4h target, 75% elapsed -> at risk
-
-    b_d4 = _booking(db, "7730881", lot, rng, now + 20 * H, now + 6 * H)
-    _ticket(
-        db, agency=lot, requester=requesters["APAC"], booking=b_d4, intent="special_request", priority="P3",
-        title="Early check-in for VIP guest",
-        description="VIP guest arriving on the morning flight; please request early check-in and an upgraded room.",
-        created_at=now - 1 * H, status="new", assignee=None,
-    )
-    b_d5 = _booking(db, "5520999", glo, rng, now + 4 * D, now + 2 * D)
-    _ticket(
-        db, agency=glo, requester=requesters["IN"], booking=b_d5, intent="inventory_sync", priority="P3",
-        title="Rate on portal differs from hotel rate",
-        description="Portal shows a lower rate than the hotel is charging at check-in.",
-        created_at=now - 30 * timedelta(minutes=1), status="new", assignee=None,
-    )
+    _booking(db, "4472301", sky, rng, now + 2 * D, now + 1 * D)
+    _booking(db, "7730881", lot, rng, now + 20 * H, now + 6 * H)
+    _booking(db, "5520999", glo, rng, now + 4 * D, now + 2 * D)
 
     # ---------------- Journey B: urgent ticket waiting in triage ----------------
     # Auto-route picks Priya (India region + P1 skill) over Rohan (India, no P1 skill).
@@ -368,32 +346,13 @@ def seed(db: Session, now: datetime | None = None) -> None:
         actor=a07, at=now - 1 * H,
     )
 
-    # Already in the Escalation Manager queue
-    b_e1 = _booking(db, "6610777", nor, rng, now - 1 * D, now - 4 * D)
-    e1 = _ticket(
-        db, agency=nor, requester=requesters["EU"], booking=b_e1, intent="supplier_no_show", priority="P1",
-        title="Guests relocated without notice, agency asking for compensation",
-        description="Hotel overbooked and moved our guests to another property 40 minutes away.",
-        created_at=now - 10 * H, status="escalated", assignee=staff["em_gl"],
-        routing_reason="Europe region · P1 skill · load 1/6", routing_score=0.83,
-    )
-    e1.escalated_from_id, e1.escalated_at = staff["a11"].id, now - 8 * H
-    e1.escalation_reason = "Compensation decision needed; above agent authority"
-    add_event(db, e1, "escalated", f"Escalated to {staff['em_gl'].name} (Escalation Manager): {e1.escalation_reason}", actor_label=staff["a11"].name, at=now - 8 * H)
-    b_e2 = _booking(db, "4473009", sky, rng, now + 6 * D, now + 3 * D)
-    e2 = _ticket(
-        db, agency=sky, requester=requesters["ME"], booking=b_e2, intent="payment_issue", priority="P2",
-        title="Duplicate charge on agency invoice",
-        description="Invoice for November lists the same booking twice.",
-        created_at=now - 1 * D, status="escalated", assignee=staff["em_me"],
-        routing_reason="Middle East region · P2 skill · load 1/4", routing_score=0.70,
-    )
-    e2.escalated_from_id, e2.escalated_at = a22.id, now - 20 * H
-    e2.escalation_reason = "Finance reversal needs EM approval"
-    add_event(db, e2, "escalated", f"Escalated to {staff['em_me'].name} (Escalation Manager): {e2.escalation_reason}", actor_label=a22.name, at=now - 20 * H)
+    # More bookings with no ticket yet (the escalation queue fills when the SLA monitor
+    # auto-escalates the name-change ticket above, or when you escalate one yourself).
+    _booking(db, "6610777", nor, rng, now - 1 * D, now - 4 * D)
+    _booking(db, "4473009", sky, rng, now + 6 * D, now + 3 * D)
 
     db.commit()
-    log.info("seeded %d agencies, %d staff and the demo tickets", len(agencies), len(staff))
+    log.info("seeded %d agencies, %d staff and the six demo tickets", len(agencies), len(staff))
 
 
 def seed_if_empty() -> bool:
