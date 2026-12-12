@@ -21,12 +21,24 @@ the Inbox simulator). For each email:
    the priority. The usual pipeline then classifies, links, sets the travel clock
    and routes (each step respecting its kill switch).
 
+Reading the email (intent, booking numbers, urgency, a summary) is done by the LLM
+when it is configured and switched on, else by the built-in classifier (llm_triage).
+That call is slow, so it never runs inside a transaction: the email is stored and
+committed first ("reading"), read with no transaction open, then decided in a second
+short transaction that re-checks the row under a lock, so it is never decided twice.
+An email left "reading" by a crash is picked up again after READING_STALE. Unknown senders and replies
+to a ticket are decided at once, without the LLM. Each step is written to the
+email's ``trace`` so the Inbox can show how it was handled.
+
 If email intake is paused, emails are stored as "held" and processed on resume.
 """
 
+import asyncio
+import logging
 import re
 import secrets
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import func, select
@@ -36,7 +48,9 @@ from sqlalchemy.orm import Session
 from ..db import SYSTEM, session_for, utcnow
 from ..models import ACTIVE_STATUSES, Agency, Booking, Comment, InboundEmail, Ticket, User
 from . import automations, linkage, pipeline
-from . import intent as intent_svc
+from .intent_data import INTENTS
+from .llm_triage import URGENT_RE, Triage, classifier_only
+from .llm_triage import read as read_email
 from .ticket_factory import new_ticket
 from .timeline import add_event
 
@@ -44,11 +58,12 @@ TBOH_RE = re.compile(r"\bTBOH\s*[:#-]?\s*(\d{5,12})\b", re.IGNORECASE)
 BARE_REF_RE = re.compile(r"(?<![\d.])(\d{7})(?![\d.])")
 TICKET_REF_RE = re.compile(r"\[OpsDesk\s*#(\d+)\]", re.IGNORECASE)
 PREFIX_RE = re.compile(r"^\s*((re|fw|fwd|aw)\s*:\s*)+", re.IGNORECASE)
-URGENT_RE = re.compile(
-    r"\b(urgent|asap|immediately|stranded|tonight|at (the )?(hotel|reception|front desk|lobby))\b", re.IGNORECASE
-)
 QUOTE_HEADER_RE = re.compile(r"^\s*On .{3,200} wrote:\s*$", re.IGNORECASE)
 MAX_BODY = 5000
+WAITING = ("held", "reading")  # stored, not yet decided
+# Longer than the LLM timeout plus the decision: an email still "reading" after this was abandoned.
+READING_STALE = timedelta(minutes=2)
+log = logging.getLogger(__name__)
 # Mailbox providers anyone can sign up to: a contact on one of these never vouches for the whole domain.
 PUBLIC_DOMAINS = frozenset({
     "gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "msn.com", "yahoo.com",
@@ -100,8 +115,29 @@ def tboh_candidates(subject: str, body: str) -> list[str]:
     return explicit + bare  # explicit "TBOH 1234567" first, then bare 7-digit numbers
 
 
-def priority_for(subject: str, body: str) -> str:
+def priority_for(subject: str, body: str, tri: Triage | None = None) -> str:
+    if tri is not None:
+        return "P2" if tri.urgent else "P3"
     return "P2" if URGENT_RE.search(f"{subject}\n{body}") else "P3"
+
+
+def _step(key: str, state: str, label: str, value: str, detail: str = "") -> dict[str, str]:
+    """One box in the Inbox flow. state: ok | warn | stop | skip."""
+    return {"key": key, "state": state, "label": label, "value": value, "detail": detail}
+
+
+def _read_step(tri: Triage) -> dict[str, str]:
+    who = "AI" if tri.source == "llm" else "Classifier"
+    detail = f"{who}, {round(tri.confidence * 100)}% sure"
+    if tri.source != "llm" and tri.fallback not in (None, "off", "not_read"):
+        detail += f" (AI {FALLBACK_TEXT.get(tri.fallback, tri.fallback)})"
+    return _step("read", "ok" if tri.auto_apply else "warn", "Read", tri.label, detail)
+
+
+FALLBACK_TEXT = {
+    "switched_off": "switched off", "timeout": "timed out", "invalid": "gave an unusable answer",
+    "error": "failed", "budget": "over today's budget",
+}
 
 
 def _sender(db: Session, email: str) -> tuple[Agency | None, User | None, str]:
@@ -134,49 +170,51 @@ def _thread_target(db: Session, row: InboundEmail, agency: Agency) -> Ticket | N
     return t if t is not None and t.agency_id == agency.id else None  # never thread across agencies
 
 
-def _booking_for(db: Session, row: InboundEmail, agency: Agency) -> Booking | None:
-    for ref in tboh_candidates(row.subject, row.body):
+def _booking_for(db: Session, row: InboundEmail, agency: Agency, tri: Triage | None = None) -> Booking | None:
+    refs = tboh_candidates(row.subject, row.body)
+    refs += [r for r in (tri.booking_refs if tri else []) if r not in refs]
+    for ref in refs:
         b = db.get(Booking, ref)
         if b is not None and b.agency_id == agency.id:  # only the sender's own bookings
             return b
     return None
 
 
-def _same_issue_target(db: Session, row: InboundEmail, agency: Agency) -> Ticket | None:
+def _same_issue_target(db: Session, agency: Agency, tri: Triage, booking: Booking | None) -> tuple[Ticket | None, str]:
     """An open ticket on the same booking with the same intent, if the email clearly matches one."""
     if not (automations.is_enabled(db, "auto_link") and automations.is_enabled(db, "auto_classify")):
-        return None
-    booking = _booking_for(db, row, agency)
+        return None, "Matching is paused"
     if booking is None:
-        return None
-    top = intent_svc.suggest(f"{clean_subject(row.subject)}\n{row.body}")[0]
-    if top.confidence < intent_svc.AUTO_APPLY_THRESHOLD:
-        return None
+        return None, "Needs a booking number"
+    if not tri.auto_apply:
+        return None, "Not sure enough of the issue"
     # Two emails on one booking arriving together (webhook and IMAP poller) must not both miss each other.
     db.execute(select(func.pg_advisory_xact_lock(func.hashtext(f"intake:{agency.id}:{booking.tboh}"))))
-    return db.scalar(
+    t = db.scalar(
         select(Ticket)
         .where(
             Ticket.agency_id == agency.id,
             Ticket.tboh == booking.tboh,
-            Ticket.intent == top.intent,
+            Ticket.intent == tri.intent,
             Ticket.status.in_(ACTIVE_STATUSES),
         )
         .order_by(Ticket.created_at.desc(), Ticket.id.desc())
         .limit(1)
         .with_for_update()
     )
+    return t, "" if t else f"No open {tri.label.lower()} ticket on {booking.tboh}"
 
 
-def _raise_priority(db: Session, row: InboundEmail, t: Ticket, who: str) -> str:
-    wanted = priority_for(row.subject, row.body)
+def _raise_priority(db: Session, row: InboundEmail, t: Ticket, who: str, tri: Triage) -> str:
+    wanted = priority_for(row.subject, row.body, tri)
     if wanted >= t.priority:  # "P1" < "P2": only ever raise
         return ""
     old, t.priority = t.priority, wanted
     deadline = pipeline.apply_deadline(t)
+    why = f" ({tri.urgency_reason})" if tri.urgency_reason else ""
     add_event(
         db, t, "priority",
-        f"Urgent follow-up email; priority {old} → {t.priority}, SLA now due {deadline.due_at:%d %b %H:%M} UTC ({deadline.basis})",
+        f"Urgent follow-up email{why}; priority {old} → {t.priority}, SLA now due {deadline.due_at:%d %b %H:%M} UTC ({deadline.basis})",
         actor_label=who,
     )
     return f"; priority raised {old} → {t.priority}"
@@ -184,7 +222,9 @@ def _raise_priority(db: Session, row: InboundEmail, t: Ticket, who: str) -> str:
 
 def _append(db: Session, row: InboundEmail, t: Ticket, who: str, requester: User | None) -> str:
     if t.status == "closed":  # a closed case stays closed: open a follow-up linked to it
-        follow = _create(db, row, db.get(Agency, t.agency_id), who, requester, title=f"Follow-up: {t.title}")
+        agency = db.get(Agency, t.agency_id)
+        tri = Triage.from_json(row.triage) or classifier_only(f"{row.subject}\n{row.body}", "not_read")
+        follow = _create(db, row, agency, who, requester, tri, _booking_for(db, row, agency, tri), title=f"Follow-up: {t.title}")
         linkage.add_link(db, t, follow, "manual", "confirmed", f"Follow-up email on closed #{t.id}")
         return f"#{t.id} is closed; opened follow-up #{follow.id}"
     db.add(
@@ -205,8 +245,10 @@ def _append(db: Session, row: InboundEmail, t: Ticket, who: str, requester: User
     return note
 
 
-def _create(db: Session, row: InboundEmail, agency: Agency, who: str, requester: User | None, title: str | None = None) -> Ticket:
-    booking = _booking_for(db, row, agency)
+def _create(
+    db: Session, row: InboundEmail, agency: Agency, who: str, requester: User | None, tri: Triage,
+    booking: Booking | None, title: str | None = None,
+) -> Ticket:
     subject = clean_subject(row.subject)
     t = new_ticket(
         db,
@@ -215,37 +257,63 @@ def _create(db: Session, row: InboundEmail, agency: Agency, who: str, requester:
         requester_id=requester.id if requester else None,
         title=title or subject or row.body.split("\n", 1)[0][:120] or "(no subject)",
         description=row.body or "(empty email)",
-        priority=priority_for(row.subject, row.body),
+        priority=priority_for(row.subject, row.body, tri),
         intent=None,
         channel="email",
         actor_label=who,
         actor_id=requester.id if requester else None,
     )
-    pipeline.on_ticket_created(db, t.id)
+    pipeline.on_ticket_created(db, t.id, tri)
     row.ticket_id = t.id
     return t
 
 
-def _handle(db: Session, row: InboundEmail) -> None:
-    """Decide what to do with a stored email; updates row.status/note/ticket_id."""
+def _needs_reading(db: Session, row: InboundEmail) -> bool:
+    """Only a fresh email from a known agency is read; unknown senders and replies are decided at once."""
+    agency, _, _ = _sender(db, row.from_email)
+    return agency is not None and _thread_target(db, row, agency) is None
+
+
+def _handle(db: Session, row: InboundEmail, tri: Triage | None) -> None:
+    """Decide what to do with a stored email; updates row.status/note/ticket_id/trace."""
+    trace: list[dict[str, str]] = []
     agency, requester, matched_by = _sender(db, row.from_email)
     if agency is None:
-        row.status, row.note = "unmatched", "Sender not recognised; choose the agency to create a ticket"
+        trace.append(_step("sender", "stop", "Sender", "Not recognised", "An agent chooses the agency"))
+        row.status, row.note, row.trace = "unmatched", "Sender not recognised; choose the agency to create a ticket", trace
         return
+    trace.append(_step("sender", "ok", "Sender", agency.name, matched_by))
     row.agency_id = agency.id
     who = requester.name if requester else (row.from_name or row.from_email)
     target = _thread_target(db, row, agency)
     if target is not None:
-        row.status, row.note = "appended", f"Reply from {matched_by}: " + _append(db, row, target, who, requester)
+        trace.append(_step("thread", "ok", "Reply", f"On ticket #{target.id}", "Reply to our email"))
+        note = _append(db, row, target, who, requester)
+        trace.append(_step("result", "ok", "Result", f"Added to #{row.ticket_id}" if "follow-up" not in note else f"Follow-up #{row.ticket_id}", note))
+        row.status, row.note, row.trace = "appended", f"Reply from {matched_by}: " + note, trace
         return
-    same = _same_issue_target(db, row, agency)
+
+    tri = tri or classifier_only(f"{row.subject}\n{row.body}", "not_read")
+    row.triage = tri.to_json()
+    trace.append(_read_step(tri))
+    booking = _booking_for(db, row, agency, tri)
+    trace.append(
+        _step("booking", "ok", "Booking", booking.tboh, booking.hotel_name)
+        if booking
+        else _step("booking", "warn", "Booking", "None found", "No number of theirs in the email")
+    )
+    same, why = _same_issue_target(db, agency, tri, booking)
     if same is not None:
-        note = _append(db, row, same, who, requester) + _raise_priority(db, row, same, who)
-        row.status = "appended"
+        trace.append(_step("match", "ok", "Same issue", f"Open #{same.id}", "Same booking and issue"))
+        note = _append(db, row, same, who, requester) + _raise_priority(db, row, same, who, tri)
+        trace.append(_step("result", "ok", "Result", f"Added to #{row.ticket_id}", note))
+        row.status, row.trace = "appended", trace
         row.note = f"Same booking and issue as open #{same.id} ({matched_by}): {note}"
         return
-    t = _create(db, row, agency, who, requester)
-    row.status = "ticket_created"
+    trace.append(_step("match", "skip", "Same issue", "No match", why))
+    t = _create(db, row, agency, who, requester, tri, booking)
+    trace.append(_step("result", "ok", "Result", f"New ticket #{t.id}", f"{t.priority}, {INTENTS.get(t.intent or '', 'intent to set')}"))
+    row.status, row.trace = "ticket_created", trace
     row.note = f"New ticket #{t.id} for {agency.name} ({matched_by})" + (f", TBOH {t.tboh}" if t.tboh else ", no TBOH found")
 
 
@@ -257,6 +325,7 @@ def _out(row: InboundEmail, duplicate: bool = False) -> dict[str, Any]:
 
 
 def receive(email: EmailIn) -> dict[str, Any]:
+    # 1. Store it (dedupe on Message-ID) and commit, so a slow read never holds a transaction.
     with session_for(SYSTEM) as db:
         inserted = db.execute(
             insert(InboundEmail)
@@ -280,19 +349,78 @@ def receive(email: EmailIn) -> dict[str, Any]:
         row = db.get(InboundEmail, inserted[0])
         if not automations.is_enabled(db, "email_intake"):
             row.note = "Email intake is paused; held until it is switched back on"
+            db.commit()
+            return _out(row)
+        row.status, row.note = "reading", "Reading the email"
+        db.commit()
+        email_id = row.id
+    return _process(email_id)
+
+
+def _process(email_id: int) -> dict[str, Any]:
+    """Read a held or reading email (no transaction open), then decide it under a row lock."""
+    with session_for(SYSTEM) as db:
+        row = db.get(InboundEmail, email_id)
+        if row is None:
+            raise LookupError("Email not found")
+        if row.status not in WAITING:
+            return _out(row)
+        reading = _needs_reading(db, row)
+        subject, body = row.subject, row.body
+        db.rollback()  # read-only: end the transaction before the slow call
+    tri = read_email(clean_subject(subject), body) if reading else None
+
+    with session_for(SYSTEM) as db:
+        row = db.scalar(select(InboundEmail).where(InboundEmail.id == email_id).with_for_update())
+        if row.status not in WAITING:  # another worker (resume, recovery) decided it meanwhile
+            db.commit()
+            return _out(row)
+        if not automations.is_enabled(db, "email_intake"):
+            row.status, row.note = "held", "Email intake is paused; held until it is switched back on"
         else:
-            _handle(db, row)
+            _handle(db, row, tri)
         db.commit()
         return _out(row)
 
 
 def process_held() -> int:
+    """Decide every email held while intake was paused (called when it is switched back on)."""
     with session_for(SYSTEM) as db:
-        rows = db.scalars(select(InboundEmail).where(InboundEmail.status == "held").order_by(InboundEmail.received_at, InboundEmail.id)).all()
-        for row in rows:
-            _handle(db, row)
-        db.commit()
-        return len(rows)
+        if not automations.is_enabled(db, "email_intake"):
+            return 0
+        ids = db.scalars(select(InboundEmail.id).where(InboundEmail.status == "held").order_by(InboundEmail.received_at, InboundEmail.id)).all()
+    for email_id in ids:
+        _process(email_id)
+    return len(ids)
+
+
+def recover_stale(now: datetime | None = None) -> int:
+    """Finish emails left "reading" by a crash or an error mid-way (older than READING_STALE)."""
+    cutoff = (now or utcnow()) - READING_STALE
+    with session_for(SYSTEM) as db:
+        ids = db.scalars(
+            select(InboundEmail.id).where(InboundEmail.status == "reading", InboundEmail.received_at < cutoff).order_by(InboundEmail.id)
+        ).all()
+    for email_id in ids:
+        try:
+            _process(email_id)
+        except Exception:  # one bad email must not block the others
+            log.exception("could not finish email %s", email_id)
+    return len(ids)
+
+
+async def reading_monitor(stop: asyncio.Event, interval_seconds: int = 60) -> None:
+    while not stop.is_set():
+        try:
+            n = await asyncio.to_thread(recover_stale)
+            if n:
+                log.info("finished %d email(s) left half-read", n)
+        except Exception:
+            log.exception("reading monitor failed")
+        try:
+            await asyncio.wait_for(stop.wait(), timeout=interval_seconds)
+        except TimeoutError:
+            pass
 
 
 def convert(email_id: int, agency_id: int, actor_label: str) -> dict[str, Any]:
@@ -303,12 +431,29 @@ def convert(email_id: int, agency_id: int, actor_label: str) -> dict[str, Any]:
             raise LookupError("Email not found")
         if row.status != "unmatched":
             raise ValueError(f"Only unmatched emails can be converted (this one is {row.status})")
-        agency = db.get(Agency, agency_id)
-        if agency is None:
+        if db.get(Agency, agency_id) is None:
             raise LookupError("Agency not found")
+        subject, body = row.subject, row.body
+        db.rollback()
+    tri = read_email(clean_subject(subject), body)  # outside any transaction
+
+    with session_for(SYSTEM) as db:
+        row = db.scalar(select(InboundEmail).where(InboundEmail.id == email_id).with_for_update())
+        if row.status != "unmatched":
+            raise ValueError(f"Only unmatched emails can be converted (this one is {row.status})")
+        agency = db.get(Agency, agency_id)
         row.agency_id = agency.id
-        t = _create(db, row, agency, row.from_name or row.from_email, None)
+        row.triage = tri.to_json()
+        booking = _booking_for(db, row, agency, tri)
+        t = _create(db, row, agency, row.from_name or row.from_email, None, tri, booking)
         row.status = "converted"
         row.note = f"Placed with {agency.name} by {actor_label}; ticket #{t.id}"
+        row.trace = [
+            _step("sender", "warn", "Sender", agency.name, f"Placed by {actor_label}"),
+            _read_step(tri),
+            _step("booking", "ok", "Booking", booking.tboh, booking.hotel_name) if booking
+            else _step("booking", "warn", "Booking", "None found", f"No {agency.name} booking in the email"),
+            _step("result", "ok", "Result", f"New ticket #{t.id}", f"{t.priority}, {INTENTS.get(t.intent or '', 'intent to set')}"),
+        ]
         db.commit()
         return _out(row)

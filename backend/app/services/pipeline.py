@@ -8,9 +8,9 @@ own agency, so links never cross agencies.
 from sqlalchemy.orm import Session
 
 from ..models import Ticket
-from . import intent as intent_svc
 from . import automations, linkage, routing, sla
 from .intent_data import INTENTS, THEMES
+from .llm_triage import Triage, classifier_only
 from .timeline import add_event
 
 
@@ -21,32 +21,35 @@ def apply_deadline(ticket: Ticket) -> sla.Deadline:
     return deadline
 
 
-def on_ticket_created(db: Session, ticket_id: int) -> None:
+def on_ticket_created(db: Session, ticket_id: int, triage: Triage | None = None) -> None:
+    """``triage``: how the complaint was read, done by the caller before its transaction
+    (the LLM is never called here). Without it the built-in classifier reads the ticket."""
     t = db.get(Ticket, ticket_id)
     if t is None:
         raise LookupError(ticket_id)
 
     # 3. Classify
-    top = intent_svc.suggest(f"{t.title}\n{t.description}")[0]
+    top = triage or classifier_only(f"{t.title}\n{t.description}", "not_read")
+    t.triage = top.to_json()
+    by = "AI" if top.source == "llm" else "classifier"
+    data = {
+        "source": top.source, "model": top.model, "prompt_version": top.prompt_version, "fallback": top.fallback,
+        "model_top": top.intent, "confidence": top.confidence,
+        "classifier_top": top.classifier_intent, "classifier_confidence": top.classifier_confidence,
+    }
     if t.intent is None and not automations.is_enabled(db, "auto_classify"):
         t.intent_source = "auto_low"  # surfaces in "Needs a theme"
         add_event(
             db, t, "paused",
-            f"Intent auto-classification is paused; an agent needs to set the intent (model would have said {top.label})",
-            data={"automation": "auto_classify", "model_top": top.intent, "confidence": top.confidence},
+            f"Intent auto-classification is paused; an agent needs to set the intent (the {by} would have said {top.label})",
+            data={"automation": "auto_classify", **data},
         )
     elif t.intent is None:
         t.intent = top.intent
         t.intent_confidence = top.confidence
-        t.intent_source = "auto" if top.confidence >= intent_svc.AUTO_APPLY_THRESHOLD else "auto_low"
+        t.intent_source = "auto" if top.auto_apply else "auto_low"
         review = "" if t.intent_source == "auto" else " (low confidence, needs review)"
-        add_event(
-            db,
-            t,
-            "intent",
-            f"Intent auto-classified as {top.label} ({top.confidence:.2f}){review}",
-            data={"model": intent_svc.MODEL_VERSION, "confidence": top.confidence},
-        )
+        add_event(db, t, "intent", f"Intent read by the {by} as {top.label} ({top.confidence:.2f}){review}", data=data)
     else:
         t.intent_source = "manual"
         t.intent_confidence = top.confidence if top.intent == t.intent else None
@@ -54,8 +57,8 @@ def on_ticket_created(db: Session, ticket_id: int) -> None:
             db,
             t,
             "intent",
-            f"Intent set by requester: {INTENTS[t.intent]} (model suggested {top.label} {top.confidence:.2f})",
-            data={"model": intent_svc.MODEL_VERSION, "model_top": top.intent, "confidence": top.confidence},
+            f"Intent set by requester: {INTENTS[t.intent]} (the {by} read {top.label} {top.confidence:.2f})",
+            data=data,
         )
     t.themes = [THEMES[t.intent]] if t.intent else []
 

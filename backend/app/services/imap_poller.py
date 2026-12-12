@@ -100,7 +100,7 @@ class ImapPoller:
                 out = self.receive(parsed.email)
                 status = "duplicate" if out.get("duplicate") else out.get("status", "")
                 key = {"ticket_created": "created", "appended": "appended", "duplicate": "duplicate",
-                       "unmatched": "unmatched", "held": "held"}.get(status)
+                       "unmatched": "unmatched", "held": "held", "reading": "held"}.get(status)
                 if key:
                     setattr(res, key, getattr(res, key) + 1)
             client.uid("STORE", uid, "+FLAGS", r"(\Seen)")

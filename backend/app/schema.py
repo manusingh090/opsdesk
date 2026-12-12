@@ -67,6 +67,13 @@ _MIGRATIONS = [
     "ALTER TABLE tickets ADD COLUMN IF NOT EXISTS first_assigned_at timestamptz",
     "CREATE INDEX IF NOT EXISTS ix_tickets_agency_tboh ON tickets (agency_id, tboh)",
     "ALTER TABLE tickets ADD COLUMN IF NOT EXISTS channel varchar(10) NOT NULL DEFAULT 'portal'",
+    "ALTER TABLE tickets ADD COLUMN IF NOT EXISTS triage jsonb",
+    "ALTER TABLE inbound_emails ADD COLUMN IF NOT EXISTS triage jsonb",
+    "ALTER TABLE inbound_emails ADD COLUMN IF NOT EXISTS trace jsonb NOT NULL DEFAULT '[]'",
+    # 'reading': stored and committed, being read before it is decided (see intake._process)
+    "ALTER TABLE inbound_emails DROP CONSTRAINT IF EXISTS inbound_emails_status_ck",
+    "ALTER TABLE inbound_emails ADD CONSTRAINT inbound_emails_status_ck CHECK (status in "
+    "('ticket_created','appended','duplicate','unmatched','held','reading','converted'))",
 ]
 
 

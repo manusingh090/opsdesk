@@ -293,7 +293,7 @@ export interface InboxEmail {
   subject: string;
   body: string;
   received_at: string;
-  status: "ticket_created" | "appended" | "duplicate" | "unmatched" | "held" | "converted";
+  status: "ticket_created" | "appended" | "duplicate" | "unmatched" | "held" | "reading" | "converted";
   note: string;
   ticket_id: number | null;
   agency: string | null;

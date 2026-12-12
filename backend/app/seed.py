@@ -156,7 +156,7 @@ def _ticket(
     db.add(t)
     db.flush()
     add_event(db, t, "created", f"Ticket created by {requester.name}", actor_label=requester.name, public=True, at=created_at)
-    add_event(db, t, "intent", f"Intent auto-classified as {INTENTS[intent]} (0.90)", at=created_at)
+    add_event(db, t, "intent", f"Intent read by the classifier as {INTENTS[intent]} (0.90)", at=created_at)
     add_event(db, t, "sla", f"SLA due {deadline.due_at:%d %b %H:%M} UTC ({deadline.basis})", at=created_at)
     if assignee is not None:
         reason = routing_reason or "seeded assignment"

@@ -133,6 +133,8 @@ class Ticket(Base):
     resolved_at: Mapped[datetime | None] = mapped_column(TS)
     first_assigned_at: Mapped[datetime | None] = mapped_column(TS)  # for "time to owner"
     channel: Mapped[str] = mapped_column(String(10), default="portal", server_default="portal")  # portal | email | api
+    # How the complaint was read (llm_triage.Triage as JSON): source, intent, summary, booking numbers... Staff only.
+    triage: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
 
     agency: Mapped[Agency] = relationship()
     requester: Mapped[User | None] = relationship(foreign_keys=[requester_id])
@@ -361,7 +363,7 @@ class InboundEmail(Base):
     __tablename__ = "inbound_emails"
     __table_args__ = (
         CheckConstraint(
-            "status in ('ticket_created','appended','duplicate','unmatched','held','converted')",
+            "status in ('ticket_created','appended','duplicate','unmatched','held','reading','converted')",
             name="inbound_emails_status_ck",
         ),
     )
@@ -378,6 +380,9 @@ class InboundEmail(Base):
     note: Mapped[str] = mapped_column(String(300), default="")
     agency_id: Mapped[int | None] = mapped_column(ForeignKey("agencies.id"))
     ticket_id: Mapped[int | None] = mapped_column(ForeignKey("tickets.id", ondelete="SET NULL"))
+    triage: Mapped[dict[str, Any] | None] = mapped_column(JSONB)  # how it was read (see Ticket.triage)
+    # The steps intake took, for the Inbox flow: [{key, state, label, value, detail}]
+    trace: Mapped[list[dict[str, str]]] = mapped_column(JSONB, default=list, server_default="[]")
 
 
 class LlmCall(Base):

@@ -82,6 +82,7 @@ def inbox(
                 "from_name": r.from_name, "subject": r.subject, "body": r.body, "received_at": r.received_at,
                 "status": r.status, "note": r.note, "ticket_id": r.ticket_id,
                 "agency": agencies.get(r.agency_id) if r.agency_id else None,
+                "trace": r.trace or [], "summary": (r.triage or {}).get("summary"),
             }
             for r in rows
         ],

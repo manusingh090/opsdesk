@@ -11,6 +11,7 @@ const STATUS: Record<InboxEmail["status"], { label: string; kind: string }> = {
   duplicate: { label: "Duplicate", kind: "status-pending" },
   unmatched: { label: "Unknown sender", kind: "p2" },
   held: { label: "Held (intake paused)", kind: "status-pending" },
+  reading: { label: "Reading", kind: "status-pending" },
   converted: { label: "Placed by agent", kind: "status-resolved" },
 };
 

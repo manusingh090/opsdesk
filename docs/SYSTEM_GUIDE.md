@@ -491,23 +491,40 @@ replies on existing tickets.
 
 **How it works.** `backend/app/services/intake.py`:
 
-1. **The same email twice** is stored once, using the unique Message-ID.
+1. **The same email twice** is stored once, using the unique Message-ID. The
+   email is committed with status "reading" before anything slow happens.
 2. **Who sent it**: an exact match on a known agency contact. Otherwise, if
    exactly one agency has contacts on that email domain, that agency.
    Otherwise the email waits in the Inbox for an agent to place.
 3. **Reply or new**: `[OpsDesk #1234]` in the subject, or a reply to an email we
    already received, adds a comment to that ticket. This only happens if the
    ticket belongs to the sender's agency.
-4. **Same booking, same issue**: a fresh email (not a reply) that names one of
-   the agency's bookings is classified first. If an active ticket on that
-   booking has the same intent, the email is added to it as an agency reply
-   instead of opening another ticket, and urgent wording raises that ticket's
-   priority (never lowers it). This is skipped while auto-linking or intent
-   auto-classification is paused, and when the model's confidence is below the
-   auto-apply threshold.
-5. **New ticket**: the TBOH is pulled from the text. Quoted history and
-   signatures are removed. Words like "urgent" or "stranded" raise priority to
-   P2. The pipeline then runs as usual.
+4. **Reading the email** (`llm_triage.py`): for a fresh email from a known
+   agency, the LLM reads the intent, booking numbers, urgency and a one-line
+   summary. If the LLM is not configured, switched off (`llm_triage`), over
+   budget, slow or gives an unusable answer, the built-in classifier reads it
+   instead, and the Inbox says why. Unknown senders and replies are never sent
+   to the LLM.
+5. **Same booking, same issue**: if the email names one of the agency's own
+   bookings and the reading is confident (LLM 0.6, classifier 0.45), an active
+   ticket on that booking with the same intent gets the email as an agency
+   reply instead of a new ticket. Urgent wording raises that ticket's priority
+   (never lowers it). This is skipped while auto-linking or intent
+   auto-classification is paused.
+6. **New ticket**: the TBOH comes from the text (the LLM's booking numbers are
+   used only if they appear in the email and belong to the sender's agency).
+   Quoted history and signatures are removed. Urgent wording raises priority to
+   P2, never P1 (P1 comes only from the travel clock). The pipeline then runs
+   as usual.
+
+**Never inside a transaction.** The LLM call can take seconds, so intake works
+in three steps: store and commit the email ("reading"), read it with no
+transaction open, then decide in a second short transaction that locks the
+email row and checks it is still waiting. Two workers that read the same email
+can therefore never both decide it. An email left "reading" by a crash is
+finished by a monitor that runs every minute and picks up emails older than two
+minutes. Each step (sender, read, booking, match, result) is saved on the email
+as a `trace` for the Inbox to show.
 
 The provider webhook checks a shared secret with a constant-time comparison.
 
@@ -535,14 +552,20 @@ The provider webhook checks a shared secret with a constant-time comparison.
   in subjects are still guessable by a real agency contact (see below).
 - **The sender address is trusted as written** (read, also in the README).
   Anyone can fake a From address.
-- **Held emails are processed in one transaction** (read). If one email fails
-  when intake is switched back on, none of them are processed.
+- **Held emails** (fixed). Each held email is now decided in its own
+  transaction, so one failure no longer blocks the rest. They are still read
+  one after another, so a long queue on resume takes a while with the LLM on.
+- **LLM confidence is not calibrated** (read). The 0.6 threshold is a starting
+  point until the evaluation set measures how often a confident reading is wrong.
+- **A rare double read** (read). If the crash monitor and a slow live read
+  overlap, the LLM may be called twice for one email. Only one decision is
+  made, but the call is paid twice.
 - **The poller keeps its retry count in memory** (read). A restart resets it,
   so a message that always fails is tried three more times after each restart.
 - **One mailbox, one API process** (read). Two API replicas would both poll the
   same mailbox. Message-ID dedupe stops double tickets, but the work is done
   twice. Run the poller in one process, or take a Postgres advisory lock per tick.
-- **Merging trusts the classifier** (read). If the model labels a new
+- **Merging trusts the reading** (read). If the AI or classifier labels a new
   problem with the same intent as an open ticket on that booking, the email
   joins that ticket instead of opening its own. It stays visible as an agency
   reply, but an agent has to split it out by hand if it was really separate.
@@ -556,7 +579,6 @@ The provider webhook checks a shared secret with a constant-time comparison.
   matching.
 - Put an unguessable token in the reply address instead of relying on the
   ticket number in the subject.
-- Process held emails one per transaction.
 
 ---
 
@@ -703,12 +725,19 @@ request is refused. Keys are kept for 24 hours. Weak spot: see section 5. A
 replay returns a half-done ticket if the pipeline failed.
 
 **Kill switches** (`backend/app/services/automations.py`). A lead can pause
-auto-routing, auto-linking, SLA escalation, classification or email intake,
-with a reason. Each automation checks its switch right before acting. When
+auto-routing, auto-linking, SLA escalation, classification, AI reading (LLM)
+or email intake, with a reason. Each automation checks its switch right before acting. When
 paused, it leaves a note on the ticket and leaves the work to a person. Every
 change is logged. This is good practice and few hackathon projects have it.
 Weak spot: pausing classification exposed the Insights crash, so paused states
 need tests on every screen.
+
+**LLM safety** (`backend/app/services/llm.py`). Every LLM call is logged in
+`llm_calls` (purpose, model, prompt version, outcome, tokens, cost, time).
+Calls stop for the day once `OPSDESK_LLM_DAILY_BUDGET_USD` is spent. Answers
+must match a strict JSON schema and are checked again in code. The email is
+sent as untrusted data inside a fenced block, and OpenRouter only routes it to
+providers that do not store or train on prompts (`data_collection: deny`). Tests use a fake backend and never call the network.
 
 ---
 
