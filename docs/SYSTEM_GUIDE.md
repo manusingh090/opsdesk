@@ -44,10 +44,13 @@ system. Say Skyline Travels writes about a refund on booking 4471882.
    itself makes sure it is saved under Skyline and nobody else.
 3. **The pipeline.** After that save is committed, a second step runs in a
    "system" session (`backend/app/services/pipeline.py`):
-   1. **Classify**: the ML model picks one of 8 intents, such as "Refund delay".
-   2. **Link**: earlier tickets on the same booking are linked to this one.
-   3. **Deadline**: the travel clock sets when this ticket must be answered.
-   4. **Route**: every agent is scored and the best one becomes the owner.
+   1. **Link**: earlier tickets on the same booking are linked to this one.
+   2. **Deadline**: the travel clock sets when this ticket must be answered.
+   3. **Route**: every agent is scored and the best one becomes the owner.
+   4. **Read**, after the agency already has its answer: the LLM (or the
+      classifier as fallback) reads the complaint and picks one of 8 intents,
+      such as "Refund delay", with a one-line summary for agents. Tickets with
+      the same intent are then suggested as links.
 
    Each step writes a line on the ticket's timeline, saying what it did and why.
 4. **Live update.** The database announces "ticket 51321 changed". Every open
@@ -224,8 +227,8 @@ and Postgres refused it (see the change log at the end).
 
 ## 5. Creating a ticket and the pipeline
 
-**What it does.** Saves the ticket, then classifies, links, sets the deadline
-and routes it.
+**What it does.** Saves the ticket, links it, sets the deadline and routes it,
+then reads it (intent and summary) in the background.
 
 **How it works.** `create_ticket` in `backend/app/routers/tickets.py` does it in
 two separate transactions:
@@ -235,16 +238,28 @@ idempotency.bind(db, t.id)
 db.commit()                                  # 1. the ticket is saved
 
 with session_for(SYSTEM) as sysdb:
-    pipeline.on_ticket_created(sysdb, t.id)  # 2. classify, link, deadline, route
+    pipeline.start_unread(sysdb, t.id)       # 2. link, deadline, route
     sysdb.commit()
+background.add_task(ticket_reading.read_in_background, t.id)  # 3. read, after the response
 ```
 
 Why two steps: the pipeline writes internal records (routing reasons, link
 suggestions) that an agency's session is not allowed to write (section 4). So
 it has to run in a separate "system" session.
 
-Email intake (section 10) runs both steps in one system transaction, so it does
-not have this problem.
+Why reading comes last: the LLM can take seconds, and routing and the travel
+clock do not need the intent, so nothing waits for it. Step 2 marks the ticket
+`reading_since`. Step 3 (`ticket_reading.py`) reads with no transaction open,
+then locks the ticket, checks it is still unread and applies the reading: the
+intent (unless the requester or an agent already chose one, in which case the
+reading is only recorded beside it), the themes and intent-based link
+suggestions. Its commit sends the usual live update, so an open ticket page
+refreshes. If the process dies before step 3 finishes, the reading monitor
+(`reading_monitor.py`, every minute) finishes any ticket unread for over two
+minutes. The row lock means a ticket is never read into twice.
+
+Email intake (section 10) reads the email before it creates the ticket, and
+runs the rest in one system transaction, so it does not have this problem.
 
 **Weak spots.**
 
@@ -254,8 +269,15 @@ not have this problem.
   Idempotency-Key, the API sees the key, replays the half-done ticket, and
   never reruns the pipeline. The SLA monitor will not catch it either, because
   it has no deadline. The ticket can sit in Triage unnoticed.
-- **Everything runs inside the web request** (read). Classification, linking and
-  routing make the agency wait. At higher volume this slows ticket creation.
+- **Linking and routing still run inside the web request** (read). Reading has
+  moved out, but at higher volume the rest still slows ticket creation.
+- **Background reads use the API's thread pool** (read). Each read holds one
+  worker thread for up to the LLM timeout (12 seconds). A burst of tickets
+  with a slow LLM could take threads that requests need. A job queue with its
+  own workers is the right home for it at scale.
+- **For a few seconds a new ticket has no intent** (read). Agents see it
+  routed but not yet read; the ticket API returns `reading: true` for that
+  window.
 
 **How to improve it.** Use an outbox, which the deck already names:
 

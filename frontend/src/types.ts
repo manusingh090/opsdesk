@@ -35,6 +35,7 @@ export interface TicketSummary {
   created_at: string;
   updated_at: string;
   sla: Sla;
+  ai_summary?: string | null; // staff only
 }
 
 export interface LinkedTicket {
@@ -71,6 +72,8 @@ export interface TicketDetail extends TicketSummary {
   can_escalate: boolean;
   can_deescalate: boolean;
   side_threads: SideThread[];
+  triage?: Triage | null; // staff only
+  reading?: boolean; // staff only: background reading not finished
 }
 
 export type RecipientKind = "supplier" | "hotel" | "agency" | "internal";
@@ -306,4 +309,23 @@ export interface InboxResult {
   note: string;
   ticket_id: number | null;
   duplicate: boolean;
+}
+
+/** How a complaint was read (backend llm_triage.Triage). */
+export interface Triage {
+  source: "llm" | "classifier";
+  intent: string;
+  confidence: number;
+  summary: string | null;
+  booking_refs: string[];
+  hotel_name: string | null;
+  guest_name: string | null;
+  dates: { what: string; date: string }[];
+  urgent: boolean;
+  urgency_reason: string | null;
+  model: string;
+  prompt_version: string;
+  fallback: string | null;
+  classifier_intent: string | null;
+  classifier_confidence: number | null;
 }

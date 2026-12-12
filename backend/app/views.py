@@ -54,7 +54,7 @@ def sla_out(t: Ticket, now: datetime) -> SlaOut:
     )
 
 
-def summary(t: Ticket, now: datetime) -> TicketSummary:
+def summary(t: Ticket, now: datetime, staff: bool = False) -> TicketSummary:
     return TicketSummary(
         id=t.id,
         title=t.title,
@@ -73,6 +73,7 @@ def summary(t: Ticket, now: datetime) -> TicketSummary:
         created_at=t.created_at,
         updated_at=t.updated_at,
         sla=sla_out(t, now),
+        ai_summary=(t.triage or {}).get("summary") if staff else None,
     )
 
 
@@ -153,7 +154,7 @@ def detail(db: Session, p: Principal, t: Ticket, now: datetime) -> TicketDetail:
     ).all()
     comments = db.scalars(select(Comment).where(Comment.ticket_id == t.id).order_by(Comment.created_at, Comment.id)).all()
 
-    base = summary(t, now).model_dump()
+    base = summary(t, now, p.is_staff).model_dump()
     out = TicketDetail(
         **base,
         description=t.description,
@@ -186,4 +187,6 @@ def detail(db: Session, p: Principal, t: Ticket, now: datetime) -> TicketDetail:
         out.routing_reason = t.routing_reason
         out.escalated_at = t.escalated_at
         out.escalation_reason = t.escalation_reason
+        out.triage = t.triage
+        out.reading = t.reading_since is not None
     return out

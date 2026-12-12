@@ -26,14 +26,14 @@ when it is configured and switched on, else by the built-in classifier (llm_tria
 That call is slow, so it never runs inside a transaction: the email is stored and
 committed first ("reading"), read with no transaction open, then decided in a second
 short transaction that re-checks the row under a lock, so it is never decided twice.
-An email left "reading" by a crash is picked up again after READING_STALE. Unknown senders and replies
+An email left "reading" by a crash is picked up again after READING_STALE
+(reading_monitor.py). Unknown senders and replies
 to a ticket are decided at once, without the LLM. Each step is written to the
 email's ``trace`` so the Inbox can show how it was handled.
 
 If email intake is paused, emails are stored as "held" and processed on resume.
 """
 
-import asyncio
 import logging
 import re
 import secrets
@@ -407,20 +407,6 @@ def recover_stale(now: datetime | None = None) -> int:
         except Exception:  # one bad email must not block the others
             log.exception("could not finish email %s", email_id)
     return len(ids)
-
-
-async def reading_monitor(stop: asyncio.Event, interval_seconds: int = 60) -> None:
-    while not stop.is_set():
-        try:
-            n = await asyncio.to_thread(recover_stale)
-            if n:
-                log.info("finished %d email(s) left half-read", n)
-        except Exception:
-            log.exception("reading monitor failed")
-        try:
-            await asyncio.wait_for(stop.wait(), timeout=interval_seconds)
-        except TimeoutError:
-            pass
 
 
 def convert(email_id: int, agency_id: int, actor_label: str) -> dict[str, Any]:

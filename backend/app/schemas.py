@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import AwareDatetime, BaseModel, Field, field_validator
 
@@ -166,6 +166,7 @@ class TicketSummary(BaseModel):
     created_at: datetime
     updated_at: datetime
     sla: SlaOut
+    ai_summary: str | None = None  # staff only: the LLM's one-line summary
 
 
 class TicketPage(BaseModel):
@@ -257,6 +258,8 @@ class TicketDetail(TicketSummary):
     can_escalate: bool
     can_deescalate: bool
     side_threads: list[ThreadOut] = []
+    triage: dict[str, Any] | None = None  # staff only: how the complaint was read (llm_triage.Triage)
+    reading: bool = False  # staff only: the background reading has not finished yet
 
 
 class AgentOut(BaseModel):

@@ -26,6 +26,17 @@ def client(email: str) -> httpx.Client:
     return c
 
 
+def read_ticket(staff: httpx.Client, ticket_id: int, timeout: float = 20.0) -> dict:
+    """A portal ticket is read (intent, summary) in the background after it is created: wait for it."""
+    deadline = time.monotonic() + timeout
+    while True:
+        d = staff.get(f"/api/tickets/{ticket_id}").json()
+        if not d["reading"] or time.monotonic() > deadline:
+            assert not d["reading"], f"ticket {ticket_id} still unread after {timeout}s"
+            return d
+        time.sleep(0.2)
+
+
 DEMO_BOOKINGS = {"4471882", "4471950", "4472301", "4472610", "4473009", "5520417", "5520660", "5520999"}
 
 
@@ -79,14 +90,14 @@ def test_journey_a_context_and_linkage():
     assert t["priority"] == "P1"  # raised by the travel clock: check-in within 24h
     assert any(e["summary"].startswith("Priority raised from P2 to P1: check-in") for e in t["timeline"])
     assert t["check_in"] > "2025"  # the booking's date, not the one the agency sent
-    assert t["intent"] == "refund_delay"
     assert t["hotel_name"] == "Palm Crescent Resort"  # enriched from the booking
     assert len(t["case"]) == 2  # both earlier contacts on the same TBOH
     assert t["routing_reason"] is None  # internal: hidden from the agency
     assert all(e["public"] for e in t["timeline"])
 
     agent = client("agent07@opsdesk.demo")
-    d = agent.get(f"/api/tickets/{t['id']}").json()
+    d = read_ticket(agent, t["id"])  # the intent is read after the agency gets its answer
+    assert d["intent"] == "refund_delay"
     assert d["assignee_name"].startswith("Aisha Khan")
     assert "owns #" in d["routing_reason"] and "Middle East region" in d["routing_reason"]
     assert any(s["reason"].startswith("Same agency and intent") for s in d["suggested_links"])
@@ -478,7 +489,7 @@ def test_kill_switch_pauses_routing_linking_and_classification():
         _switch(lead, "auto_classify", False, "Model check")
         t = sky.post("/api/tickets", json={"title": "Refund still missing", "description": "Refund for the cancelled stay", "tboh": tboh, "priority": "P2"}).json()
         agent = client("agent07@opsdesk.demo")
-        d = agent.get(f"/api/tickets/{t['id']}").json()
+        d = read_ticket(agent, t["id"])
         assert d["assignee_id"] is None and d["status"] == "new"  # waits in triage
         assert d["case"] == [] and any(s["reason"].startswith(f"Same TBOH {tboh}") for s in d["suggested_links"])
         assert d["intent"] is None and d["intent_source"] == "auto_low"

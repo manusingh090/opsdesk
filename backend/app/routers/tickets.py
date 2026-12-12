@@ -1,6 +1,6 @@
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Query, Response, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
@@ -19,7 +19,7 @@ from ..schemas import (
     TicketPage,
     TicketPatch,
 )
-from ..services import automations, escalation, idempotency, linkage, pipeline, routing
+from ..services import automations, escalation, idempotency, linkage, pipeline, routing, ticket_reading
 from ..services.side_threads import note_transfer
 from ..services.ticket_factory import new_ticket
 from ..services.intent_data import INTENTS, THEMES
@@ -114,13 +114,14 @@ def list_tickets(
         .limit(limit)
         .offset(offset)
     ).all()
-    return TicketPage(items=[summary(t, now) for t in rows], total=total)
+    return TicketPage(items=[summary(t, now, p.is_staff) for t in rows], total=total)
 
 
 @router.post("", response_model=TicketDetail, status_code=status.HTTP_201_CREATED)
 def create_ticket(
     body: TicketCreate,
     response: Response,
+    background: BackgroundTasks,
     idempotency_key: str | None = Header(None, alias="Idempotency-Key", max_length=100),
     p: Principal = Depends(get_principal),
     db: Session = Depends(get_db),
@@ -175,9 +176,10 @@ def create_ticket(
     idempotency.bind(db, t.id)
     db.commit()
 
-    with session_for(SYSTEM) as sysdb:
-        pipeline.on_ticket_created(sysdb, t.id)
+    with session_for(SYSTEM) as sysdb:  # link, travel clock and route now; nothing here waits on the LLM
+        pipeline.start_unread(sysdb, t.id)
         sysdb.commit()
+    background.add_task(ticket_reading.read_in_background, t.id)  # runs after the response is sent
     return _detail(db, p, t.id)
 
 
