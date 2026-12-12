@@ -18,6 +18,10 @@ The six tickets:
              monitor auto-escalates it on startup (that fills the Escalation Manager queue).
 Bookings with no ticket (4471950, 4472301, 4473009, 5520999, 6610777, 7730881) are there
 for raising your own tickets and emails. One email from an unknown sender waits in the Inbox.
+
+Optional: --history N (or OPSDESK_SEED_HISTORY_TICKETS=N) also loads N resolved tickets over
+the last 180 days, so Insights has trends to find, the export runs past a 3K-row cap and the
+pilot gate has data. The six demo tickets are unchanged either way.
 """
 
 import argparse
@@ -31,6 +35,7 @@ from sqlalchemy.orm import Session
 from app.ai.intent_data import INTENTS, THEMES
 from app.auth import hash_password
 from app.config import get_settings
+from app.db.history import generate_history
 from app.db.models import (
     Agency,
     Booking,
@@ -187,7 +192,7 @@ def _comment(db: Session, t: Ticket, who: str, body: str, at: datetime, internal
     )
 
 
-def seed(db: Session, now: datetime | None = None) -> None:
+def seed(db: Session, now: datetime | None = None, history: int = 0) -> None:
     now = now or utcnow()
     rng = random.Random(42)
     password_hash = hash_password(get_settings().demo_password)
@@ -351,15 +356,28 @@ def seed(db: Session, now: datetime | None = None) -> None:
     _booking(db, "6610777", nor, rng, now - 1 * D, now - 4 * D)
     _booking(db, "4473009", sky, rng, now + 6 * D, now + 3 * D)
 
+    if history:
+        # Optional resolved history for Insights, export and the pilot gate (COPY, a few seconds).
+        agent_ids = {r: [u.id for u in staff.values() if u.role == "agent" and r in u.regions] for r in {a.region for a in agencies.values()}}
+        all_agents = [u.id for u in staff.values() if u.role == "agent"]
+        generate_history(
+            db.connection().connection.driver_connection,
+            history,
+            now,
+            [(a.id, a.region) for a in agencies.values()],
+            {r: ids or all_agents for r, ids in agent_ids.items()},
+        )
     db.commit()
-    log.info("seeded %d agencies, %d staff and the six demo tickets", len(agencies), len(staff))
+    log.info(
+        "seeded %d agencies, %d staff, the six demo tickets and %d history tickets", len(agencies), len(staff), history
+    )
 
 
-def seed_if_empty() -> bool:
+def seed_if_empty(history: int | None = None) -> bool:
     with admin_session() as db:
         if db.scalar(select(func.count(Agency.id))):
             return False
-        seed(db)
+        seed(db, history=get_settings().seed_history_tickets if history is None else history)
         return True
 
 
@@ -378,8 +396,12 @@ if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
     parser = argparse.ArgumentParser(description="Seed OpsDesk demo data")
     parser.add_argument("--reset", action="store_true", help="wipe all data first")
+    parser.add_argument(
+        "--history", type=int, default=None, metavar="N",
+        help="also load N resolved history tickets for Insights/export (default: OPSDESK_SEED_HISTORY_TICKETS, 0)",
+    )
     args = parser.parse_args()
     setup_database()
     if args.reset:
         reset()
-    print("seeded" if seed_if_empty() else "already seeded (use --reset to reseed)")
+    print("seeded" if seed_if_empty(args.history) else "already seeded (use --reset to reseed)")

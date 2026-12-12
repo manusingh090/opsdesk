@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     demo_mode: bool = True
     demo_password: str = Field(min_length=6)
     seed_on_start: bool = True
+    # Resolved history tickets for the Insights / export / pilot demo (0 = only the six demo tickets).
+    seed_history_tickets: int = Field(0, ge=0, le=500_000)
 
     sla_sweep_seconds: int = 30
     # Shared secret the mail provider sends with inbound emails; empty disables the webhook.

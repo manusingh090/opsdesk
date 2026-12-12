@@ -20,11 +20,19 @@ docker compose up -d --build
 
 Open http://localhost:8080. The API is on http://localhost:8000 (OpenAPI docs at `/docs`).
 
-The database seeds itself on first start with the demo agencies, staff, eleven bookings and six demo tickets, one or two per journey (listed at the top of `backend/app/db/seed.py`); no bulk history, so Insights, export and the pilot gate show just those plus what you create. Six bookings have no ticket, for raising your own. To reset the demo (timestamps are relative to "now", so reseed before presenting):
+The database seeds itself on first start with the demo agencies, staff, eleven bookings and six demo tickets, one or two per journey (listed at the top of `backend/app/db/seed.py`). Six bookings have no ticket, for raising your own. To reset the demo (timestamps are relative to "now", so reseed before presenting):
 
 ```powershell
 docker compose exec api python -m app.db.seed --reset
 ```
+
+By default there is no bulk history, so Insights, export and the pilot gate show only the demo tickets plus what you create. For the Insights / export part of the demo (Journey E), add 50,000 resolved tickets from the last 180 days, loaded with COPY in about 6 seconds. The six demo tickets stay the same:
+
+```powershell
+docker compose exec api python -m app.db.seed --reset --history 50000
+```
+
+(or set `OPSDESK_SEED_HISTORY_TICKETS=50000` in `.env` to load it on every fresh start).
 
 ## Demo accounts
 
@@ -89,7 +97,7 @@ Demo script: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md). How the system works in
 | P5 | Agent intent corrections logged (`intent_corrected`) as retraining data | ✅ logged; retraining job not built |
 | P5 | AI assist over linked history (stretch) | ⬜ not built |
 | **P6 / MVP-6** | Durable Postgres storage; refresh never wipes the queue | ✅ |
-| P6 | Uncapped export: CSV or NDJSON, streamed from a server-side cursor (measured earlier at 50,311 rows in ~1.3s, 14.7 MB, before the bulk seed was removed) | ✅ |
+| P6 | Uncapped export: CSV or NDJSON, streamed from a server-side cursor (with the optional history: 50,008 rows, 14.6 MB in ~1.6s) | ✅ |
 | P6 | Export filters: created range, status, priority, region, intent; signed 2-minute download link, usable from scripts | ✅ |
 | P6 | Incremental sync: `updated_since` returns only rows changed after a cursor | ✅ (polling; event stream at scale) |
 | P6 | Agencies can export their own tickets; row-level security keeps it to their rows | ✅ |
