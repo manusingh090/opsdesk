@@ -111,14 +111,9 @@ Demo script: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md). How the system works in
 
 ## Architecture
 
-```
-React + TypeScript (Vite)  ──/api──►  FastAPI  ──►  PostgreSQL 16 (+ pgvector)
-                                        │              row-level security on agency_id
-                                        ├─ pipeline: enrich → classify → link → travel clock → route
-                                        ├─ SLA monitor (background task, auto-escalates breaches)
-                                        ├─ intent model: TF-IDF (word + char) → logistic regression
-                                        └─ live hub: NOTIFY on commit → listener → WebSocket /api/ws
-```
+![OpsDesk system sketch: users, the React app, the FastAPI container, Postgres and OpenRouter](docs/system-sketch.svg)
+
+Colours in the sketch: blue runs in the browser, green is the API container (Python), yellow is the AI reading path, grey is data and outside services. Everything in the green box is one FastAPI process; the background jobs (SLA monitor, reading monitors, IMAP poller) run inside it. Only masked complaint text goes to OpenRouter, with `data_collection: deny`.
 
 - **Least privilege.** The API connects as `opsdesk_app` (no superuser, no BYPASSRLS). At the start of every transaction it sets `app.role` and `app.agency_id`; policies on every table (18) read them. With no context, the role sees nothing. The owner account is only used for schema setup and seeding.
 - **Agency-visible vs internal.** Agencies see only public timeline events and external replies, enforced by the same policies. Routing reasons are internal.
@@ -217,4 +212,4 @@ frontend/src/
 
 ## Licences
 
-All dependencies allow commercial use: React, React Router, Vite (MIT); TypeScript (Apache-2.0); FastAPI, Pydantic, SQLAlchemy, PyJWT, Uvicorn (MIT / BSD); psycopg (LGPL-3.0); scikit-learn (BSD-3); PostgreSQL (PostgreSQL licence); pgvector (PostgreSQL licence); nginx (BSD-2).
+All dependencies allow commercial use: React, React Router, Vite (MIT); TypeScript (Apache-2.0); FastAPI, Pydantic, SQLAlchemy, PyJWT, Uvicorn (MIT / BSD); psycopg (LGPL-3.0); scikit-learn (BSD-3); PostgreSQL (PostgreSQL licence); pgvector (PostgreSQL licence); nginx (BSD-2). The architecture sketch embeds the Kalam font (SIL Open Font License 1.1).
