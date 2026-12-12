@@ -2,7 +2,7 @@ import pytest
 from fastapi import HTTPException
 from fastapi.security import HTTPAuthorizationCredentials
 
-from app.services.insights import mine_phrases
+from app.reports.insights import mine_phrases
 
 
 def test_phrases_characterise_each_theme():

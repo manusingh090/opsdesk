@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import type { Sla } from "../types";
+import type { Sla } from "../api/types";
 
 export function useNow(intervalMs = 15000): number {
   const [now, setNow] = useState(() => Date.now());

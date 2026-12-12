@@ -1,9 +1,9 @@
 import json
 
-from app.models import Comment, Ticket, User
-from app.services.idempotency import KEY_PATTERN, request_hash
-from app.services.live import chunks, collect_events
-from app.services.pilot import gate_status
+from app.db.models import Comment, Ticket, User
+from app.platform.live import chunks, collect_events
+from app.reports.pilot import gate_status
+from app.tickets.idempotency import KEY_PATTERN, request_hash
 
 
 def test_collect_events_maps_rows_to_ticket_ids():

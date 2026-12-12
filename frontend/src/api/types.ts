@@ -1,0 +1,342 @@
+export type Role = "requester" | "agent" | "em" | "lead";
+
+export interface User {
+  id: number;
+  name: string;
+  email: string;
+  role: Role;
+  agency_id: number | null;
+  agency_name: string | null;
+}
+
+export interface Sla {
+  due_at: string | null;
+  basis: string | null;
+  state: "on_track" | "at_risk" | "breached" | "met" | "missed" | "none";
+  remaining_seconds: number | null;
+  elapsed_fraction: number | null;
+}
+
+export interface TicketSummary {
+  id: number;
+  title: string;
+  agency_id: number;
+  agency_name: string;
+  tboh: string | null;
+  region: string;
+  priority: string;
+  intent: string | null;
+  intent_label: string | null;
+  status: string;
+  assignee_id: number | null;
+  assignee_name: string | null;
+  check_in: string | null;
+  channel: string;
+  created_at: string;
+  updated_at: string;
+  sla: Sla;
+  ai_summary?: string | null; // staff only
+}
+
+export interface LinkedTicket {
+  id: number;
+  title: string;
+  status: string;
+  intent: string | null;
+  intent_label: string | null;
+  tboh: string | null;
+  created_at: string;
+  assignee_name: string | null;
+}
+
+export interface TicketDetail extends TicketSummary {
+  description: string;
+  hotel_name: string | null;
+  supplier_name: string | null;
+  lcd: string | null;
+  hotel_tz: string | null;
+  intent_confidence: number | null;
+  intent_source: string | null;
+  themes: string[];
+  requester_name: string | null;
+  routing_score: number | null;
+  routing_reason: string | null;
+  escalated_at: string | null;
+  escalation_reason: string | null;
+  case: LinkedTicket[]; // same booking, or linked by hand
+  related: LinkedTicket[]; // confirmed as the same kind of issue on another booking
+  suggested_links: { link_id: number; ticket: LinkedTicket; reason: string }[];
+  timeline: { id: number; at: string; kind: string; summary: string; actor_label: string; public: boolean }[];
+  comments: { id: number; at: string; author_label: string; visibility: "external" | "internal"; body: string }[];
+  allowed_transitions: string[];
+  can_escalate: boolean;
+  can_deescalate: boolean;
+  side_threads: SideThread[];
+  triage?: Triage | null; // staff only
+  reading?: boolean; // staff only: background reading not finished
+}
+
+export type RecipientKind = "supplier" | "hotel" | "agency" | "internal";
+
+export interface Recipient {
+  name: string;
+  email: string;
+  kind: RecipientKind;
+}
+
+export interface SideThread {
+  id: number;
+  subject: string;
+  status: "open" | "closed";
+  created_at: string;
+  updated_at: string;
+  participants: (Recipient & { id: number })[];
+  messages: {
+    id: number;
+    at: string;
+    direction: "outbound" | "inbound";
+    author_label: string;
+    from_email: string | null;
+    recipients: Recipient[];
+    body: string;
+  }[];
+}
+
+export interface ContactSuggestion extends Recipient {
+  why: string;
+}
+
+export interface Meta {
+  intents: { key: string; label: string }[];
+  priorities: string[];
+  agency_priorities: string[];
+  statuses: string[];
+  regions: { code: string; label: string }[];
+  sla: { at_risk_elapsed: number; at_risk_remaining_seconds: number };
+  demo_mode: boolean;
+}
+
+export interface Booking {
+  tboh: string;
+  hotel_name: string;
+  city: string;
+  supplier_name: string;
+  check_in: string;
+  lcd: string | null;
+  hotel_tz: string;
+  status: string;
+}
+
+export interface Agent {
+  id: number;
+  name: string;
+  role: string;
+  regions: string[];
+  priority_skills: string[];
+  capacity: number;
+  load: number;
+  available: boolean;
+  on_shift: boolean;
+  shift: string;
+}
+
+export interface InsightTheme {
+  theme: string;
+  intent: string | null;
+  label: string;
+  count: number;
+  prev: number;
+  change: number | null;
+  rising: boolean;
+  share: number | null;
+  repeat_rate: number | null;
+  sla_missed_rate: number | null;
+  median_resolve_hours: number | null;
+  agencies: number;
+  trend: number[];
+  phrases: string[];
+  samples: { id: number; title: string; status: string; created_at: string; agency: string }[];
+  backlog: { id: number; ref: string; title: string; created_at: string; created_by: string }[];
+}
+
+export interface Insights {
+  period: { days: number; start: string; end: string };
+  kpis: {
+    tickets: number;
+    tickets_prev: number;
+    change: number | null;
+    repeat_rate: number | null;
+    sla_missed_rate: number | null;
+    median_resolve_hours: number | null;
+  };
+  themes: InsightTheme[];
+  needs_review: {
+    count: number;
+    samples: { id: number; title: string; agency: string; created_at: string; intent_label: string | null; confidence: number | null }[];
+  };
+}
+
+export interface ExportLink {
+  url: string;
+  rows: number;
+  format: "csv" | "ndjson";
+  filename: string;
+  expires_in: number;
+}
+
+export type RoutingTerm = "region" | "skill" | "load" | "owner";
+export type Weights = Record<RoutingTerm, number>;
+
+export interface RoutingCandidate {
+  agent_id: number;
+  name: string;
+  regions: string[];
+  priority_skills: string[];
+  load: number;
+  capacity: number;
+  shift: string;
+  terms: Weights;
+  contributions: Weights;
+  score: number;
+  reason: string;
+}
+
+export interface RoutingExplain {
+  ticket: { id: number; region: string; priority: string; status: string };
+  current_owner_id: number | null;
+  current_owner: string | null;
+  stored_reason: string | null;
+  stored_score: number | null;
+  routable: boolean;
+  evaluated_at: string;
+  weights: Weights;
+  winner_id: number | null;
+  reason: string;
+  candidates: RoutingCandidate[];
+  excluded: { agent_id: number; name: string; regions: string[]; load: number; capacity: number; shift: string; why: string }[];
+}
+
+export interface RoutingConfigOut {
+  weights: Weights;
+  defaults: Weights;
+  updated_by: string;
+  updated_at: string | null;
+}
+
+export interface RoutingPreview {
+  current: Weights;
+  proposed: Weights;
+  changed: number;
+  tickets: {
+    id: number;
+    title: string;
+    agency: string;
+    region: string;
+    priority: string;
+    owner: string | null;
+    current_pick: string | null;
+    current_score: number | null;
+    proposed_pick: string | null;
+    proposed_score: number | null;
+    proposed_reason: string;
+    changed: boolean;
+  }[];
+}
+
+export interface PilotGate {
+  key: "auto_link" | "time_to_owner" | "sla_breach";
+  label: string;
+  value: number | null;
+  unit: "ratio" | "minutes";
+  target: number;
+  target_label: string;
+  status: "pass" | "fail" | "no_data";
+  trend: (number | null)[];
+  detail: Record<string, number | null>;
+}
+
+export interface Pilot {
+  period: { days: number; start: string; end: string };
+  gates: PilotGate[];
+  passing: number;
+  verdict: "go" | "hold";
+  settings: {
+    link_target: number;
+    owner_minutes_target: number;
+    breach_baseline: number;
+    baseline_note: string;
+    updated_by: string;
+    updated_at: string | null;
+  };
+}
+
+export interface AutomationState {
+  key: string;
+  name: string;
+  does: string;
+  when_paused: string;
+  enabled: boolean;
+  reason: string;
+  updated_by: string;
+  updated_at: string | null;
+}
+
+export interface Automations {
+  automations: AutomationState[];
+  history: { key: string; name: string; enabled: boolean; reason: string; actor: string; at: string }[];
+  released?: number;
+}
+
+export interface InboxEmail {
+  id: number;
+  message_id: string;
+  in_reply_to: string | null;
+  from_email: string;
+  from_name: string;
+  subject: string;
+  body: string;
+  received_at: string;
+  status: "ticket_created" | "appended" | "duplicate" | "unmatched" | "held" | "reading" | "converted";
+  note: string;
+  ticket_id: number | null;
+  agency: string | null;
+  trace: FlowStep[]; // how intake handled it, step by step (empty for emails from before tracing)
+  summary: string | null; // the AI's one-line summary, when the AI read it
+}
+
+/** One step of a flow (backend intake._step). "pending" is only used by the frontend while reading. */
+export interface FlowStep {
+  key: string;
+  state: "ok" | "warn" | "stop" | "skip" | "pending";
+  label: string;
+  value: string;
+  detail?: string;
+}
+
+export interface InboxResult {
+  id: number;
+  message_id: string;
+  status: InboxEmail["status"];
+  note: string;
+  ticket_id: number | null;
+  duplicate: boolean;
+}
+
+/** How a complaint was read (backend llm_triage.Triage). */
+export interface Triage {
+  source: "llm" | "classifier";
+  intent: string;
+  confidence: number;
+  summary: string | null;
+  booking_refs: string[];
+  hotel_name: string | null;
+  guest_name: string | null;
+  dates: { what: string; date: string }[];
+  urgent: boolean;
+  urgency_reason: string | null;
+  model: string;
+  prompt_version: string;
+  fallback: string | null;
+  classifier_intent: string | null;
+  classifier_confidence: number | null;
+}

@@ -1,8 +1,8 @@
 from email.message import EmailMessage
 
 from app.config import Settings
-from app.services.imap_poller import MAX_ATTEMPTS, ImapPoller
-from app.services.mail_parse import html_to_text, parse_message
+from app.mail.imap_poller import MAX_ATTEMPTS, ImapPoller
+from app.mail.parsing import html_to_text, parse_message
 
 
 def _msg(**headers: str) -> EmailMessage:

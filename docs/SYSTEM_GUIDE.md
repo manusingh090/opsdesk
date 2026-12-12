@@ -38,16 +38,19 @@ system. Say Skyline Travels writes about a refund on booking 4471882.
    `GET /api/bookings/4471882` and shows the hotel, check-in and last
    cancellation date (LCD). While they type the description, the page asks
    `POST /api/intents/suggest` what kind of problem this is.
-2. **Saving.** `POST /api/tickets` (`backend/app/routers/tickets.py`). The API
+2. **Saving.** `POST /api/tickets` (`backend/app/api/routes/tickets.py`). The API
    checks the input, loads the booking, and saves the ticket with status `new`.
    This happens inside the agency's own database session, so the database
    itself makes sure it is saved under Skyline and nobody else.
 3. **The pipeline.** After that save is committed, a second step runs in a
-   "system" session (`backend/app/services/pipeline.py`):
-   1. **Classify**: the ML model picks one of 8 intents, such as "Refund delay".
-   2. **Link**: earlier tickets on the same booking are linked to this one.
-   3. **Deadline**: the travel clock sets when this ticket must be answered.
-   4. **Route**: every agent is scored and the best one becomes the owner.
+   "system" session (`backend/app/tickets/pipeline.py`):
+   1. **Link**: earlier tickets on the same booking are linked to this one.
+   2. **Deadline**: the travel clock sets when this ticket must be answered.
+   3. **Route**: every agent is scored and the best one becomes the owner.
+   4. **Read**, after the agency already has its answer: the LLM (or the
+      classifier as fallback) reads the complaint and picks one of 8 intents,
+      such as "Refund delay", with a one-line summary for agents. Tickets with
+      the same intent are then suggested as links.
 
    Each step writes a line on the ticket's timeline, saying what it did and why.
 4. **Live update.** The database announces "ticket 51321 changed". Every open
@@ -65,7 +68,7 @@ The rest of this guide goes through these parts one by one.
 
 ## 2. The data model
 
-**What it does.** Defines the tables. All of them are in `backend/app/models.py`.
+**What it does.** Defines the tables. All of them are in `backend/app/db/models.py`.
 
 **How it works.** The central table is `tickets`. Most other tables hang off a
 ticket and copy its `agency_id`:
@@ -102,7 +105,7 @@ it directly, which keeps them simple and fast.
 - **The copied `agency_id` is not checked by the database** (read). Nothing
   stops a `ticket_links` row having an `agency_id` that differs from its
   tickets'. The app code checks it today, but a future bug would slip through.
-- **Schema changes are a hand-written list** (read). `schema.py` keeps a list of
+- **Schema changes are a hand-written list** (read). `db/setup.py` keeps a list of
   `ALTER TABLE ... IF NOT EXISTS` lines that run at every start. This works for
   adding columns, but it cannot rename, drop or move data, and there is no
   record of which change ran when.
@@ -144,7 +147,7 @@ same time as wrong passwords, so an attacker cannot tell which emails exist.
   changes, their old token keeps working for up to 12 hours.
 - **No limit on login attempts** (read). Someone can try passwords as fast as
   the server answers.
-- **The token is kept in `localStorage`** (read, `frontend/src/api.ts`). Any
+- **The token is kept in `localStorage`** (read, `frontend/src/api/client.ts`). Any
   script that manages to run on the page can read it.
 - **`demo_mode` is on by default** (read, `config.py`). In demo mode,
   `GET /api/auth/demo-accounts` lists every account to anyone who asks. If this
@@ -172,7 +175,7 @@ the API code has a bug.
 **How it works.** This is the strongest part of the design. The API connects to
 Postgres as a limited user, `opsdesk_app`, which cannot bypass the rules. At the
 start of every database transaction, the API tells Postgres who is asking
-(`backend/app/db.py`):
+(`backend/app/db/session.py`):
 
 ```python
 connection.execute(
@@ -181,7 +184,7 @@ connection.execute(
 )
 ```
 
-Each table has a policy that reads those two values (`backend/app/schema.py`):
+Each table has a policy that reads those two values (`backend/app/db/setup.py`):
 
 ```python
 "tickets":         "app_is_staff() OR agency_id = app_agency()",
@@ -224,10 +227,10 @@ and Postgres refused it (see the change log at the end).
 
 ## 5. Creating a ticket and the pipeline
 
-**What it does.** Saves the ticket, then classifies, links, sets the deadline
-and routes it.
+**What it does.** Saves the ticket, links it, sets the deadline and routes it,
+then reads it (intent and summary) in the background.
 
-**How it works.** `create_ticket` in `backend/app/routers/tickets.py` does it in
+**How it works.** `create_ticket` in `backend/app/api/routes/tickets.py` does it in
 two separate transactions:
 
 ```python
@@ -235,16 +238,32 @@ idempotency.bind(db, t.id)
 db.commit()                                  # 1. the ticket is saved
 
 with session_for(SYSTEM) as sysdb:
-    pipeline.on_ticket_created(sysdb, t.id)  # 2. classify, link, deadline, route
+    pipeline.start_unread(sysdb, t.id)       # 2. link, deadline, route
     sysdb.commit()
+background.add_task(ticket_reading.read_in_background, t.id)  # 3. read, after the response
 ```
 
 Why two steps: the pipeline writes internal records (routing reasons, link
 suggestions) that an agency's session is not allowed to write (section 4). So
 it has to run in a separate "system" session.
 
-Email intake (section 10) runs both steps in one system transaction, so it does
-not have this problem.
+Why reading comes last: the LLM can take seconds, and routing and the travel
+clock do not need the intent, so nothing waits for it. Step 2 marks the ticket
+`reading_since`. Step 3 (`ai/ticket_reading.py`) reads with no transaction open,
+then locks the ticket, checks it is still unread and applies the reading: the
+intent (unless the requester or an agent already chose one, in which case the
+reading is only recorded beside it), the themes and intent-based link
+suggestions. If the agency picked no booking but the text names one of their
+own bookings, it is attached now (`tickets/bookings.py`): hotel, supplier, the
+booking's travel dates, the 24-hour P1 rule, a new SLA deadline and
+same-booking links. The owner chosen at step 2 is kept. A number that belongs
+to another agency is never attached. Its commit sends the usual live update, so an open ticket page
+refreshes. If the process dies before step 3 finishes, the reading monitor
+(`workers.py`, every minute) finishes any ticket unread for over two
+minutes. The row lock means a ticket is never read into twice.
+
+Email intake (section 10) reads the email before it creates the ticket, and
+runs the rest in one system transaction, so it does not have this problem.
 
 **Weak spots.**
 
@@ -254,8 +273,15 @@ not have this problem.
   Idempotency-Key, the API sees the key, replays the half-done ticket, and
   never reruns the pipeline. The SLA monitor will not catch it either, because
   it has no deadline. The ticket can sit in Triage unnoticed.
-- **Everything runs inside the web request** (read). Classification, linking and
-  routing make the agency wait. At higher volume this slows ticket creation.
+- **Linking and routing still run inside the web request** (read). Reading has
+  moved out, but at higher volume the rest still slows ticket creation.
+- **Background reads use the API's thread pool** (read). Each read holds one
+  worker thread for up to the LLM timeout (12 seconds). A burst of tickets
+  with a slow LLM could take threads that requests need. A job queue with its
+  own workers is the right home for it at scale.
+- **For a few seconds a new ticket has no intent** (read). Agents see it
+  routed but not yet read; the ticket API returns `reading: true` for that
+  window.
 
 **How to improve it.** Use an outbox, which the deck already names:
 
@@ -274,7 +300,7 @@ This also lets the agency get its answer immediately.
 **What it does.** Joins repeat contacts about the same problem, which is gap P1
 in the deck.
 
-**How it works.** `backend/app/services/linkage.py` has two rules:
+**How it works.** `backend/app/tickets/linkage.py` has two rules:
 
 ```python
 same_booking = select(Ticket).where(
@@ -346,7 +372,7 @@ earlier ones, so without the cap old tickets collect a long list.
 **What it does.** Sets a deadline based on when the guest arrives, not only on
 priority, which is gap P4.
 
-**How it works.** `backend/app/services/sla.py`:
+**How it works.** `backend/app/tickets/sla.py`:
 
 ```python
 PRIORITY_TARGET = {"P1": 4h, "P2": 8h, "P3": 24h, "P4": 72h}
@@ -358,12 +384,13 @@ due in 15 minutes rather than already late. A ticket is **at risk** when 70% of
 its time has passed or less than 2 hours are left, and **breached** once past
 due.
 
-The SLA monitor (`backend/app/services/escalation.py`) runs every 30 seconds.
+The SLA monitor (`backend/app/workers.py`, running `sweep_breaches` from
+`backend/app/tickets/escalation.py`) runs every 30 seconds.
 It locks breached tickets with `FOR UPDATE SKIP LOCKED`, so a second API
 process would not escalate the same ticket twice. It hands each one to an
 Escalation Manager in the ticket's region with the fewest escalated tickets.
 
-New in this branch (`backend/app/services/triage.py`): the booking's dates
+New in this branch (`backend/app/tickets/priority.py`): the booking's dates
 always win over dates the agency types in. Agencies choose P2 to P4, and a
 ticket within 24 hours of check-in or LCD becomes P1 automatically.
 
@@ -399,7 +426,7 @@ ticket within 24 hours of check-in or LCD becomes P1 automatically.
 **What it does.** Picks an owner using a visible, weighted score instead of
 first-in-first-out, which is gap P2.
 
-**How it works.** `backend/app/services/routing.py`. First, agents who can't
+**How it works.** `backend/app/tickets/routing.py`. First, agents who can't
 take work are removed: unavailable, off shift, or at capacity. Then each
 remaining agent is scored:
 
@@ -460,7 +487,7 @@ routing waits.
 **What it does.** Lets agents talk to hotels, suppliers or other TBO desks,
 attached to the ticket, without losing recipients on transfer. This is gap P3.
 
-**How it works.** `backend/app/services/side_threads.py`. Each thread owns its
+**How it works.** `backend/app/tickets/side_threads.py`. Each thread owns its
 own recipient list. A transfer, reroute or escalation never touches it, and the
 timeline says "kept their recipients". Each sent message stores exactly who it
 went to. Recipients are only changed by an explicit edit, which is logged with
@@ -489,34 +516,64 @@ the database.
 **What it does.** Turns emails to the support mailbox into tickets, or into
 replies on existing tickets.
 
-**How it works.** `backend/app/services/intake.py`:
+**How it works.** `backend/app/mail/intake.py`:
 
-1. **The same email twice** is stored once, using the unique Message-ID.
+1. **The same email twice** is stored once, using the unique Message-ID. The
+   email is committed with status "reading" before anything slow happens.
 2. **Who sent it**: an exact match on a known agency contact. Otherwise, if
    exactly one agency has contacts on that email domain, that agency.
    Otherwise the email waits in the Inbox for an agent to place.
 3. **Reply or new**: `[OpsDesk #1234]` in the subject, or a reply to an email we
    already received, adds a comment to that ticket. This only happens if the
    ticket belongs to the sender's agency.
-4. **Same booking, same issue**: a fresh email (not a reply) that names one of
-   the agency's bookings is classified first. If an active ticket on that
-   booking has the same intent, the email is added to it as an agency reply
-   instead of opening another ticket, and urgent wording raises that ticket's
-   priority (never lowers it). This is skipped while auto-linking or intent
-   auto-classification is paused, and when the model's confidence is below the
-   auto-apply threshold.
-5. **New ticket**: the TBOH is pulled from the text. Quoted history and
-   signatures are removed. Words like "urgent" or "stranded" raise priority to
-   P2. The pipeline then runs as usual.
+4. **Reading the email** (`ai/triage.py`): for a fresh email from a known
+   agency, the LLM reads the intent, booking numbers, urgency and a one-line
+   summary. If the LLM is not configured, switched off (`llm_triage`), over
+   budget, slow or gives an unusable answer, the built-in classifier reads it
+   instead, and the Inbox says why. Unknown senders and replies are never sent
+   to the LLM.
+5. **Same booking, same issue**: if the email names one of the agency's own
+   bookings and the reading is confident (LLM 0.6, classifier 0.45), an active
+   ticket on that booking with the same intent gets the email as an agency
+   reply instead of a new ticket. An urgent email raises that ticket's priority
+   (never lowers it). This is skipped while auto-linking or intent
+   auto-classification is paused.
+6. **New ticket**: the TBOH comes from the text (the LLM's booking numbers are
+   used only if they appear in the email and belong to the sender's agency).
+   Quoted history and signatures are removed. An urgent email raises priority to
+   P2, never P1 (P1 comes only from the travel clock). When the LLM reads the
+   email it judges urgency from the situation (guest at the hotel now, check-in
+   today or tomorrow); the words "urgent" or "asap" alone do not count, because
+   anyone can type them, including an instruction injected into the email. Only
+   the classifier fallback uses those words. The pipeline then runs
+   as usual.
+7. **More than one booking**: a ticket has one main booking (the first of the
+   agency's own bookings named). Any others are shown in the Inbox step ("also
+   mentions ...") and noted on the ticket's timeline, and an open ticket on one
+   of them is suggested as a link, never linked silently. The same applies to
+   portal tickets when they are read.
+
+**Never inside a transaction.** The LLM call can take seconds, so intake works
+in three steps: store and commit the email ("reading"), read it with no
+transaction open, then decide in a second short transaction that locks the
+email row and checks it is still waiting. Two workers that read the same email
+can therefore never both decide it. An email left "reading" by a crash is
+finished by a monitor that runs every minute and picks up emails older than two
+minutes. Each step (sender, read, booking, match, result) is saved on the email
+as a `trace`. In the Inbox, "How it was handled" opens the email and draws
+these steps top to bottom (`components/FlowPath.tsx`): a tick for done, amber
+for something to check, red where it stopped, a dash for a skipped step, and a
+turning ring while the email is still being read. The AI's one-line summary
+and the full email sit beside it.
 
 The provider webhook checks a shared secret with a constant-time comparison.
 
 **Where emails come from.** Two doors, one intake:
 
-- **IMAP poller** (`backend/app/services/imap_poller.py`). Set `OPSDESK_IMAP_HOST`,
+- **IMAP poller** (`backend/app/mail/imap_poller.py`). Set `OPSDESK_IMAP_HOST`,
   `OPSDESK_IMAP_USER` and `OPSDESK_IMAP_PASSWORD` (Gmail and Outlook need an app
   password). Every 30 seconds it reads unread mail from the folder. Each message
-  is parsed by `mail_parse.py`: encoded headers, multipart and HTML-only bodies,
+  is parsed by `mail/parsing.py`: encoded headers, multipart and HTML-only bodies,
   attachment names listed at the end, a stable Message-ID made from the content
   when the sender left it out, and `References` used when `In-Reply-To` is
   missing. Out-of-office replies, bounces, bulk mail and mail from the support
@@ -535,14 +592,20 @@ The provider webhook checks a shared secret with a constant-time comparison.
   in subjects are still guessable by a real agency contact (see below).
 - **The sender address is trusted as written** (read, also in the README).
   Anyone can fake a From address.
-- **Held emails are processed in one transaction** (read). If one email fails
-  when intake is switched back on, none of them are processed.
+- **Held emails** (fixed). Each held email is now decided in its own
+  transaction, so one failure no longer blocks the rest. They are still read
+  one after another, so a long queue on resume takes a while with the LLM on.
+- **LLM confidence is not calibrated** (read). The 0.6 threshold is a starting
+  point until the evaluation set measures how often a confident reading is wrong.
+- **A rare double read** (read). If the crash monitor and a slow live read
+  overlap, the LLM may be called twice for one email. Only one decision is
+  made, but the call is paid twice.
 - **The poller keeps its retry count in memory** (read). A restart resets it,
   so a message that always fails is tried three more times after each restart.
 - **One mailbox, one API process** (read). Two API replicas would both poll the
   same mailbox. Message-ID dedupe stops double tickets, but the work is done
   twice. Run the poller in one process, or take a Postgres advisory lock per tick.
-- **Merging trusts the classifier** (read). If the model labels a new
+- **Merging trusts the reading** (read). If the AI or classifier labels a new
   problem with the same intent as an open ticket on that booking, the email
   joins that ticket instead of opening its own. It stays visible as an agency
   reply, but an agent has to split it out by hand if it was really separate.
@@ -556,7 +619,6 @@ The provider webhook checks a shared secret with a constant-time comparison.
   matching.
 - Put an unguessable token in the reply address instead of relying on the
   ticket number in the subject.
-- Process held emails one per transaction.
 
 ---
 
@@ -567,13 +629,13 @@ themes for the product team (gap P5).
 
 **How it works.**
 
-The model (`backend/app/services/intent.py`) turns text into word and letter
+The model (`backend/app/ai/intent.py`) turns text into word and letter
 patterns (TF-IDF) and feeds them to a logistic regression. It is retrained from
 scratch at every API start, on about 100 hand-written example sentences across
 8 intents (`intent_data.py`). If its confidence is 0.45 or more, the intent is
 applied automatically. Below that, the ticket is flagged "needs review".
 
-Insights (`backend/app/services/insights.py`) groups tickets by theme and shows
+Insights (`backend/app/reports/insights.py`) groups tickets by theme and shows
 this week against last week, an 8-week trend, repeat-contact rate, SLA-missed
 rate and time to resolve. A theme is marked "rising" when it has at least 20
 tickets and is up 25% or more. It also finds typical phrases for each theme
@@ -598,7 +660,7 @@ when the database still had the bulk seed.
   tickets and 50,000 generated history tickets with built-in trends) was
   removed, because the trends were put there by the generator rather than
   found by the system. Insights, the pilot gate and export now cover only the
-  demo tickets and whatever is created live, so trends and period comparisons
+  six demo tickets and whatever is created live, so trends and period comparisons
   are mostly empty until real tickets accumulate.
 - **Agent corrections are logged but never used** (read). The deck's "retrain
   only if it beats the current model" is not built.
@@ -613,8 +675,9 @@ when the database still had the bulk seed.
    prediction (the field already exists).
 3. **Real theme discovery.** Cluster the embeddings of "needs review" tickets
    each week, and show clusters that grow as "possible new theme".
-4. **PII masking** before any future LLM call (the deck promises it; there is no
-   code for it yet).
+4. **PII masking** (done for email addresses and phone numbers, see
+   `ai/redact.py`). Guest names and hotel names still go to the LLM because it needs
+   them; masking names would need a name-recognition model.
 
 ---
 
@@ -623,7 +686,7 @@ when the database still had the bulk seed.
 **What it does.** Downloads any number of tickets, removing Zendesk's limit of
 about 3,000 rows (gap P6).
 
-**How it works.** `backend/app/routers/exports.py`. `POST /api/exports` checks
+**How it works.** `backend/app/api/routes/exports.py`. `POST /api/exports` checks
 the filters and returns a link that is valid for 2 minutes. Opening the link
 streams rows straight from the database in chunks of 2,000, as CSV or one JSON
 object per line, so memory stays flat. The README measured 50,311 rows in
@@ -663,7 +726,7 @@ for syncing to another system.
 **What it does.** Refreshes queues and tickets within about a second of any
 change, in every open browser.
 
-**How it works.** `backend/app/services/live.py`. After every database write,
+**How it works.** `backend/app/platform/live.py`. After every database write,
 the API queues a Postgres `NOTIFY` with only ids, for example
 `{"type":"ticket","ticket_id":1309,"agency_id":2}`. Postgres delivers it only
 if the transaction commits. A listener thread passes it to every connected
@@ -695,20 +758,33 @@ rolled-back change never announces itself.
 
 ## 14. Safety features: duplicate protection and kill switches
 
-**Duplicate protection** (`backend/app/services/idempotency.py`). The browser
+**Duplicate protection** (`backend/app/tickets/idempotency.py`). The browser
 sends an `Idempotency-Key` with each new ticket, reply or side-thread message.
 The key is claimed in the same transaction as the write. A double-click or a
 retry therefore creates one ticket, not two. Reusing a key for a different
 request is refused. Keys are kept for 24 hours. Weak spot: see section 5. A
 replay returns a half-done ticket if the pipeline failed.
 
-**Kill switches** (`backend/app/services/automations.py`). A lead can pause
-auto-routing, auto-linking, SLA escalation, classification or email intake,
-with a reason. Each automation checks its switch right before acting. When
+**Kill switches** (`backend/app/platform/automations.py`). A lead can pause
+auto-routing, auto-linking, SLA escalation, classification, AI reading (LLM)
+or email intake, with a reason. Each automation checks its switch right before acting. When
 paused, it leaves a note on the ticket and leaves the work to a person. Every
 change is logged. This is good practice and few hackathon projects have it.
 Weak spot: pausing classification exposed the Insights crash, so paused states
 need tests on every screen.
+
+**LLM safety** (`backend/app/ai/llm.py`). Every LLM call is logged in
+`llm_calls` (purpose, model, prompt version, outcome, tokens, cost, time).
+Calls stop for the day once `OPSDESK_LLM_DAILY_BUDGET_USD` is spent, or once
+`OPSDESK_LLM_DAILY_CALL_LIMIT` calls have been made (free models report no
+cost, so only the call limit stops them before the provider's own cap). For
+"thinking" models the client caps reasoning (`OPSDESK_LLM_REASONING_EFFORT`,
+default low); without the cap a thinking model can spend the whole token limit
+reasoning and return nothing, which is logged as "answer cut off". Answers
+must match a strict JSON schema and are checked again in code. The email is
+sent as untrusted data inside a fenced block, with email addresses and phone
+numbers replaced by `[email]` and `[phone]` (`ai/redact.py`), and OpenRouter only routes it to
+providers that do not store or train on prompts (`data_collection: deny`). Tests use a fake backend and never call the network.
 
 ---
 
@@ -717,16 +793,20 @@ need tests on every screen.
 **What it does.** The screens for agencies, agents, EMs and leads.
 
 **How it works.** React 19 with TypeScript, built by Vite, served by nginx.
-`src/api.ts` has a small `api()` helper and a `useApi()` hook that loads and
-optionally polls data. `src/live.tsx` keeps one WebSocket per browser tab.
-Pages are in `src/pages/`.
+`src/api/client.ts` has a small `api()` helper and a `useApi()` hook that loads and
+optionally polls data. `src/app/live.tsx` keeps one WebSocket per browser tab.
+Pages are in `src/pages/`. On the ticket page, staff see "What the agency
+needs" at the top of the side column (`pages/ticket/ReadingCard.tsx`): the AI's
+summary, the issue and how sure the reading is, booking numbers and dates found
+in the text, urgency, and who read it (the AI, or the classifier and why). While
+the background reading runs it shows a turning ring and updates by itself.
 
 **Weak spots.**
 
 - **No tests and no linter** (checked). Only the TypeScript compiler checks the
   code, and it can only catch what the types describe. The Insights crash
   happened because a type said `number` where the API sends `number | null`.
-- **Types are written by hand** (read). `src/types.ts` duplicates the Python
+- **Types are written by hand** (read). `src/api/types.ts` duplicates the Python
   schemas and can drift from them, as it did here.
 - **No security headers** (read, `nginx.conf`). There is no Content Security
   Policy and no frame protection. Combined with the token in `localStorage`,
@@ -789,7 +869,7 @@ Pages are in `src/pages/`.
 | Retrain only if eval beats current | No test set, no retraining |
 | Themes from weekly clusters | Themes are the 8 fixed intents |
 | Copilot (LLM, stretch) | Not built |
-| PII masked before any model call | No masking code |
+| PII masked before any model call | Email addresses and phone numbers masked before the LLM (`ai/redact.py`); guest names are not |
 | Notifications: email, Slack, Teams | None |
 | Valkey cache and queues | Not used |
 | Outbox events (Kafka at scale) | Postgres NOTIFY only, no outbox table |

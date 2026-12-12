@@ -1,4 +1,4 @@
-from app.services.intake import clean_body, clean_subject, priority_for, tboh_candidates, ticket_ref
+from app.mail.intake import clean_body, clean_subject, priority_for, tboh_candidates, ticket_ref
 
 
 def test_clean_body_drops_quotes_and_signature():
@@ -25,7 +25,7 @@ def test_urgent_wording_raises_priority():
 
 
 def test_public_mail_domains_never_match_by_domain():
-    from app.services.intake import PUBLIC_DOMAINS
+    from app.mail.intake import PUBLIC_DOMAINS
 
     assert {"gmail.com", "outlook.com", "yahoo.com"} <= PUBLIC_DOMAINS
     assert "skyline.demo" not in PUBLIC_DOMAINS

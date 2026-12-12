@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link, useOutletContext, useParams, useSearchParams } from "react-router-dom";
-import { useApi } from "../api";
-import { useAuth } from "../auth";
-import { useLiveReload, usePollMs } from "../live";
+import { useApi } from "../api/client";
+import { useAuth } from "../app/auth";
+import { useLiveReload, usePollMs } from "../app/live";
 import { Empty, ErrorBox, Loading, PriorityPill, SlaBadge, StatusPill, ago, liveSla, useNow } from "../components/ui";
 import { Icon } from "../components/icons";
-import { groupByBooking } from "../queueGroups";
-import { TicketView } from "./TicketPage";
-import type { Meta, TicketSummary } from "../types";
+import { groupByBooking } from "./queueGroups";
+import { TicketView } from "./ticket/TicketPage";
+import type { Meta, TicketSummary } from "../api/types";
 
 const HINTS: Record<string, string> = {
   mine: "Tickets you own, most urgent travel deadline first.",

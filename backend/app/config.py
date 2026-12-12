@@ -1,4 +1,5 @@
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -43,6 +44,22 @@ class Settings(BaseSettings):
     imap_own_addresses: str = ""
     cors_origins: str = "http://localhost:5173,http://localhost:8080"
 
+    # LLM features (OpenRouter, OpenAI-compatible API). Empty key or model = off; the
+    # classifier and rules then work exactly as before.
+    llm_api_key: str = ""
+    llm_base_url: str = "https://openrouter.ai/api/v1"
+    llm_model: str = ""
+    llm_embed_model: str = "openai/text-embedding-3-small"
+    llm_timeout_seconds: float = Field(12.0, gt=0, le=60)
+    # Cap on a thinking model's reasoning (OpenRouter "reasoning.effort"). Empty for models
+    # without thinking: OpenRouter would refuse them because the parameter is required.
+    llm_reasoning_effort: Literal["", "minimal", "low", "medium", "high"] = "low"
+    # Calls stop for the rest of the UTC day once this much has been spent (USD, from usage.cost).
+    llm_daily_budget_usd: float = Field(2.0, ge=0)
+    # Calls stop for the day after this many reach the provider (0 = no limit). Free models
+    # report no cost, so the budget never stops them; the provider's own daily cap would.
+    llm_daily_call_limit: int = Field(500, ge=0)
+
     @property
     def support_addresses(self) -> list[str]:
         return [a.strip() for a in self.imap_own_addresses.split(",") if a.strip()]
@@ -50,6 +67,10 @@ class Settings(BaseSettings):
     @property
     def imap_enabled(self) -> bool:
         return bool(self.imap_host and self.imap_user and self.imap_password)
+
+    @property
+    def llm_enabled(self) -> bool:
+        return bool(self.llm_api_key and self.llm_model)
 
     @property
     def cors_origin_list(self) -> list[str]:

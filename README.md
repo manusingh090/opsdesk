@@ -20,10 +20,10 @@ docker compose up -d --build
 
 Open http://localhost:8080. The API is on http://localhost:8000 (OpenAPI docs at `/docs`).
 
-The database seeds itself on first start with the demo agencies, staff and the hand-written demo tickets only (no bulk history), so Insights, export and the pilot gate show just those tickets plus what you create. To reset the demo (timestamps are relative to "now", so reseed before presenting):
+The database seeds itself on first start with the demo agencies, staff, eleven bookings and six demo tickets, one or two per journey (listed at the top of `backend/app/db/seed.py`); no bulk history, so Insights, export and the pilot gate show just those plus what you create. Six bookings have no ticket, for raising your own. To reset the demo (timestamps are relative to "now", so reseed before presenting):
 
 ```powershell
-docker compose exec api python -m app.seed --reset
+docker compose exec api python -m app.db.seed --reset
 ```
 
 ## Demo accounts
@@ -100,11 +100,12 @@ Demo script: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md). How the system works in
 | Ticket page | Header with the TBOH, agency, hotel and check-in, chips for intent (with **Change**), priority and travel clock, **Transfer** and **Escalate to EM** buttons, and a status row (New, Open, Pending agency, Resolved, Closed; only moves the API allows are clickable). Below: the request, then **Agency**, **Supplier and hotel** (side conversations) and **Internal** tabs; on the right, the travel clock with a bar of time used, the owner and why, and the linked case | ✅ |
 | Queues | Split view: the ticket list on the left, the selected case on the right (kept in the URL as `?t=<id>`, with a **Full page** link). Quick filters **All**, **P1** and **At risk**, more under **Filters**; the top-bar search fills `?q=`. One card per booking: active tickets from one agency on the same TBOH collapse under the most urgent one, with a "+N on this booking" toggle to show the rest. Below 900px wide the list and the case take turns | ✅ |
 | Screens | Light sidebar with **Queues**, **Workspace** and **Admin** sections, a **Jump to case** box (Cmd+K or Ctrl+K) and a top bar with the page title, live status, search and **New ticket**. Agents get My queue, Triage and SLA at risk (Inbox only while emails wait); leads and EMs keep their queues up top, Insights and Pilot gate under Workspace, and fold Export, Routing, Automations and Team under **Admin**. Queues and an agency's ticket list hide resolved and closed tickets unless **Include resolved and closed** is ticked (`active_only` on `GET /api/tickets`) | ✅ |
-| Intake | Email intake: emails to the support mailbox become tickets (TBOH pulled from the text, quotes and signatures stripped, urgent wording raises priority) or replies on the right ticket (`[OpsDesk #id]` or In-Reply-To); a fresh email on the same booking and issue as an open ticket joins that ticket instead of opening a duplicate | ✅ |
+| Intake | Email intake: emails to the support mailbox become tickets (TBOH pulled from the text, quotes and signatures stripped, an urgent situation raises priority, judged by the AI or, when it is off, by urgent wording) or replies on the right ticket (`[OpsDesk #id]` or In-Reply-To); a fresh email on the same booking and issue as an open ticket joins that ticket instead of opening a duplicate | ✅ |
 | Intake | Same email delivered twice is recorded once (unique Message-ID); unknown senders wait in the Inbox for an agent to place; replies never cross agencies | ✅ |
 | Intake | Provider webhook `POST /api/inbound/email` (shared secret) plus an Inbox page; its test email sender shows only in demo mode (`OPSDESK_DEMO_MODE`), and its endpoint is switched off outside it | ✅ |
 | Intake | IMAP poller reads a real support mailbox (Gmail, Outlook, any IMAP) every 30s: MIME parsing (encoded headers, HTML-only mail, attachments listed), out-of-office/bounce/bulk mail skipped, marked read only after intake commits, failing messages flagged after 3 tries | ✅ (set `OPSDESK_IMAP_*` in `.env`) |
-| Safety | Kill switch per automation (auto-routing, auto-linking, SLA auto-escalation, intent auto-classification, email intake): lead pauses with a reason, work waits for a person, each skipped step is noted on the ticket, every change is logged | ✅ |
+| Intake | LLM reads each fresh email (intent, booking numbers, urgency, summary) outside any transaction, and each portal ticket in the background after it is routed (attaching a booking named in the text when the agency gave none, and noting any further bookings), with the classifier as fallback; each call logged with cost, daily budget, kill switch; contact details masked first; the Inbox shows each email's handling as a step-by-step path and the ticket page a "What the agency needs" card for staff | ✅ (set `OPSDESK_LLM_*` in `.env`; without it the classifier is used) |
+| Safety | Kill switch per automation (auto-routing, auto-linking, SLA auto-escalation, intent auto-classification, AI reading, email intake): lead pauses with a reason, work waits for a person, each skipped step is noted on the ticket, every change is logged | ✅ |
 | **MVP-7** | Roles: requester, agent, Escalation Manager, lead | ✅ |
 | MVP-7 | Strict agency isolation in Postgres row-level security (FORCE RLS), not just app code | ✅ |
 
@@ -124,10 +125,10 @@ React + TypeScript (Vite)  ──/api──►  FastAPI  ──►  PostgreSQL 1
 - **The pipeline runs in a system context** after the agency's insert commits, because it writes internal records (routing reasons, link suggestions). Every pipeline query filters on the ticket's own agency, and links refuse to cross agencies.
 - **Routing is a transparent weighted score, not a model:** `0.35·region + 0.25·priority skill + 0.25·(1 − load/cap) + 0.15·owns linked case` by default, over agents who are available, inside their shift window and under capacity. One rule sits above the score: an eligible agent who owns an active ticket on the same booking gets the new one, so a guest's problem stays with one person. An ops lead can retune the weights on the Routing page (stored in `routing_config`, normalised to sum to 1).
 - **Live updates are transactional.** After every database flush the API queues a `NOTIFY` on the same connection, so Postgres delivers it only if the transaction commits. A listener thread fans events out to WebSocket clients. Events carry ids only (`{"type":"ticket","ticket_id":…,"agency_id":…}`); the browser refetches over REST, so row-level security still decides what it sees, and the hub sends agencies only their own tickets' events. The session token is sent as the first socket message, never in the URL.
-- **Kill switch.** Each automation reads its switch (`automations` table) right before it acts. Paused auto-routing leaves new tickets in Triage and disables the Auto-route button; paused auto-linking turns same-booking matches into suggestions; paused SLA escalation stops the monitor (breaches stay flagged); paused classification leaves the intent for an agent; paused email intake holds emails and processes them on resume. Changes need a reason and land in `automation_changes`.
-- **Email intake** finds the agency from the sender (an exact agency contact, else the agency's domain) and never guesses: unknown senders are held for an agent. A TBOH is only used if it belongs to that agency, and a reply only threads onto a ticket of the same agency. A fresh email about the same booking and the same intent as an active ticket is added to that ticket (and urgent wording raises its priority) rather than creating another one; this stops while auto-linking or classification is paused.
+- **Kill switch.** Each automation reads its switch (`automations` table) right before it acts. Paused auto-routing leaves new tickets in Triage and disables the Auto-route button; paused auto-linking turns same-booking matches into suggestions; paused SLA escalation stops the monitor (breaches stay flagged); paused classification leaves the intent for an agent; paused AI reading sends every email to the classifier instead; paused email intake holds emails and processes them on resume. Changes need a reason and land in `automation_changes`.
+- **Email intake** finds the agency from the sender (an exact agency contact, else the agency's domain) and never guesses: unknown senders are held for an agent. A TBOH is only used if it belongs to that agency, and a reply only threads onto a ticket of the same agency. A fresh email about the same booking and the same intent as an active ticket is added to that ticket (and an urgent email raises its priority) rather than creating another one; this stops while auto-linking or classification is paused.
 - **Idempotency** keys are claimed with `INSERT … ON CONFLICT DO NOTHING` in the same transaction as the write. A concurrent duplicate waits on the unique index, then replays the first result (`200` + `Idempotent-Replayed: true`). Reusing a key for a different request is refused. Keys expire after 24 hours.
-- **Intent model** trains in under a second at startup on synthetic labelled examples (`backend/app/services/intent_data.py`). It is applied automatically at confidence ≥ 0.45; below that the ticket is flagged "needs review".
+- **Intent model** trains in under a second at startup on synthetic labelled examples (`backend/app/ai/intent_data.py`). It is applied automatically at confidence ≥ 0.45; below that the ticket is flagged "needs review".
 
 ### Differences from the pitch deck (on purpose, for the 48-hour build)
 
@@ -166,7 +167,7 @@ React + TypeScript (Vite)  ──/api──►  FastAPI  ──►  PostgreSQL 1
 cd backend; .venv\Scripts\python -m pytest -q tests
 ```
 
-Unit tests cover the travel clock, routing score, intent classifier, recipient validation, phrase mining and export-token scoping. `tests/test_journeys.py` drives Journeys A, C, D and E, agency isolation (including exports), and hiding internal notes and side conversations from agencies, over HTTP. Set `OPSDESK_TEST_API` to a freshly seeded API, for example `http://localhost:8080`.
+Unit tests cover the travel clock, routing score, intent classifier, recipient validation, phrase mining, export-token scoping, the LLM client and triage (with a fake LLM, no network). Tests that need Postgres use their own database, `opsdesk_test` on the compose server, created and seeded on first run (`tests/conftest.py`), so running them never adds tickets to the data you use. `tests/test_intake_llm.py` checks there that the LLM is never called inside a transaction and that two workers never decide one email twice. `tests/test_journeys.py` drives Journeys A, C, D and E, agency isolation (including exports), and hiding internal notes and side conversations from agencies, over HTTP. Set `OPSDESK_TEST_API` to a freshly seeded API, for example `http://localhost:8080`; these go through that API, so they write to whatever database it uses.
 
 ## Local development (without the API container)
 
@@ -188,15 +189,26 @@ Then open http://localhost:5173. (`UV_LINK_MODE=copy` is needed when the repo is
 
 ```
 backend/app/
-  main.py            FastAPI app, startup (schema, seed, SLA monitor)
-  schema.py          tables, app role, grants, RLS policies
+  main.py            FastAPI app and startup (database setup, seed, background workers)
+  workers.py         background jobs: SLA monitor, reading monitors, IMAP poller
+  config.py          settings from OPSDESK_* environment variables
   auth.py            demo login, JWT, role guards, RLS-scoped DB session
-  routers/           auth, core (meta, bookings, agents, stats), tickets, side_threads (+ contacts), insights, exports, routing
-  services/          intake, mail_parse, imap_poller, sla, routing, intent, linkage, escalation, side_threads, insights, pipeline, timeline
-  seed.py            synthetic data built around the demo journeys
+  api/               HTTP layer: routes/ (one file per area), request and response schemas, serializers
+  db/                session, ORM models, setup (tables, app role, grants, RLS, migrations), seed
+  tickets/           ticket lifecycle: factory, pipeline, bookings, priority rules, linkage, routing, travel clock (sla),
+                     escalation, timeline, side threads, idempotency
+  mail/              email intake, IMAP poller, MIME parsing
+  ai/                LLM client, triage (reading a complaint), background ticket reading, PII masking,
+                     intent classifier and its training data
+  reports/           insights (weekly themes) and pilot go/hold gates
+  platform/          kill switches (automations) and live updates (LISTEN/NOTIFY)
 frontend/src/
-  pages/             Login, Queue, Ticket, New ticket, Team, Insights, Data export, Routing
-  components/        Layout, SideThreads, RoutingBreakdown, charts (stat tile, sparkline), shared UI
+  main.tsx, App.tsx  entry point and routes
+  api/               client.ts (fetch helper, useApi hook, auth token) and types.ts (API shapes)
+  app/               auth (signed-in user) and live (WebSocket updates)
+  pages/             one file per page; ticket/ holds the ticket page split by section (header, travel
+                     clock, owner, linked case, conversation tabs, side threads, timeline)
+  components/        shared pieces: Layout, RoutingBreakdown, charts (stat tile, sparkline), icons, UI
 ```
 
 ## AI tools used

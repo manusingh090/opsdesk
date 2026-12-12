@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
-import { useApi } from "../api";
-import type { RoutingExplain, RoutingTerm, Weights } from "../types";
+import { useApi } from "../api/client";
+import type { RoutingExplain, RoutingTerm, Weights } from "../api/types";
 import { ErrorBox, Loading } from "./ui";
 
 /* Categorical slots 1-4 of the reference palette, fixed order per term (never by rank).

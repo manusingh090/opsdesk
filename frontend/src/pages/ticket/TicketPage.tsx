@@ -1,0 +1,113 @@
+import { useState } from "react";
+import { useOutletContext, useParams } from "react-router-dom";
+import { api, useApi } from "../../api/client";
+import type { TicketDetail } from "../../api/types";
+import { isStaff, useAuth } from "../../app/auth";
+import { useLiveReload, usePollMs } from "../../app/live";
+import RoutingBreakdown from "../../components/RoutingBreakdown";
+import { ErrorBox, Loading, fmt, useNow } from "../../components/ui";
+import CaseHeader from "./CaseHeader";
+import LinkedCase from "./LinkedCase";
+import Ownership from "./Ownership";
+import ReadingCard from "./ReadingCard";
+import { CaseHref, type Act } from "./shared";
+import Threads from "./Threads";
+import Timeline from "./Timeline";
+import TravelClock from "./TravelClock";
+
+export default function TicketPage() {
+  const { id } = useParams();
+  return <TicketView id={Number(id)} />;
+}
+
+/** The ticket, as a full page or inside the queue's right-hand pane (``hrefFor`` keeps links in the pane). */
+export function TicketView({ id, hrefFor }: { id: number; hrefFor?: (id: number) => string }) {
+  const view = <TicketBody id={id} />;
+  return hrefFor ? <CaseHref.Provider value={hrefFor}>{view}</CaseHref.Provider> : view;
+}
+
+function TicketBody({ id }: { id: number }) {
+  const { user } = useAuth();
+  const staff = isStaff(user);
+  const { reloadStats, paused = [] } = useOutletContext<{ reloadStats: () => void; paused?: string[] }>();
+  const ticket = useApi<TicketDetail>(`/tickets/${id}`, usePollMs());
+  useLiveReload(ticket.reload, (ev) => ev.type === "ticket" && ev.ticket_id === id);
+  const now = useNow(10000);
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [showRouting, setShowRouting] = useState(false);
+
+  const act: Act = async (path, body, method = "POST", idempotencyKey) => {
+    setBusy(true);
+    setActionError(null);
+    try {
+      const updated = await api<TicketDetail>(`/tickets/${id}${path}`, { method, body, idempotencyKey });
+      ticket.setData(updated);
+      reloadStats();
+      return true;
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : String(e));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (ticket.loading && !ticket.data) return <Loading />;
+  if (ticket.error && !ticket.data) return <ErrorBox message={ticket.error} onRetry={ticket.reload} />;
+  const t = ticket.data;
+  if (!t) return null;
+
+  return (
+    <div className="page ticket">
+      <CaseHeader t={t} staff={staff} busy={busy} act={act} now={now} />
+      {actionError && <ErrorBox message={actionError} />}
+
+      <div className="ticket-grid">
+        <section className="col-main">
+          <div className="card">
+            <div className="card-head">
+              <h3>Request</h3>
+              <span className="muted small">
+                {t.requester_name ?? "Raised by ops"} · {fmt(t.created_at)}
+              </span>
+            </div>
+            <p className="pre">{t.description}</p>
+          </div>
+
+          {staff && showRouting && (
+            <div className="card">
+              <div className="card-head">
+                <h3>Who should own this, and why</h3>
+                <button className="btn btn-small btn-ghost" onClick={() => setShowRouting(false)}>
+                  Close
+                </button>
+              </div>
+              <RoutingBreakdown ticketId={t.id} version={`${t.updated_at}-${t.assignee_id}`} />
+            </div>
+          )}
+
+          <Threads t={t} staff={staff} busy={busy} act={act} now={now} />
+
+          <Timeline t={t} staff={staff} />
+        </section>
+
+        <aside className="col-side">
+          {staff && <ReadingCard t={t} />}
+          <TravelClock t={t} now={now} />
+          {staff && (
+            <Ownership
+              t={t}
+              busy={busy}
+              userId={user!.id}
+              act={act}
+              onExplain={() => setShowRouting(true)}
+              routingPaused={paused.includes("auto_route")}
+            />
+          )}
+          <LinkedCase t={t} staff={staff} busy={busy} act={act} />
+        </aside>
+      </div>
+    </div>
+  );
+}

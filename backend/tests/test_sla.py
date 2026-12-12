@@ -1,6 +1,6 @@
 from datetime import UTC, datetime, timedelta
 
-from app.services.sla import compute_due, status_at
+from app.tickets.sla import compute_due, status_at
 
 H = timedelta(hours=1)
 NOW = datetime(2026, 12, 5, 12, 0, tzinfo=UTC)

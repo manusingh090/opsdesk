@@ -1,0 +1,410 @@
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import (
+    ARRAY,
+    CheckConstraint,
+    DateTime,
+    Float,
+    ForeignKey,
+    Identity,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+TS = DateTime(timezone=True)
+
+ROLES = ("requester", "agent", "em", "lead")
+PRIORITIES = ("P1", "P2", "P3", "P4")
+STATUSES = ("new", "open", "pending", "escalated", "resolved", "closed")
+ACTIVE_STATUSES = ("new", "open", "pending", "escalated")
+WORKABLE_STATUSES = ("new", "open", "pending")  # SLA clock running, not yet escalated
+REGIONS = {
+    "ME": "Middle East",
+    "IN": "India",
+    "EU": "Europe",
+    "APAC": "Asia Pacific",
+    "AM": "Americas",
+}
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class Agency(Base):
+    __tablename__ = "agencies"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(200))
+    city: Mapped[str] = mapped_column(String(100))
+    country: Mapped[str] = mapped_column(String(2))
+    region: Mapped[str] = mapped_column(String(8))
+
+
+class User(Base):
+    __tablename__ = "users"
+    __table_args__ = (
+        CheckConstraint("role in ('requester','agent','em','lead')", name="users_role_ck"),
+        CheckConstraint("role <> 'requester' or agency_id is not null", name="users_requester_agency_ck"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(200), unique=True)
+    name: Mapped[str] = mapped_column(String(200))
+    role: Mapped[str] = mapped_column(String(20))
+    agency_id: Mapped[int | None] = mapped_column(ForeignKey("agencies.id"))
+    password_hash: Mapped[str] = mapped_column(String(300))
+    # Staff routing attributes (ignored for requesters)
+    regions: Mapped[list[str]] = mapped_column(ARRAY(String(8)), default=list, server_default="{}")
+    priority_skills: Mapped[list[str]] = mapped_column(ARRAY(String(4)), default=list, server_default="{}")
+    capacity: Mapped[int] = mapped_column(Integer, default=8)
+    shift_start_hour: Mapped[int] = mapped_column(Integer, default=0)  # UTC
+    shift_end_hour: Mapped[int] = mapped_column(Integer, default=24)  # UTC, 24 = end of day
+    available: Mapped[bool] = mapped_column(default=True)
+
+    agency: Mapped[Agency | None] = relationship()
+
+
+class Booking(Base):
+    """Mock of the TBO Booking API, keyed by TBOH."""
+
+    __tablename__ = "bookings"
+
+    tboh: Mapped[str] = mapped_column(String(20), primary_key=True)
+    agency_id: Mapped[int] = mapped_column(ForeignKey("agencies.id"), index=True)
+    hotel_name: Mapped[str] = mapped_column(String(200))
+    city: Mapped[str] = mapped_column(String(100))
+    supplier_name: Mapped[str] = mapped_column(String(200))
+    check_in: Mapped[datetime] = mapped_column(TS)
+    lcd: Mapped[datetime | None] = mapped_column(TS)
+    hotel_tz: Mapped[str] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(String(20), default="confirmed")
+
+
+class Ticket(Base):
+    __tablename__ = "tickets"
+    __table_args__ = (
+        CheckConstraint("priority in ('P1','P2','P3','P4')", name="tickets_priority_ck"),
+        CheckConstraint(
+            "status in ('new','open','pending','escalated','resolved','closed')", name="tickets_status_ck"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, Identity(start=1001), primary_key=True)
+    agency_id: Mapped[int] = mapped_column(ForeignKey("agencies.id"), index=True)
+    requester_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    title: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str] = mapped_column(Text)
+
+    # Travel context (enriched from the booking when a TBOH is given)
+    tboh: Mapped[str | None] = mapped_column(String(20), index=True)
+    hotel_name: Mapped[str | None] = mapped_column(String(200))
+    supplier_name: Mapped[str | None] = mapped_column(String(200))
+    check_in: Mapped[datetime | None] = mapped_column(TS)
+    lcd: Mapped[datetime | None] = mapped_column(TS)
+    hotel_tz: Mapped[str | None] = mapped_column(String(64))
+    region: Mapped[str] = mapped_column(String(8))
+
+    priority: Mapped[str] = mapped_column(String(2), default="P3")
+    intent: Mapped[str | None] = mapped_column(String(40), index=True)
+    intent_confidence: Mapped[float | None] = mapped_column(Float)
+    intent_source: Mapped[str | None] = mapped_column(String(12))  # manual | auto | auto_low | agent
+    themes: Mapped[list[str]] = mapped_column(ARRAY(String(60)), default=list, server_default="{}")
+
+    status: Mapped[str] = mapped_column(String(12), default="new", index=True)
+    assignee_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
+    routing_score: Mapped[float | None] = mapped_column(Float)
+    routing_reason: Mapped[str | None] = mapped_column(Text)
+
+    sla_due_at: Mapped[datetime | None] = mapped_column(TS, index=True)
+    sla_basis: Mapped[str | None] = mapped_column(String(120))
+    escalated_at: Mapped[datetime | None] = mapped_column(TS)
+    escalation_reason: Mapped[str | None] = mapped_column(Text)
+    escalated_from_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+
+    created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now(), index=True)
+    updated_at: Mapped[datetime] = mapped_column(TS, server_default=func.now(), onupdate=func.now(), index=True)
+    resolved_at: Mapped[datetime | None] = mapped_column(TS)
+    first_assigned_at: Mapped[datetime | None] = mapped_column(TS)  # for "time to owner"
+    channel: Mapped[str] = mapped_column(String(10), default="portal", server_default="portal")  # portal | email | api
+    # How the complaint was read (ai.triage.Triage as JSON): source, intent, summary, booking numbers... Staff only.
+    triage: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    # Set while a portal ticket waits for its background reading; the monitor finishes stale ones.
+    reading_since: Mapped[datetime | None] = mapped_column(TS)
+
+    agency: Mapped[Agency] = relationship()
+    requester: Mapped[User | None] = relationship(foreign_keys=[requester_id])
+    assignee: Mapped[User | None] = relationship(foreign_keys=[assignee_id])
+
+    def note_owner(self, at: datetime) -> None:
+        """Record the first time anyone owned this ticket (pilot KPI: time to owner)."""
+        if self.assignee_id is not None and self.first_assigned_at is None:
+            self.first_assigned_at = at
+
+
+class TicketLink(Base):
+    """Undirected edge in the case graph. Stored once per pair with a_id < b_id."""
+
+    __tablename__ = "ticket_links"
+    __table_args__ = (
+        UniqueConstraint("a_id", "b_id", name="ticket_links_pair_uq"),
+        CheckConstraint("a_id < b_id", name="ticket_links_order_ck"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    agency_id: Mapped[int] = mapped_column(ForeignKey("agencies.id"), index=True)
+    a_id: Mapped[int] = mapped_column(ForeignKey("tickets.id", ondelete="CASCADE"), index=True)
+    b_id: Mapped[int] = mapped_column(ForeignKey("tickets.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(12))  # tboh | intent | manual
+    status: Mapped[str] = mapped_column(String(12))  # auto | suggested | confirmed | dismissed
+    reason: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+
+
+class TimelineEvent(Base):
+    __tablename__ = "timeline_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    agency_id: Mapped[int] = mapped_column(ForeignKey("agencies.id"), index=True)
+    ticket_id: Mapped[int] = mapped_column(ForeignKey("tickets.id", ondelete="CASCADE"), index=True)
+    at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+    actor_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    actor_label: Mapped[str] = mapped_column(String(200))
+    kind: Mapped[str] = mapped_column(String(30))
+    summary: Mapped[str] = mapped_column(Text)
+    data: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
+    public: Mapped[bool] = mapped_column(default=False)  # visible to the agency (requester)?
+
+
+class Comment(Base):
+    __tablename__ = "comments"
+    __table_args__ = (CheckConstraint("visibility in ('external','internal')", name="comments_visibility_ck"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    agency_id: Mapped[int] = mapped_column(ForeignKey("agencies.id"), index=True)
+    ticket_id: Mapped[int] = mapped_column(ForeignKey("tickets.id", ondelete="CASCADE"), index=True)
+    author_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    author_label: Mapped[str] = mapped_column(String(200))
+    visibility: Mapped[str] = mapped_column(String(10))
+    body: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+
+
+# --- Side conversations (Journey C, Problem 3) ---
+
+
+class SideThread(Base):
+    """A conversation with suppliers, hotels or other parties, attached to a ticket.
+
+    Recipients belong to the thread, not to the ticket's owner or group, so a
+    transfer or escalation never changes who receives the next message.
+    """
+
+    __tablename__ = "side_threads"
+    __table_args__ = (CheckConstraint("status in ('open','closed')", name="side_threads_status_ck"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    agency_id: Mapped[int] = mapped_column(ForeignKey("agencies.id"), index=True)
+    ticket_id: Mapped[int] = mapped_column(ForeignKey("tickets.id", ondelete="CASCADE"), index=True)
+    subject: Mapped[str] = mapped_column(String(200))
+    status: Mapped[str] = mapped_column(String(10), default="open", server_default="open")
+    created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+
+    participants: Mapped[list["SideThreadParticipant"]] = relationship(
+        order_by="SideThreadParticipant.id", cascade="all, delete-orphan"
+    )
+    messages: Mapped[list["SideThreadMessage"]] = relationship(
+        order_by="(SideThreadMessage.at, SideThreadMessage.id)", cascade="all, delete-orphan"
+    )
+
+
+class SideThreadParticipant(Base):
+    __tablename__ = "side_thread_participants"
+    __table_args__ = (UniqueConstraint("thread_id", "email", name="side_thread_participants_email_uq"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    agency_id: Mapped[int] = mapped_column(ForeignKey("agencies.id"), index=True)
+    thread_id: Mapped[int] = mapped_column(ForeignKey("side_threads.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(12))  # supplier | hotel | agency | internal
+    name: Mapped[str] = mapped_column(String(200))
+    email: Mapped[str] = mapped_column(String(200))
+
+
+class SideThreadMessage(Base):
+    __tablename__ = "side_thread_messages"
+    __table_args__ = (CheckConstraint("direction in ('outbound','inbound')", name="side_thread_messages_dir_ck"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    agency_id: Mapped[int] = mapped_column(ForeignKey("agencies.id"), index=True)
+    thread_id: Mapped[int] = mapped_column(ForeignKey("side_threads.id", ondelete="CASCADE"), index=True)
+    direction: Mapped[str] = mapped_column(String(10), default="outbound", server_default="outbound")
+    author_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    author_label: Mapped[str] = mapped_column(String(200))
+    from_email: Mapped[str | None] = mapped_column(String(200))
+    # Snapshot of who an outbound message was delivered to (mock outbox).
+    recipients: Mapped[list[dict[str, str]]] = mapped_column(JSONB, default=list, server_default="[]")
+    body: Mapped[str] = mapped_column(Text)
+    at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+
+
+class Contact(Base):
+    """Directory of supplier, hotel and TBO desk contacts (mock)."""
+
+    __tablename__ = "contacts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(12))  # supplier | hotel | internal
+    name: Mapped[str] = mapped_column(String(200))
+    email: Mapped[str] = mapped_column(String(200), unique=True)
+    supplier_name: Mapped[str | None] = mapped_column(String(200), index=True)
+    hotel_name: Mapped[str | None] = mapped_column(String(200), index=True)
+    region: Mapped[str | None] = mapped_column(String(8))
+
+
+class BacklogItem(Base):
+    """A product-backlog item raised from an insight theme (mock product tracker, ref OPS-<id>)."""
+
+    __tablename__ = "backlog_items"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    theme: Mapped[str] = mapped_column(String(60), index=True)
+    title: Mapped[str] = mapped_column(String(200))
+    note: Mapped[str] = mapped_column(Text, default="")
+    ticket_count: Mapped[int] = mapped_column(Integer, default=0)
+    sample_ticket_ids: Mapped[list[int]] = mapped_column(ARRAY(Integer), default=list, server_default="{}")
+    created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    created_by_label: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+
+    @property
+    def ref(self) -> str:
+        return f"OPS-{self.id}"
+
+
+class RoutingConfig(Base):
+    """Routing weights an ops lead can tune (single row, id = 1). Normalised to sum to 1."""
+
+    __tablename__ = "routing_config"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    region: Mapped[float] = mapped_column(Float)
+    skill: Mapped[float] = mapped_column(Float)
+    load: Mapped[float] = mapped_column(Float)
+    owner: Mapped[float] = mapped_column(Float)
+    updated_by_label: Mapped[str] = mapped_column(String(200), default="default")
+    updated_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+
+
+class IdempotencyKey(Base):
+    """A client-chosen key per write, so a retried or double-submitted request never acts twice."""
+
+    __tablename__ = "idempotency_keys"
+    __table_args__ = (UniqueConstraint("user_id", "key", name="idempotency_keys_user_key_uq"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    agency_id: Mapped[int | None] = mapped_column(ForeignKey("agencies.id"))
+    key: Mapped[str] = mapped_column(String(100))
+    scope: Mapped[str] = mapped_column(String(60))
+    request_hash: Mapped[str] = mapped_column(String(64))
+    ref_id: Mapped[int | None] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now(), index=True)
+
+
+class PilotSettings(Base):
+    """Targets and baseline for the pilot go/no-go gate (single row, id = 1)."""
+
+    __tablename__ = "pilot_settings"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    link_target: Mapped[float] = mapped_column(Float, default=0.6)
+    owner_minutes_target: Mapped[float] = mapped_column(Float, default=5.0)
+    breach_baseline: Mapped[float] = mapped_column(Float, default=0.21)
+    baseline_note: Mapped[str] = mapped_column(String(300), default="Illustrative. Replace with the week-1 Zendesk measurement.")
+    updated_by_label: Mapped[str] = mapped_column(String(200), default="default")
+    updated_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+
+
+class Automation(Base):
+    """Kill switch: one row per automation that acts on tickets without a human."""
+
+    __tablename__ = "automations"
+
+    key: Mapped[str] = mapped_column(String(30), primary_key=True)
+    enabled: Mapped[bool] = mapped_column(default=True)
+    reason: Mapped[str] = mapped_column(String(300), default="")
+    updated_by_label: Mapped[str] = mapped_column(String(200), default="default")
+    updated_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+
+
+class AutomationChange(Base):
+    """Audit trail of every kill-switch change."""
+
+    __tablename__ = "automation_changes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    key: Mapped[str] = mapped_column(String(30), index=True)
+    enabled: Mapped[bool]
+    reason: Mapped[str] = mapped_column(String(300), default="")
+    actor_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    actor_label: Mapped[str] = mapped_column(String(200))
+    at: Mapped[datetime] = mapped_column(TS, server_default=func.now(), index=True)
+
+
+class InboundEmail(Base):
+    """Every email that reached the support mailbox, and what intake did with it."""
+
+    __tablename__ = "inbound_emails"
+    __table_args__ = (
+        CheckConstraint(
+            "status in ('ticket_created','appended','duplicate','unmatched','held','reading','converted')",
+            name="inbound_emails_status_ck",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    message_id: Mapped[str] = mapped_column(String(300), unique=True)
+    in_reply_to: Mapped[str | None] = mapped_column(String(300))
+    from_email: Mapped[str] = mapped_column(String(200))
+    from_name: Mapped[str] = mapped_column(String(200), default="")
+    subject: Mapped[str] = mapped_column(String(300))
+    body: Mapped[str] = mapped_column(Text)
+    received_at: Mapped[datetime] = mapped_column(TS, server_default=func.now(), index=True)
+    status: Mapped[str] = mapped_column(String(20))
+    note: Mapped[str] = mapped_column(String(300), default="")
+    agency_id: Mapped[int | None] = mapped_column(ForeignKey("agencies.id"))
+    ticket_id: Mapped[int | None] = mapped_column(ForeignKey("tickets.id", ondelete="SET NULL"))
+    triage: Mapped[dict[str, Any] | None] = mapped_column(JSONB)  # how it was read (see Ticket.triage)
+    # The steps intake took, for the Inbox flow: [{key, state, label, value, detail}]
+    trace: Mapped[list[dict[str, str]]] = mapped_column(JSONB, default=list, server_default="[]")
+
+
+class LlmCall(Base):
+    """One call to the LLM provider: what it was for, what it cost, and whether its answer was used."""
+
+    __tablename__ = "llm_calls"
+    __table_args__ = (
+        CheckConstraint(
+            "outcome in ('ok','invalid','error','timeout','budget')", name="llm_calls_outcome_ck"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    at: Mapped[datetime] = mapped_column(TS, server_default=func.now(), index=True)
+    purpose: Mapped[str] = mapped_column(String(20))  # triage | draft | embed
+    model: Mapped[str] = mapped_column(String(120))
+    prompt_version: Mapped[str] = mapped_column(String(20), default="")
+    outcome: Mapped[str] = mapped_column(String(10))
+    error: Mapped[str] = mapped_column(String(300), default="")
+    input_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    output_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    cost_usd: Mapped[float] = mapped_column(Float, default=0.0)
+    latency_ms: Mapped[int] = mapped_column(Integer, default=0)

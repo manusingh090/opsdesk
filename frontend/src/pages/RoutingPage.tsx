@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { api, useApi } from "../api";
-import { useAuth } from "../auth";
+import { api, useApi } from "../api/client";
+import { useAuth } from "../app/auth";
 import { Formula, TERM_COLOR, TERM_LABEL } from "../components/RoutingBreakdown";
 import { ErrorBox, Loading, PriorityPill, fmt } from "../components/ui";
-import type { RoutingConfigOut, RoutingPreview, RoutingTerm, Weights } from "../types";
+import type { RoutingConfigOut, RoutingPreview, RoutingTerm, Weights } from "../api/types";
 
 const TERMS: RoutingTerm[] = ["region", "skill", "load", "owner"];
 const HELP: Record<RoutingTerm, string> = {

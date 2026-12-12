@@ -6,14 +6,27 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .config import get_settings
-from .routers import auth, automations, core, exports, inbox, insights, live, pilot, routing, side_threads, tickets
-from .schema import setup_database
-from .seed import seed_if_empty
-from .services import intent
-from .services.escalation import sla_monitor
-from .services.imap_poller import imap_poller
-from .services.live import Listener
+from app.ai import intent
+from app.api.routes import (
+    agents,
+    auth,
+    automations,
+    exports,
+    inbox,
+    insights,
+    live,
+    pilot,
+    reference,
+    routing,
+    side_threads,
+    stats,
+    tickets,
+)
+from app.config import get_settings
+from app.db.seed import seed_if_empty
+from app.db.setup import setup_database
+from app.platform.live import Listener
+from app import workers
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -28,17 +41,12 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     listener = Listener()
     listener.start(asyncio.get_running_loop())
     stop = asyncio.Event()
-    monitor = asyncio.create_task(sla_monitor(stop, s.sla_sweep_seconds))
-    mailbox = asyncio.create_task(imap_poller(stop, s)) if s.imap_enabled else None
-    if s.imap_host and not s.imap_enabled:
-        logging.getLogger(__name__).warning("OPSDESK_IMAP_HOST is set but user or password is missing; IMAP poller is off")
+    jobs = workers.start(stop, s)
     try:
         yield
     finally:
         stop.set()
-        await monitor
-        if mailbox is not None:
-            await mailbox
+        await asyncio.gather(*jobs)
         await asyncio.to_thread(listener.stop)
 
 
@@ -51,7 +59,9 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
 )
 app.include_router(auth.router)
-app.include_router(core.router)
+app.include_router(reference.router)
+app.include_router(agents.router)
+app.include_router(stats.router)
 app.include_router(tickets.router)
 app.include_router(side_threads.router)
 app.include_router(side_threads.contacts_router)
