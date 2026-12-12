@@ -49,6 +49,7 @@ _POLICIES: dict[str, str] = {
     "automations": "app_is_staff()",
     "automation_changes": "app_is_staff()",
     "inbound_emails": "app_is_staff()",
+    "llm_calls": "app_is_staff()",
 }
 
 # Additive, idempotent changes for databases created before a column existed.

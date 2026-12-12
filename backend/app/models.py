@@ -378,3 +378,26 @@ class InboundEmail(Base):
     note: Mapped[str] = mapped_column(String(300), default="")
     agency_id: Mapped[int | None] = mapped_column(ForeignKey("agencies.id"))
     ticket_id: Mapped[int | None] = mapped_column(ForeignKey("tickets.id", ondelete="SET NULL"))
+
+
+class LlmCall(Base):
+    """One call to the LLM provider: what it was for, what it cost, and whether its answer was used."""
+
+    __tablename__ = "llm_calls"
+    __table_args__ = (
+        CheckConstraint(
+            "outcome in ('ok','invalid','error','timeout','budget')", name="llm_calls_outcome_ck"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    at: Mapped[datetime] = mapped_column(TS, server_default=func.now(), index=True)
+    purpose: Mapped[str] = mapped_column(String(20))  # triage | draft | embed
+    model: Mapped[str] = mapped_column(String(120))
+    prompt_version: Mapped[str] = mapped_column(String(20), default="")
+    outcome: Mapped[str] = mapped_column(String(10))
+    error: Mapped[str] = mapped_column(String(300), default="")
+    input_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    output_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    cost_usd: Mapped[float] = mapped_column(Float, default=0.0)
+    latency_ms: Mapped[int] = mapped_column(Integer, default=0)
