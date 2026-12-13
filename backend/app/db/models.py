@@ -194,6 +194,8 @@ class Comment(Base):
     visibility: Mapped[str] = mapped_column(String(10))
     body: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+    # Staff @mentioned in an internal note (user ids); always empty on agency-visible replies.
+    mentions: Mapped[list[int]] = mapped_column(ARRAY(Integer), default=list, server_default="{}")
 
 
 # --- Side conversations (Journey C, Problem 3) ---
@@ -458,3 +460,60 @@ class LlmCall(Base):
     output_tokens: Mapped[int] = mapped_column(Integer, default=0)
     cost_usd: Mapped[float] = mapped_column(Float, default=0.0)
     latency_ms: Mapped[int] = mapped_column(Integer, default=0)
+
+
+ALERT_KINDS = ("assigned", "agency_reply", "sla_at_risk", "sla_breached", "escalated", "mention", "reminder")
+
+
+class Notification(Base):
+    """An in-app alert for one staff member (the bell). Only its owner can read it (RLS on app.user_id).
+
+    Written in the same transaction as what caused it, so a rolled-back change never alerts.
+    ``dedupe_key`` stops time-based alerts (SLA at risk) from repeating on every sweep.
+    """
+
+    __tablename__ = "notifications"
+    __table_args__ = (
+        CheckConstraint(
+            "kind in ('assigned','agency_reply','sla_at_risk','sla_breached','escalated','mention','reminder')",
+            name="notifications_kind_ck",
+        ),
+        UniqueConstraint("user_id", "dedupe_key", name="notifications_user_dedupe_uq"),
+        # Inserts must never read the new row back: the read policy only shows you your own alerts,
+        # and alerts are usually written while someone else is signed in.
+        {"implicit_returning": False},
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    agency_id: Mapped[int] = mapped_column(ForeignKey("agencies.id"))
+    ticket_id: Mapped[int] = mapped_column(ForeignKey("tickets.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    text: Mapped[str] = mapped_column(String(300))
+    actor_label: Mapped[str] = mapped_column(String(200), default="OpsDesk")
+    dedupe_key: Mapped[str | None] = mapped_column(String(120))
+    created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+    read_at: Mapped[datetime | None] = mapped_column(TS)
+
+
+class Reminder(Base):
+    """A staff member's "remind me" on a ticket. Personal: only its owner sees it (RLS on app.user_id).
+
+    It never hides the ticket or pauses its SLA. When due, the reminder job turns it into an
+    alert and a timeline entry, in one transaction (platform/reminders.py).
+    """
+
+    __tablename__ = "reminders"
+    __table_args__ = (
+        CheckConstraint("status in ('pending','fired','cancelled')", name="reminders_status_ck"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    agency_id: Mapped[int] = mapped_column(ForeignKey("agencies.id"))
+    ticket_id: Mapped[int] = mapped_column(ForeignKey("tickets.id", ondelete="CASCADE"), index=True)
+    due_at: Mapped[datetime] = mapped_column(TS)
+    note: Mapped[str] = mapped_column(String(300), default="")
+    status: Mapped[str] = mapped_column(String(10), default="pending")
+    created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+    fired_at: Mapped[datetime | None] = mapped_column(TS)

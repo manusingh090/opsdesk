@@ -3,6 +3,7 @@
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -39,6 +40,19 @@ def agents(_: Principal = Depends(require_staff), db: Session = Depends(get_db))
     now = utcnow()
     users = db.scalars(select(User).where(User.role.in_(("agent", "em"))).order_by(User.role, User.id)).all()
     return [_agent_out(u, loads.get(u.id, 0), now) for u in users]
+
+
+class StaffOut(BaseModel):
+    id: int
+    name: str
+    role: str
+
+
+@router.get("/staff", response_model=list[StaffOut])
+def staff(_: Principal = Depends(require_staff), db: Session = Depends(get_db)) -> list[StaffOut]:
+    """Every staff member (agents, EMs, leads), for the @mention picker."""
+    users = db.scalars(select(User).where(User.role.in_(("agent", "em", "lead"))).order_by(User.name)).all()
+    return [StaffOut(id=u.id, name=u.name, role=u.role) for u in users]
 
 
 @router.patch("/agents/{user_id}", response_model=AgentOut)

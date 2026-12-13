@@ -50,7 +50,7 @@ from app.ai.triage import URGENT_RE, Triage, classifier_only
 from app.ai.triage import read as read_email
 from app.db.models import ACTIVE_STATUSES, Agency, Booking, Comment, InboundEmail, OutboundEmail, Ticket, User
 from app.db.session import SYSTEM, session_for, utcnow
-from app.platform import automations
+from app.platform import alerts, automations
 from app.tickets import bookings, linkage, pipeline
 from app.tickets.bookings import tboh_candidates
 from app.tickets.factory import new_ticket
@@ -239,6 +239,10 @@ def _append(db: Session, row: InboundEmail, t: Ticket, who: str, requester: User
         note += f" and reopened it ({old} → open)"
     else:
         add_event(db, t, "reply", f"{who} replied by email", actor_label=who, public=True)
+    alerts.alert(
+        db, user_id=t.assignee_id, ticket=t, kind="agency_reply",
+        text_=f"{who} replied by email: {alerts.snippet(row.body)}", actor_label=who,
+    )
     row.ticket_id = t.id
     return note
 

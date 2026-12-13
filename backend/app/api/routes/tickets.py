@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Query, Response, status
@@ -26,13 +27,14 @@ from app.db.models import (
     Agency,
     Booking,
     Comment,
+    Reminder,
     Ticket,
     TicketLink,
     User,
 )
 from app.db.session import SYSTEM, session_for, utcnow
 from app.mail import outbox
-from app.platform import automations
+from app.platform import alerts, automations
 from app.tickets import escalation, idempotency, linkage, pipeline, routing
 from app.tickets.factory import new_ticket
 from app.tickets.priority import AGENCY_PRIORITIES
@@ -54,6 +56,26 @@ def _load(db: Session, ticket_id: int) -> Ticket:
     if t is None:  # also what another agency's ticket looks like under RLS
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Ticket not found")
     return t
+
+
+def _mentioned_staff(db: Session, body: CommentIn, visibility: str) -> list[User]:
+    """Check the @mentions of a note: internal notes only, real staff only, each named in the text.
+
+    Mentions never go on agency-visible replies, so nothing about who was pulled in can leak.
+    """
+    ids = sorted(set(body.mentions))
+    if not ids:
+        return []
+    if visibility != "internal":
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Mentions are only for internal notes")
+    users = db.scalars(select(User).where(User.id.in_(ids), User.role.in_(("agent", "em", "lead")))).all()
+    if len(users) != len(ids):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "You can only mention TBO staff")
+    text_ = body.body.strip()
+    for u in users:
+        if f"@{u.name}" not in text_:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"{u.name} is mentioned but not named in the note")
+    return sorted(users, key=lambda u: u.id)
 
 
 def _detail(db: Session, p: Principal, ticket_id: int) -> TicketDetail:
@@ -126,7 +148,20 @@ def list_tickets(
         .limit(limit)
         .offset(offset)
     ).all()
-    return TicketPage(items=[summary(t, now, p.is_staff) for t in rows], total=total)
+    mine: dict[int, datetime] = {}
+    if p.is_staff and rows:  # your next pending reminder per ticket, for the reminder icon (one query)
+        mine = dict(
+            db.execute(
+                select(Reminder.ticket_id, func.min(Reminder.due_at))
+                .where(
+                    Reminder.user_id == p.user_id,
+                    Reminder.status == "pending",
+                    Reminder.ticket_id.in_([t.id for t in rows]),
+                )
+                .group_by(Reminder.ticket_id)
+            ).all()
+        )
+    return TicketPage(items=[summary(t, now, p.is_staff, mine.get(t.id)) for t in rows], total=total)
 
 
 @router.post("", response_model=TicketDetail, status_code=status.HTTP_201_CREATED)
@@ -262,6 +297,9 @@ def assign(ticket_id: int, body: AssignIn, p: Principal = Depends(require_staff)
         who = "themselves" if user.id == p.user_id else user.name
         t.routing_reason = f"Assigned manually by {p.name}"
         add_event(db, t, "assigned", f"Assigned to {who} by {p.name} (manual)", actor_label=p.name, actor_id=p.user_id)
+        alerts.owner_changed(
+            db, t, previous_owner, why=f"Assigned to you by {p.name}", actor_id=p.user_id, actor_label=p.name
+        )
     note_transfer(db, t, previous_owner, t.assignee_id, actor_label=p.name)
     db.commit()
     return _detail(db, p, t.id)
@@ -318,6 +356,7 @@ def add_comment(
         response.headers[idempotency.REPLAY_HEADER] = "true"
         return _detail(db, p, t.id)
     visibility = body.visibility if p.is_staff else "external"
+    mentioned = _mentioned_staff(db, body, visibility)
     comment = Comment(
         agency_id=t.agency_id,
         ticket_id=t.id,
@@ -326,6 +365,7 @@ def add_comment(
         visibility=visibility,
         body=body.body.strip(),
         created_at=utcnow(),
+        mentions=[u.id for u in mentioned],
     )
     db.add(comment)
     db.flush()
@@ -339,6 +379,16 @@ def add_comment(
             outbox.queue_reply(db, t, comment)
     else:
         add_event(db, t, "note", f"Internal note by {p.name}", actor_label=p.name, actor_id=p.user_id)
+    if not p.is_staff:
+        alerts.alert(
+            db, user_id=t.assignee_id, ticket=t, kind="agency_reply", text_=f"{p.name} replied: {alerts.snippet(comment.body)}",
+            actor_id=p.user_id, actor_label=p.name,
+        )
+    for u in mentioned:
+        alerts.alert(
+            db, user_id=u.id, ticket=t, kind="mention", text_=f"{p.name} mentioned you: {alerts.snippet(comment.body)}",
+            actor_id=p.user_id, actor_label=p.name,
+        )
     db.commit()
     return _detail(db, p, t.id)
 

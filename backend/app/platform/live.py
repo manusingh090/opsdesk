@@ -6,6 +6,7 @@ rolled-back write never announces itself, and every process running the API
 (request handlers, the SLA monitor, a second worker) reaches every connected client.
 
 Events carry only ids, never ticket content:  {"type": "ticket", "ticket_id": 1309, "agency_id": 2}
+Personal events {"type": "alerts" | "reminders", "user_id": 7} reach only that user's connections.
 Clients refetch over REST, where row-level security applies as usual. The hub also
 filters before sending: an agency only receives events about its own tickets.
 
@@ -36,11 +37,12 @@ from sqlalchemy.orm import Session
 
 from app.auth import Principal
 from app.config import get_settings
-from app.db.models import Automation, InboundEmail, Ticket, User
+from app.db.models import Automation, InboundEmail, Notification, Reminder, Ticket, User
 
 log = logging.getLogger(__name__)
 CHANNEL = "opsdesk_events"
 PRESENCE_CHANNEL = "opsdesk_presence"
+PERSONAL_EVENTS = ("alerts", "reminders")  # sent only to the user named in the event
 MAX_EVENTS_PER_NOTIFY = 60  # keeps each payload well under Postgres' 8000-byte limit
 
 
@@ -54,6 +56,8 @@ def collect_events(objects) -> list[dict[str, Any]]:  # noqa: ANN001
             seen.add(("inbox", None, None))
             if obj.ticket_id is not None:
                 seen.add(("ticket", obj.ticket_id, obj.agency_id))
+        elif isinstance(obj, (Notification, Reminder)):
+            continue  # personal rows: not news for everyone on the ticket (alerts announce to their owner)
         elif isinstance(obj, Automation):
             seen.add(("automations", None, None))
         elif isinstance(obj, User):
@@ -109,6 +113,8 @@ class Client:
             self.queue.put_nowait({"type": "resync"})
 
     def allowed(self, ev: dict[str, Any]) -> bool:
+        if ev.get("type") in PERSONAL_EVENTS:  # someone's bell or reminders: only that person
+            return ev.get("user_id") == self.principal.user_id
         if self.principal.is_staff:
             return True
         return ev.get("type") == "ticket" and ev.get("agency_id") == self.principal.agency_id

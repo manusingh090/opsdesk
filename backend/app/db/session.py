@@ -1,9 +1,10 @@
 """Database engines and the row-level-security (RLS) session context.
 
 Every API request runs on a least-privilege Postgres role. At the start of each
-transaction we set two transaction-local settings, ``app.role`` and
-``app.agency_id``; the RLS policies in ``setup.py`` read them. If they are not
-set, the policies return no agency rows (fail closed).
+transaction we set three transaction-local settings, ``app.role``,
+``app.agency_id`` and ``app.user_id``; the RLS policies in ``setup.py`` read them.
+If they are not set, the policies return no agency rows (fail closed). The user id
+is only used where rows belong to one person (alerts).
 """
 
 from collections.abc import Iterator
@@ -26,6 +27,7 @@ def utcnow() -> datetime:
 class RlsContext:
     role: str  # requester | agent | em | lead | system
     agency_id: int | None = None
+    user_id: int | None = None
 
 
 SYSTEM = RlsContext("system")
@@ -60,9 +62,13 @@ def _apply_rls_context(session: Session, transaction, connection) -> None:  # no
     ctx: RlsContext | None = session.info.get("rls")
     role = ctx.role if ctx else ""
     agency = str(ctx.agency_id) if ctx and ctx.agency_id is not None else ""
+    user = str(ctx.user_id) if ctx and ctx.user_id is not None else ""
     connection.execute(
-        text("SELECT set_config('app.role', :r, true), set_config('app.agency_id', :a, true)"),
-        {"r": role, "a": agency},
+        text(
+            "SELECT set_config('app.role', :r, true), set_config('app.agency_id', :a, true), "
+            "set_config('app.user_id', :u, true)"
+        ),
+        {"r": role, "a": agency, "u": user},
     )
 
 

@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.ai import intent
 from app.api.routes import (
     agents,
+    alerts,
     auth,
     automations,
     exports,
@@ -17,6 +18,7 @@ from app.api.routes import (
     live,
     pilot,
     reference,
+    reminders,
     routing,
     side_threads,
     stats,
@@ -76,6 +78,8 @@ app.include_router(pilot.router)
 app.include_router(automations.router)
 app.include_router(inbox.router)
 app.include_router(templates.router)
+app.include_router(alerts.router)
+app.include_router(reminders.router)
 
 
 @app.get("/api/health")

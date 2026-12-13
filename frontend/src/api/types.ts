@@ -36,6 +36,7 @@ export interface TicketSummary {
   updated_at: string;
   sla: Sla;
   ai_summary?: string | null; // staff only
+  my_reminder_at?: string | null; // staff only: your next pending reminder on this ticket
 }
 
 export interface LinkedTicket {
@@ -67,7 +68,7 @@ export interface TicketDetail extends TicketSummary {
   related: LinkedTicket[]; // confirmed as the same kind of issue on another booking
   suggested_links: { link_id: number; ticket: LinkedTicket; reason: string }[];
   timeline: { id: number; at: string; kind: string; summary: string; actor_label: string; public: boolean }[];
-  comments: { id: number; at: string; author_label: string; visibility: "external" | "internal"; body: string; email?: EmailDelivery | null }[];
+  comments: { id: number; at: string; author_label: string; visibility: "external" | "internal"; body: string; mentions?: number[]; email?: EmailDelivery | null }[];
   allowed_transitions: string[];
   can_escalate: boolean;
   can_deescalate: boolean;
@@ -371,4 +372,36 @@ export interface Triage {
   fallback: string | null;
   classifier_intent: string | null;
   classifier_confidence: number | null;
+}
+
+export type AlertKind = "assigned" | "agency_reply" | "sla_at_risk" | "sla_breached" | "escalated" | "mention" | "reminder";
+
+export interface AlertItem {
+  id: number;
+  kind: AlertKind;
+  text: string;
+  ticket_id: number;
+  ticket_title: string;
+  actor_label: string;
+  created_at: string;
+  read: boolean;
+}
+
+export interface AlertList {
+  unread: number;
+  items: AlertItem[];
+}
+
+export interface ReminderItem {
+  id: number;
+  ticket_id: number;
+  due_at: string;
+  note: string;
+  created_at: string;
+}
+
+export interface StaffMember {
+  id: number;
+  name: string;
+  role: "agent" | "em" | "lead";
 }

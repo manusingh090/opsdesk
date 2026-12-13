@@ -55,7 +55,7 @@ def sla_out(t: Ticket, now: datetime) -> SlaOut:
     )
 
 
-def summary(t: Ticket, now: datetime, staff: bool = False) -> TicketSummary:
+def summary(t: Ticket, now: datetime, staff: bool = False, my_reminder_at: datetime | None = None) -> TicketSummary:
     return TicketSummary(
         id=t.id,
         title=t.title,
@@ -75,6 +75,7 @@ def summary(t: Ticket, now: datetime, staff: bool = False) -> TicketSummary:
         updated_at=t.updated_at,
         sla=sla_out(t, now),
         ai_summary=(t.triage or {}).get("summary") if staff else None,
+        my_reminder_at=my_reminder_at if staff else None,
     )
 
 
@@ -175,7 +176,10 @@ def detail(db: Session, p: Principal, t: Ticket, now: datetime) -> TicketDetail:
             for e in events
         ],
         comments=[
-            CommentOut(id=c.id, at=c.created_at, author_label=c.author_label, visibility=c.visibility, body=c.body)
+            CommentOut(
+                id=c.id, at=c.created_at, author_label=c.author_label, visibility=c.visibility, body=c.body,
+                mentions=list(c.mentions or []) if c.visibility == "internal" else [],
+            )
             for c in comments
         ],
         allowed_transitions=allowed_transitions(p, t),

@@ -179,12 +179,15 @@ start of every database transaction, the API tells Postgres who is asking
 
 ```python
 connection.execute(
-    text("SELECT set_config('app.role', :r, true), set_config('app.agency_id', :a, true)"),
-    {"r": role, "a": agency},
+    text(
+        "SELECT set_config('app.role', :r, true), set_config('app.agency_id', :a, true), "
+        "set_config('app.user_id', :u, true)"
+    ),
+    {"r": role, "a": agency, "u": user},
 )
 ```
 
-Each table has a policy that reads those two values (`backend/app/db/setup.py`):
+Each table has a policy that reads the role and agency (`backend/app/db/setup.py`):
 
 ```python
 "tickets":         "app_is_staff() OR agency_id = app_agency()",
@@ -194,7 +197,22 @@ Each table has a policy that reads those two values (`backend/app/db/setup.py`):
 ```
 
 In plain words: staff see everything; an agency sees only rows with its own
-`agency_id`, and only the public ones. The same rule applies to writing. This
+`agency_id`, and only the public ones.
+
+Alerts (`notifications`) and reminders are the tables where rows belong to a
+person, so they use `app.user_id` and two policies instead of one (reminders:
+only you can insert your own). For alerts:
+
+```python
+"notifications": ("user_id = app_user() OR app_is_system()",          # read, change, delete
+                  "app_is_staff() OR agency_id = app_agency()"),       # insert
+```
+
+You read and mark only your own alerts, even as a lead. Anyone allowed to act on
+the ticket may insert one, because an alert is usually caused by someone else
+(a lead assigning you a ticket, an agency replying). For the same reason the
+insert never reads the row back: the model sets `implicit_returning=False`, since
+Postgres checks `RETURNING` against the read policy. The same rule applies to writing. This
 fired during this review: an agency session tried to write an internal note,
 and Postgres refused it (see the change log at the end).
 
@@ -394,16 +412,24 @@ New in this branch (`backend/app/tickets/priority.py`): the booking's dates
 always win over dates the agency types in. Agencies choose P2 to P4, and a
 ticket within 24 hours of check-in or LCD becomes P1 automatically.
 
+**Hotel time on screen.** The travel clock card shows the due time, check-in
+and LCD in the hotel's own time zone with yours beside it, for example
+"14 Dec, 06:16 Dubai" and "07:46 yours" (`frontend/src/components/HotelTime.tsx`,
+using the browser's built-in time zone data). The ticket header and the booking
+preview on the New ticket page show hotel time, with yours in the tooltip. If
+`hotel_tz` is missing or the browser doesn't know it, they fall back to your
+local time alone, as before.
+
 **Weak spots.**
 
 - **The clock never pauses** (read, also in the README). A ticket waiting on the
   agency (status Pending) still counts down and can breach, then gets
   escalated, which is unfair to the agent.
 - **No business hours or holidays** (read). Shifts and deadlines are UTC wall
-  clock. `hotel_tz` is stored but nothing uses it.
-- **Nobody is told before a breach** (read). "At risk" is only a colour in the
-  queue. There are no email, Slack or Teams notifications, although the deck
-  lists them.
+  clock. `hotel_tz` is only used for display (below).
+- **Only in-app warnings before a breach** (read). The owner gets an "at risk"
+  alert in the bell (section 13), but there are no email, Slack or Teams
+  notifications, although the deck lists them.
 - **Deadlines are fixed at creation** (read). If the booking's check-in changes
   later (for example an amendment), the ticket keeps the old deadline. It is
   only recalculated when an agent changes priority.
@@ -414,7 +440,8 @@ ticket within 24 hours of check-in or LCD becomes P1 automatically.
 
 - Pause the clock in Pending, storing paused time and adding it back.
 - Optional business-hours calendars per region.
-- Notifications at "at risk", sent to the owner first and then the EM.
+- Send "at risk" further than the bell: email or chat, and to the EM if the
+  owner doesn't act.
 - Recalculate the deadline when booking dates change (this needs booking
   change events from the real TBO API).
 - Give EMs shift windows like agents.
@@ -873,6 +900,101 @@ that ticket. Several tabs of one person count once. Nothing is stored.
 - **A missed list after a "resync"** (read). If a browser falls 500 events
   behind, its queue is cleared and the current list is only sent again when it
   next changes.
+
+### Alerts (the bell)
+
+**What it does.** Staff get a bell in the top bar with an unread count and their
+latest 20 alerts. Clicking one opens the ticket and marks it read; "Mark all
+read" clears the count. Agencies have no bell.
+
+**How it works.** `backend/app/platform/alerts.py` has one function, `alert()`,
+called inside the transaction that makes the change:
+
+| When | Who is alerted | Kind |
+|---|---|---|
+| A ticket is routed or assigned to someone, or an EM returns it | the new owner | assigned |
+| The agency replies in the portal or by email | the owner | agency_reply |
+| A ticket is escalated (by hand or by the SLA monitor) | the EM it went to | escalated |
+| Someone else escalates your ticket | the previous owner | escalated |
+| The SLA monitor auto-escalates your breached ticket | the previous owner | sla_breached |
+| Your ticket becomes at risk (same rule as the queue) | the owner | sla_at_risk |
+| Someone @mentions you in an internal note | you | mention |
+| Your reminder is due | you | reminder |
+
+Nobody is alerted about their own action. The at-risk check runs in the SLA
+monitor; a `dedupe_key` of ticket plus deadline makes it fire once, and again
+only if the deadline moves. Each alert queues a `{"type":"alerts","user_id":…}`
+live event, delivered at commit and sent by the hub only to that user's
+sockets; the bell then refetches `GET /api/alerts`. Marking read
+(`POST /api/alerts/{id}/read`, `POST /api/alerts/read-all`) announces to your
+own other tabs the same way. Alerts older than 30 days are deleted by the SLA
+monitor; the ticket timeline keeps the history.
+
+**Weak spots.**
+
+- **No alert if nobody owns the ticket** (read). An agency reply on an
+  unassigned ticket alerts no one; it still shows in Triage.
+- **Staff replies and notes don't alert the owner** (read). Only an @mention
+  does.
+- **Escalated tickets get no at-risk alert** (read). Their clock is not
+  "workable", same as the queue.
+- **An alert whose ticket another process deletes disappears with it**
+  (cascade). Tickets are not deleted today.
+- **No email or desktop notification** (by design for now). If the tab is
+  closed, the count waits until you come back.
+
+### @mentions in internal notes
+
+**What it does.** In the Internal tab, typing `@` opens a list of staff (agents,
+EMs and leads). Arrows move, Enter or Tab picks, Esc closes. Picking writes
+`@Aisha Khan (Agent 07)` into the note. When the note is saved, each person
+still named in it gets a "mention" alert. Saved notes show mentions highlighted.
+
+**How it works.** The browser (`frontend/src/pages/ticket/Mentions.tsx`) keeps
+the ids of people picked and sends only those whose `@name` is still in the
+text, as `mentions` on `POST /api/tickets/{id}/comments`. The server
+(`_mentioned_staff` in `backend/app/api/routes/tickets.py`) refuses mentions on
+anything but an internal note, of anyone who is not staff, or of anyone not
+named in the text, before anything is saved. It stores the ids on the comment
+(`comments.mentions`) and alerts each person in the same transaction, never the
+author. `GET /api/staff` feeds the picker (staff only).
+
+**Weak spots.**
+
+- **Names are matched as text** (read). Renaming a user later leaves old notes
+  showing the old name, unhighlighted.
+- **No mentions in agency replies or side threads** (by design). Supplier
+  threads could use them later.
+- **Mentioning someone does not give them the ticket** (by design). It is an
+  alert, not a transfer.
+
+### Reminders
+
+**What it does.** "Remind me" in the ticket header (staff) sets a reminder for
+yourself: in 1 hour, in 4 hours, tomorrow 09:00 your time, or 3 hours before
+check-in, with an optional note. The ticket is not hidden and its SLA keeps
+running. Your queue cards show a small bell on tickets where you have one.
+
+**How it works.** `backend/app/platform/reminders.py` and
+`backend/app/api/routes/reminders.py`. The browser sends the exact instant; the
+server refuses times less than a minute ahead or more than 60 days ahead, times
+without a zone, and more than 10 pending reminders per person per ticket, and
+accepts an `Idempotency-Key` so a double click sets one. Every 30 seconds the
+reminder job claims due rows with `FOR UPDATE SKIP LOCKED` (so two API
+processes never fire one twice) and, in one transaction, adds an alert of kind
+`reminder`, an internal timeline entry "Reminder for <name>: <note>", and marks
+it fired. Setting, cancelling and firing send a `{"type":"reminders"}` live
+event to your own tabs only, so the queue icon updates at once.
+
+**Weak spots.**
+
+- **Up to 30 seconds late** (read). The job's interval.
+- **Fires on resolved or closed tickets too** (by design). A follow-up after
+  resolution ("check the refund landed") is a normal use; cancel it if not.
+- **"Tomorrow 09:00" is your browser's time**, not the hotel's (by design: it is
+  your reminder).
+- **Nobody else can see it** (by design). A lead cannot see what reminders an
+  agent has set on a ticket they take over; reassignment does not move them.
 
 ---
 

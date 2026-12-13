@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.db.models import WORKABLE_STATUSES, Ticket, User
 from app.db.session import SYSTEM, session_for, utcnow
-from app.platform import automations
+from app.platform import alerts, automations
 from app.tickets import routing
 from app.tickets.side_threads import note_transfer
 from app.tickets.timeline import add_event
@@ -71,6 +71,16 @@ def escalate(
         public=True,
     )
     note_transfer(db, ticket, ticket.escalated_from_id, em.id, actor_label=actor_label)
+    alerts.alert(
+        db, user_id=em.id, ticket=ticket, kind="escalated", text_=f"{verb} to you: {reason}",
+        actor_id=actor_id, actor_label=actor_label,
+    )
+    if ticket.escalated_from_id != em.id:
+        alerts.alert(
+            db, user_id=ticket.escalated_from_id, ticket=ticket, kind="sla_breached" if auto else "escalated",
+            text_=(f"SLA breached; escalated to {em.name}" if auto else f"Escalated to {em.name} by {actor_label}: {reason}"),
+            actor_id=actor_id, actor_label=actor_label,
+        )
     return em
 
 
@@ -91,6 +101,9 @@ def deescalate(db: Session, ticket: Ticket, *, note: str, actor_label: str, acto
         data={"assignee_id": back_to},
     )
     note_transfer(db, ticket, em_id, back_to, actor_label=actor_label)
+    alerts.owner_changed(
+        db, ticket, em_id, why=f"Returned to you by {actor_label}: {note}", actor_id=actor_id, actor_label=actor_label
+    )
 
 
 def sweep_breaches() -> int:

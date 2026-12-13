@@ -559,3 +559,33 @@ details.more > summary { cursor: pointer; }
 .shortcut-row dd { margin: 0; }
 .shortcut-help kbd { font-size: 11px; color: var(--ink-2); }
 .shortcut-hint { padding: 4px 6px; }
+
+/* Alerts bell (top bar) */
+.bell { position: relative; }
+.bell-button { position: relative; padding: 4px 6px; }
+.bell-count { position: absolute; top: -4px; right: -6px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: var(--red); color: #fff; font-size: 10px; font-weight: 700; line-height: 17px; text-align: center; font-variant-numeric: tabular-nums; }
+.bell-panel { position: absolute; right: 0; top: calc(100% + 8px); z-index: 40; width: min(380px, calc(100vw - 32px)); max-height: min(520px, calc(100vh - 80px)); overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 12px 40px rgba(15, 23, 42, .16); }
+.bell-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--card); }
+.bell-empty, .bell-error { padding: 16px 14px; color: var(--muted); font-size: 13px; }
+.bell-error { color: var(--red); }
+.bell-list { list-style: none; margin: 0; padding: 0; }
+.bell-item { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line-2); padding: 10px 14px 10px 22px; cursor: pointer; font: inherit; color: var(--ink-2); position: relative; }
+.bell-item:hover, .bell-item:focus-visible { background: var(--bg); }
+.bell-item.unread { color: var(--ink); }
+.bell-item.unread::before { content: ""; position: absolute; left: 9px; top: 15px; width: 7px; height: 7px; border-radius: 50%; background: var(--teal); }
+.bell-kind { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--teal-2); }
+.bell-kind.urgent { color: var(--red); }
+.bell-when { font-size: 11px; color: var(--faint); white-space: nowrap; }
+.bell-ticket { grid-column: 1 / -1; font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bell-text { grid-column: 1 / -1; font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+.hotel-time { display: inline-flex; flex-direction: column; gap: 1px; }
+.clock-due { display: inline-flex; gap: 6px; align-items: baseline; }
+.reminders label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--ink-2); }
+.reminder-presets { flex-wrap: wrap; }
+.reminder-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.reminder-list li { display: flex; align-items: center; gap: 10px; }
+.reminder-list .muted { flex: 1; overflow-wrap: anywhere; }
+.mention-list { list-style: none; margin: -4px 0 0; padding: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(15, 23, 42, .12); max-width: 360px; }
+.mention-list li { padding: 6px 8px; border-radius: 6px; cursor: pointer; font-size: 13px; display: flex; justify-content: space-between; gap: 10px; }
+.mention-list li.on, .mention-list li:hover { background: var(--teal-soft); }
+mark.mention { background: var(--teal-soft); color: var(--teal-2); font-weight: 600; border-radius: 4px; padding: 0 2px; }
