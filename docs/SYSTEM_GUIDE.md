@@ -147,8 +147,10 @@ same time as wrong passwords, so an attacker cannot tell which emails exist.
   changes, their old token keeps working for up to 12 hours.
 - **No limit on login attempts** (read). Someone can try passwords as fast as
   the server answers.
-- **The token is kept in `localStorage`** (read, `frontend/src/api/client.ts`). Any
-  script that manages to run on the page can read it.
+- **The token is kept in `sessionStorage`** (read, `frontend/src/api/client.ts`). Each
+  tab signs in on its own, so two tabs can be two different people and signing out in
+  one tab does not affect the others. A new tab needs a fresh sign-in (a duplicated tab
+  keeps its copy). Any script that manages to run on the page can still read it.
 - **`demo_mode` is on by default** (read, `config.py`). In demo mode,
   `GET /api/auth/demo-accounts` lists every account to anyone who asks. If this
   is ever deployed without changing the setting, it publishes the staff list.
@@ -159,7 +161,7 @@ same time as wrong passwords, so an attacker cannot tell which emails exist.
 
 - Production: sign in through TBO's identity provider (SSO), as the deck says.
 - Until then: short-lived tokens with a refresh step, a `token_version` on the
-  user to revoke old tokens, an HttpOnly cookie instead of `localStorage`, and a
+  user to revoke old tokens, an HttpOnly cookie instead of `sessionStorage`, and a
   login rate limit.
 - Make `demo_mode` default to off, and turn it on only in `.env.example`.
 - Decide the ownership rule (for example: owner, EM or lead may close a ticket)
@@ -1051,7 +1053,7 @@ the background reading runs it shows a turning ring and updates by itself.
 - **Types are written by hand** (read). `src/api/types.ts` duplicates the Python
   schemas and can drift from them, as it did here.
 - **No security headers** (read, `nginx.conf`). There is no Content Security
-  Policy and no frame protection. Combined with the token in `localStorage`,
+  Policy and no frame protection. Combined with the token in `sessionStorage`,
   any injected script could take over a session.
 - **Browser caching** (seen during this review). After a rebuild, the browser
   kept the old app until a reload.
