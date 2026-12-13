@@ -57,6 +57,11 @@ SPECS: dict[str, Spec] = {
             "No cases are opened by OpsDesk itself; problems surface only when an agency gets in touch.",
         ),
         Spec(
+            "machine_translation", "Machine translation (LLM)",
+            "Translates non-English tickets and agency replies into English for agents, and lets agents send replies in the agency's language.",
+            "Nothing is sent to the LLM provider for translation. Languages are still detected and tickets still go to agents who speak them.",
+        ),
+        Spec(
             "email_intake", "Email intake",
             "Turns emails to the support mailbox into tickets and replies.",
             "Emails are kept in the Inbox as 'held' and processed when intake is switched back on.",

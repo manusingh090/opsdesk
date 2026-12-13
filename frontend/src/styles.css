@@ -818,3 +818,14 @@ a.chip-incident:hover { text-decoration: none; filter: brightness(0.98); }
 .section-title { font-size: 15px; margin: 20px 0 10px; }
 .public-track { max-width: 560px; margin: 48px auto; padding: 0 16px; }
 .public-track h1 { margin: 6px 0 4px; font-size: 22px; }
+
+/* ---------- multilingual desk ---------- */
+.chip-language { background: var(--blue-soft); border-color: #c7dbfb; color: #1e3a8a; font-weight: 600; }
+.translated { margin-top: 8px; padding: 8px 10px; border-left: 3px solid #93c5fd; background: var(--blue-soft); border-radius: 0 8px 8px 0; }
+.translated .pre { margin: 2px 0 0; }
+.translated-label { font-size: 11.5px; font-weight: 600; color: #1e3a8a; text-transform: uppercase; letter-spacing: 0.02em; }
+.translated.outgoing textarea { width: 100%; margin-top: 4px; background: #fff; }
+.lang-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.lang-chip { font-size: 11.5px; padding: 1px 6px; border-radius: 6px; background: var(--blue-soft); color: #1e3a8a; }
+.lang-edit .lang-chips { max-width: 360px; gap: 4px 10px; }
+.check-inline { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }

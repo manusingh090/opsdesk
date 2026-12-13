@@ -15,6 +15,9 @@ from sqlalchemy import (
     func,
 )
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy import event
+
+from app.ai.language import detect as detect_language
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 TS = DateTime(timezone=True)
@@ -67,6 +70,7 @@ class User(Base):
     shift_start_hour: Mapped[int] = mapped_column(Integer, default=0)  # UTC
     shift_end_hour: Mapped[int] = mapped_column(Integer, default=24)  # UTC, 24 = end of day
     available: Mapped[bool] = mapped_column(default=True)
+    languages: Mapped[list[str]] = mapped_column(ARRAY(String(8)), default=lambda: ["en"], server_default="{en}")
 
     agency: Mapped[Agency | None] = relationship()
 
@@ -121,6 +125,8 @@ class Ticket(Base):
     hotel_tz: Mapped[str | None] = mapped_column(String(64))
     booking_amount: Mapped[float | None] = mapped_column(Float)  # copied from the booking at creation
     booking_currency: Mapped[str | None] = mapped_column(String(3))
+    language: Mapped[str | None] = mapped_column(String(8))  # detected at intake (ISO 639-1)
+    translation: Mapped[dict | None] = mapped_column(JSONB)  # English title/description when not in English
     incident_id: Mapped[int | None] = mapped_column(ForeignKey("incidents.id", ondelete="SET NULL"), index=True)
     region: Mapped[str] = mapped_column(String(8))
 
@@ -206,6 +212,11 @@ class Comment(Base):
     author_label: Mapped[str] = mapped_column(String(200))
     visibility: Mapped[str] = mapped_column(String(10))
     body: Mapped[str] = mapped_column(Text)
+    language: Mapped[str | None] = mapped_column(String(8))
+    # Inbound: the English for the agent. Outbound: the agent's English, the body is the agency's language.
+    translation: Mapped[str | None] = mapped_column(Text)
+    translation_language: Mapped[str | None] = mapped_column(String(8))
+    translation_status: Mapped[str | None] = mapped_column(String(8))  # done | failed | sent
     created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
     # Staff @mentioned in an internal note (user ids); always empty on agency-visible replies.
     mentions: Mapped[list[int]] = mapped_column(ARRAY(Integer), default=list, server_default="{}")
@@ -606,3 +617,15 @@ class TrackerLookup(Base):
     tboh: Mapped[str] = mapped_column(String(20), index=True)
     source: Mapped[str] = mapped_column(String(12))  # portal | new_ticket | link
     at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+
+
+@event.listens_for(Ticket, "before_insert")
+def _ticket_language(_mapper: Any, _conn: Any, t: Ticket) -> None:
+    if t.language is None:
+        t.language = detect_language(f"{t.title}\n{t.description}")
+
+
+@event.listens_for(Comment, "before_insert")
+def _comment_language(_mapper: Any, _conn: Any, c: Comment) -> None:
+    if c.language is None:
+        c.language = detect_language(c.body)

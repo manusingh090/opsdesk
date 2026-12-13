@@ -13,6 +13,7 @@ from datetime import datetime, timedelta
 
 from sqlalchemy import select
 
+from app.ai import translate
 from app.ai.triage import read as read_complaint
 from app.db.models import Ticket
 from app.db.session import SYSTEM, session_for, utcnow
@@ -28,8 +29,12 @@ def read_ticket(ticket_id: int) -> bool:
         t = db.get(Ticket, ticket_id)
         if t is None or t.reading_since is None:
             return False
-        title, description = t.title, t.description
+        title, description, language = t.title, t.description, t.language
         db.rollback()  # end the transaction before the slow call
+    if language and language != "en":  # the classifier reads English: translate first when we can
+        english = translate.translate_ticket(ticket_id)
+        if english and english.get("status") == "done":
+            title, description = english["title"], english["description"]
     triage = read_complaint(title, description)
 
     with session_for(SYSTEM) as db:

@@ -2,6 +2,10 @@
 
     score = w_region·region + w_skill·priority skill + w_load·(1 − load/cap) + w_owner·owns linked case
 
+Language: a ticket not in English goes to the best-scoring eligible agent who speaks its
+language (owners of the same case still come first). With no speaker on shift it goes
+to the best score as usual, and machine translation (if on) bridges the gap.
+
 Defaults: region 0.35, skill 0.25, load 0.25, owner 0.15. An ops lead can tune them
 (stored in ``routing_config``, normalised to sum to 1) and preview the effect before
 saving.
@@ -29,6 +33,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.ai.language import name as language_name
 from app.db.models import ACTIVE_STATUSES, REGIONS, WORKABLE_STATUSES, RoutingConfig, Ticket, User
 from app.db.session import utcnow
 from app.tickets.side_threads import note_transfer
@@ -63,6 +68,7 @@ class AgentSnapshot:
     shift_start_hour: int = 0
     shift_end_hour: int = 24
     available: bool = True
+    languages: tuple[str, ...] = ("en",)
 
     def in_shift(self, now: datetime) -> bool:
         h, start, end = now.hour, self.shift_start_hour, self.shift_end_hour
@@ -117,8 +123,11 @@ def score_agents(
     now: datetime,
     weights: dict[str, float] | None = None,
     active_owner_rank: dict[int, int] | None = None,
+    language: str | None = None,
 ) -> RouteDecision:
-    """Score eligible agents; an eligible owner of an active ticket in the case wins outright."""
+    """Score eligible agents; an eligible owner of an active ticket in the case wins outright,
+    then, for a ticket not in English, the best-scoring agent who speaks its language."""
+    foreign = language if language and language != "en" else None
     w = weights or DEFAULT_WEIGHTS
     candidates: list[Candidate] = []
     excluded: list[tuple[AgentSnapshot, str]] = []
@@ -145,6 +154,8 @@ def score_agents(
         ]
         if owner_hit:
             parts.append(f"owns #{linked_ticket_by_owner[a.id]}")
+        if foreign and foreign in a.languages:
+            parts.insert(0, f"speaks {language_name(foreign)}")
         candidates.append(Candidate(a, score, " · ".join(parts), terms, contributions))
 
     if not candidates:
@@ -155,11 +166,17 @@ def score_agents(
     candidates.sort(key=lambda c: (-c.score, c.agent.load, c.agent.id))
     rank = active_owner_rank or {}
     keepers = sorted((c for c in candidates if c.agent.id in rank), key=lambda c: rank[c.agent.id])  # stable: score order within a rank
+    speakers = [c for c in candidates if foreign and foreign in c.agent.languages]
     if keepers:
         best = keepers[0]
         reason = f"Keeps the booking with its owner · {best.reason}"
+    elif speakers:
+        best = speakers[0]
+        reason = best.reason if best is candidates[0] else f"Prefers a {language_name(foreign)} speaker · {best.reason}"
     else:
         best, reason = candidates[0], candidates[0].reason
+        if foreign:
+            reason = f"No {language_name(foreign)} speaker on shift; machine translation helps · {reason}"
     return RouteDecision(best.agent.id, best.agent.name, best.score, reason, candidates, excluded, dict(w))
 
 
@@ -190,6 +207,7 @@ def agent_snapshots(db: Session) -> list[AgentSnapshot]:
             shift_start_hour=u.shift_start_hour,
             shift_end_hour=u.shift_end_hour,
             available=u.available,
+            languages=tuple(u.languages or ("en",)),
         )
         for u in agents
     ]
@@ -225,7 +243,7 @@ def explain(db: Session, ticket: Ticket, case_ids: set[int], weights: dict[str, 
     agents, linked_owner, active_owners = _context(db, ticket, case_ids)
     return score_agents(
         ticket.region, ticket.priority, set(linked_owner), linked_owner, agents, utcnow(), weights or load_weights(db),
-        active_owners,
+        active_owners, ticket.language,
     )
 
 

@@ -22,6 +22,7 @@ Disruption: Marine Lights Hotel has three open tickets from three agencies tonig
 Journey B ticket plus Skyline 4473555 and Northwind 6610555), so Disruptions suggests an incident.
 Tracker: Skyline's refund on 4471777 is with the supplier and on track (no ticket needed),
 4471905 was credited, and 4471882's refund (Journey A) is two days late.
+Multilingual: Northwind 6610808 is in Spanish, worked by Clara (no Spanish) through translations.
 Proactive: Lotus Trails booking 7731204 is still on request 14h before check-in and nobody has
 written, so the proactive watch opens a case for it on its first run (within a minute of seeding).
 
@@ -85,6 +86,13 @@ STAFF = [
     ("em_gl", "em.global@opsdesk.demo", "Daniel Ortiz (EM, Global)", "em", ["IN", "EU", "APAC", "AM"], [], 20, 0, 24, True),
     ("lead", "lead@opsdesk.demo", "Sara Kapoor (Ops Lead)", "lead", [], [], 0, 0, 24, True),
 ]
+
+# Languages each staff member works in (routing prefers a speaker for non-English tickets).
+STAFF_LANGUAGES = {
+    "a07": ["en", "ar", "hi"], "a22": ["en", "ml", "ta"], "a19": ["en", "ar"], "a03": ["en", "hi", "mr"],
+    "a11": ["en", "de", "fr"], "a15": ["en", "zh", "th"], "em_me": ["en", "ar", "fr"], "em_gl": ["en", "es", "pt"],
+    "lead": ["en", "hi"],
+}
 
 HOTELS = {
     "ME": [("Palm Crescent Resort", "Dubai", "Asia/Dubai"), ("Corniche Pearl Hotel", "Abu Dhabi", "Asia/Dubai")],
@@ -242,6 +250,7 @@ def seed(db: Session, now: datetime | None = None, history: int = 0) -> None:
             email=email, name=name, role=role, regions=regions, priority_skills=skills, capacity=cap,
             shift_start_hour=start, shift_end_hour=end, available=available, password_hash=password_hash,
         )
+        staff[key].languages = STAFF_LANGUAGES.get(key, ["en"])
         db.add(staff[key])
     # Journey B (time-based routing): Wei's APAC shift starts 3h after seeding, so he is
     # off shift during the demo and APAC tickets follow the sun to another region.
@@ -365,6 +374,47 @@ def seed(db: Session, now: datetime | None = None, history: int = 0) -> None:
             title=title, description=description,
             created_at=now - minutes_ago * timedelta(minutes=1), status="new", assignee=None,
         )
+
+    # Multilingual desk: Northwind's Barcelona branch writes in Spanish. Nobody in the EU
+    # region speaks it, so Clara works it through the translations (stored as if the
+    # desk had translated them on arrival; live translation needs an AI provider).
+    b_es = _booking(db, "6610808", nor, random.Random(6610808), now - 1 * D, now - 4 * D)  # own rng: no shift
+    b_es.hotel_name, b_es.city, b_es.hotel_tz = "Rambla Garden Suites", "Barcelona", "Europe/Madrid"
+    t_es = _ticket(
+        db, agency=nor, requester=requesters["EU"], booking=b_es, intent="payment_issue", priority="P2",
+        title="El hotel nos cobra un suplemento que no estaba en la reserva",
+        description=(
+            "Hola, nuestros clientes llegaron ayer al Rambla Garden Suites (TBOH 6610808) y el hotel les exige "
+            "45 euros por noche de tasa de resort que no aparecía en el bono. ¿Podéis confirmar con el proveedor "
+            "si está incluida?"
+        ),
+        created_at=now - 5 * H, status="open", assignee=staff["a11"],
+        routing_reason="No Spanish speaker on shift; machine translation helps · Europe region · P2 skill · load 0/6",
+        routing_score=0.85,
+    )
+    t_es.translation = {
+        "status": "done", "language": "en", "at": (now - 5 * H).isoformat(),
+        "title": "The hotel is charging us a supplement that was not in the booking",
+        "description": (
+            "Hello, our clients arrived yesterday at Rambla Garden Suites (TBOH 6610808) and the hotel is asking "
+            "them for 45 euros per night in resort fees that did not appear on the voucher. Can you confirm with "
+            "the supplier whether it is included?"
+        ),
+    }
+    for who, body, english, lang, at in (
+        (staff["a11"].name,
+         "Hemos confirmado con el proveedor que la tasa de resort está incluida en vuestra tarifa. Hemos pedido al hotel que no cobre nada a vuestros clientes.",
+         "We have confirmed with the supplier that the resort fee is included in your rate. We have asked the hotel not to charge your clients anything.",
+         "sent", now - 3 * H),
+        (requesters["EU"].name,
+         "Gracias. El hotel sigue insistiendo en cobrar. ¿Nos lo podéis enviar por escrito? Los clientes se van mañana por la mañana.",
+         "Thank you. The hotel still insists on charging. Can you send it to us in writing? The clients leave tomorrow morning.",
+         "done", now - 40 * timedelta(minutes=1)),
+    ):
+        db.add(Comment(
+            agency_id=t_es.agency_id, ticket_id=t_es.id, author_label=who, visibility="external", body=body, created_at=at,
+            language="es", translation=english, translation_language="en", translation_status=lang,
+        ))
 
     # ---------------- Journey C: supplier thread survives a transfer ----------------
     contacts = _contacts(db)

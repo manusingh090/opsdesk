@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { api, newKey } from "../../api/client";
+import { api, newKey, useApi } from "../../api/client";
+import { Translated, isForeign, languageName } from "../../components/Language";
 import type { EmailDelivery, ReplyDraft, TicketDetail } from "../../api/types";
 import { ago } from "../../components/ui";
 import TemplatePicker, { stillMissing, TopTemplate } from "../../components/TemplatePicker";
@@ -70,10 +71,17 @@ export default function Threads({ t, staff, busy, act, now }: { t: TicketDetail;
             closed={t.status === "closed"}
             busy={busy}
             now={now}
-            onSend={(body, key, mentions) =>
-              act("/comments", { body, visibility: tab === "internal" ? "internal" : "external", ...(mentions.length ? { mentions } : {}) }, "POST", key)
+            onSend={(body, key, mentions, translated) =>
+              act(
+                "/comments",
+                { body, visibility: tab === "internal" ? "internal" : "external", ...(mentions.length ? { mentions } : {}), ...(translated ?? {}) },
+                "POST",
+                key,
+              )
             }
             templatesFor={staff && tab === "agency" ? t.id : null}
+            staff={staff}
+            replyLanguage={staff && tab === "agency" && isForeign(t.language) ? t.language! : null}
           />
         )}
       </div>
@@ -90,6 +98,8 @@ function Messages({
   now,
   onSend,
   templatesFor,
+  staff,
+  replyLanguage,
 }: {
   items: TicketDetail["comments"];
   internal: boolean;
@@ -97,8 +107,10 @@ function Messages({
   closed: boolean;
   busy: boolean;
   now: number;
-  onSend: (body: string, key: string, mentions: number[]) => Promise<boolean>;
+  onSend: (body: string, key: string, mentions: number[], translated?: { original: string; language: string }) => Promise<boolean>;
   templatesFor: number | null; // ticket id: offer reply templates (staff, agency tab)
+  staff: boolean;
+  replyLanguage: string | null; // staff writing to an agency that wrote in another language
 }) {
   const [body, setBody] = useState("");
   const { typing } = usePresence();
@@ -138,9 +150,32 @@ function Messages({
     }
   };
 
+  // Reply in the agency's language: preview the translation, edit it if needed, then send.
+  const [translated, setTranslated] = useState<string | null>(null);
+  const [translating, setTranslating] = useState(false);
+  const [translateNote, setTranslateNote] = useState<string | null>(null);
+  const translateOn = useApi<{ enabled: boolean }>(replyLanguage ? "/translate/status" : null);
+  useEffect(() => setTranslated(null), [body]);
+  const translate = async () => {
+    if (!replyLanguage) return;
+    setTranslating(true);
+    setTranslateNote(null);
+    try {
+      const r = await api<{ translation: string }>("/translate", { method: "POST", body: { text: body, target: replyLanguage } });
+      setTranslated(r.translation);
+    } catch (err) {
+      setTranslateNote((err as Error).message);
+    } finally {
+      setTranslating(false);
+    }
+  };
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (await onSend(body, key, mention.ids())) {
+    const extra = translated && replyLanguage ? { original: body, language: replyLanguage } : undefined;
+    if (await onSend(translated && replyLanguage ? translated : body, key, mention.ids(), extra)) {
+      setTranslated(null);
+      setTranslateNote(null);
       setBody("");
       setMissing([]);
       setDraftNote(null);
@@ -161,6 +196,13 @@ function Messages({
                 <span className="muted small push-right">{ago(c.at, now)}</span>
               </div>
               <p className="pre">{internal && c.mentions?.length ? withMentions(c.body, c.mentions, mention.staff) : c.body}</p>
+              {staff && c.translation && c.translation_status === "sent" && (
+                <Translated text={c.translation} from="en" label={`Sent in ${languageName(c.language)} · the English it was written in`} />
+              )}
+              {staff && c.translation && c.translation_status === "done" && <Translated text={c.translation} from={c.language} />}
+              {staff && !c.translation && isForeign(c.language) && (
+                <p className="muted small">Written in {languageName(c.language)}; not translated.</p>
+              )}
               {c.email && <EmailLine e={c.email} />}
             </li>
           ))}
@@ -191,6 +233,13 @@ function Messages({
             </p>
           )}
           {draftNote && <p className="small draft-note">{draftNote}</p>}
+          {translated !== null && replyLanguage && (
+            <div className="translated outgoing">
+              <span className="translated-label">The agency will read this ({languageName(replyLanguage)}). Edit it if needed:</span>
+              <textarea value={translated} onChange={(e) => setTranslated(e.target.value)} rows={Math.min(10, translated.split("\n").length + 2)} />
+            </div>
+          )}
+          {translateNote && <p className="small draft-note">{translateNote}</p>}
           {mention.list}
           <TypingWarning box={box} />
           <div className="composer-foot">
@@ -206,8 +255,23 @@ function Messages({
                 {drafting ? "Drafting…" : "Draft reply"}
               </button>
             )}
+            {replyLanguage && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-small"
+                disabled={translating || !body.trim() || translateOn.data?.enabled === false}
+                title={
+                  translateOn.data?.enabled === false
+                    ? "Machine translation is off: it needs an AI provider and the Machine translation switch on"
+                    : `Write in English; preview the reply in ${languageName(replyLanguage)} before sending`
+                }
+                onClick={translate}
+              >
+                {translating ? "Translating…" : `Reply in ${languageName(replyLanguage)}`}
+              </button>
+            )}
             <button className={`btn btn-small ${internal ? "btn-amber" : "btn-primary"}`} disabled={busy || !body.trim()}>
-              {internal ? "Save note" : "Send reply"}
+              {internal ? "Save note" : translated && replyLanguage ? `Send in ${languageName(replyLanguage)}` : "Send reply"}
             </button>
           </div>
         </form>

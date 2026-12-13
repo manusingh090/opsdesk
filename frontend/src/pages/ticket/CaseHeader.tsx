@@ -6,6 +6,7 @@ import HotelTime from "../../components/HotelTime";
 import { Icon } from "../../components/icons";
 import { PriorityPill, SlaBadge, StatusPill } from "../../components/ui";
 import { composerKeys, useShortcuts } from "../../app/shortcuts";
+import { isForeign, languageName } from "../../components/Language";
 import Reminders from "./Reminders";
 import type { Act } from "./shared";
 
@@ -99,6 +100,11 @@ export default function CaseHeader({ t, staff, busy, act, now }: { t: TicketDeta
             {t.channel === "email" && (
               <span className="chip">
                 <Icon name="mail" size={12} /> via email
+              </span>
+            )}
+            {isForeign(t.language) && (
+              <span className="chip chip-language" title="Detected when the ticket arrived">
+                {languageName(t.language)}
               </span>
             )}
             {t.incident && (

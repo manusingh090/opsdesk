@@ -1,4 +1,5 @@
 import { useContext, useState } from "react";
+import { Translated, isForeign, languageName } from "../../components/Language";
 import { Link, useOutletContext, useParams } from "react-router-dom";
 import { api, useApi } from "../../api/client";
 import type { TicketDetail } from "../../api/types";
@@ -88,6 +89,15 @@ function TicketBody({ id }: { id: number }) {
                 </span>
               </div>
               <p className="pre">{t.description}</p>
+              {staff && isForeign(t.language) && t.translation?.status === "done" && t.translation.description && (
+                <Translated text={`${t.translation.title}\n\n${t.translation.description}`} from={t.language} />
+              )}
+              {staff && isForeign(t.language) && !t.translation && (
+                <p className="muted small">
+                  Written in {languageName(t.language)}. No English translation yet: machine translation needs an AI provider
+                  and the Machine translation switch on.
+                </p>
+              )}
             </div>
 
             {staff && showRouting && (

@@ -814,3 +814,52 @@ def test_refund_move_updates_open_tickets_on_the_booking():
     finally:
         lead.post("/api/booking-feed/4471905/refund", json={"stage": "credited"})
         lead.patch(f"/api/tickets/{t['id']}", json={"status": "resolved"})
+
+
+def test_multilingual_desk_translations_are_for_staff_only():
+    lead, nor = client("lead@opsdesk.demo"), client("help@northwind.demo")
+    t = next(i for i in lead.get("/api/tickets", params={"view": "all", "tboh": "6610808"}).json()["items"])
+    d = lead.get(f"/api/tickets/{t['id']}").json()
+    assert d["language"] == "es" and d["translation"]["title"].startswith("The hotel is charging us")
+    assert any(c["translation_status"] == "sent" and c["translation"] for c in d["comments"])  # Clara's English kept
+    seen = nor.get(f"/api/tickets/{t['id']}").json()
+    assert seen["translation"] is None and all(c["translation"] is None for c in seen["comments"])
+
+    # Without an AI provider the desk says translation is off instead of failing silently.
+    r = lead.post("/api/translate", json={"text": "We have it in writing.", "target": "es"})
+    assert r.status_code in (200, 503)
+    assert nor.post("/api/translate", json={"text": "x", "target": "es"}).status_code == 403
+
+    # A reply the agent previewed in Spanish: the agency reads Spanish, the English stays beside it.
+    sent = lead.post(f"/api/tickets/{t['id']}/comments", json={
+        "body": "Os lo enviamos por escrito ahora mismo.", "original": "We are sending it in writing right now.", "language": "es",
+    }).json()
+    mine = sent["comments"][-1]
+    assert mine["language"] == "es" and mine["translation"] == "We are sending it in writing right now."
+    assert nor.get(f"/api/tickets/{t['id']}").json()["comments"][-1]["body"] == "Os lo enviamos por escrito ahora mismo."
+
+
+def test_a_hindi_ticket_goes_to_a_hindi_speaker():
+    glo = client("desk@globetrek.demo")
+    t = glo.post("/api/tickets", json={
+        "title": "होटल ने हमारी बुकिंग की पुष्टि नहीं की",
+        "description": "मेहमान परसों पहुँच रहे हैं और होटल के पास हमारी बुकिंग नहीं है। कृपया जल्दी पुष्टि करें।",
+        "priority": "P3",
+    }).json()
+    d = read_ticket(client("lead@opsdesk.demo"), t["id"])
+    assert d["language"] == "hi"
+    assert "speaks Hindi" in (d["routing_reason"] or "")
+    assert d["assignee_name"].startswith(("Rohan", "Aisha"))  # the agents who speak Hindi
+
+
+def test_lead_sets_team_languages():
+    lead = client("lead@opsdesk.demo")
+    clara = next(a for a in lead.get("/api/agents").json() if a["name"].startswith("Clara"))
+    assert "fr" in clara["languages"]
+    try:
+        r = lead.patch(f"/api/agents/{clara['id']}", json={"languages": ["en", "de", "fr", "es"]}).json()
+        assert r["languages"] == ["en", "de", "fr", "es"] and r["available"] == clara["available"]
+        assert lead.patch(f"/api/agents/{clara['id']}", json={"languages": ["xx"]}).status_code == 422
+        assert client("agent11@opsdesk.demo").patch(f"/api/agents/{clara['id']}", json={"languages": ["en"]}).status_code == 403
+    finally:
+        lead.patch(f"/api/agents/{clara['id']}", json={"languages": clara["languages"]})

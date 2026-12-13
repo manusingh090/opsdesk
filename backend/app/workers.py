@@ -25,7 +25,7 @@ import asyncio
 import logging
 from collections.abc import Callable
 
-from app.ai import similar, ticket_reading
+from app.ai import similar, ticket_reading, translate
 from app.config import Settings
 from app.mail import intake, outbox
 from app.mail.imap_poller import ImapPoller
@@ -64,6 +64,11 @@ def sla_job() -> str | None:
     done = [f"auto-escalated {n} ticket(s)"] if n else []
     done += [f"alerted {risky} owner(s) of at-risk tickets"] if risky else []
     return "; ".join(done) or None
+
+
+def translation_job() -> str | None:
+    n = translate.sweep()
+    return f"translated {n} ticket(s) or repl(ies)" if n else None
 
 
 def proactive_job() -> str | None:
@@ -113,6 +118,7 @@ def start(stop: asyncio.Event, settings: Settings) -> list[asyncio.Task[None]]:
         asyncio.create_task(every(stop, REMINDER_SECONDS, "Reminders", reminder_job)),
         asyncio.create_task(every(stop, READING_SWEEP_SECONDS, "Embeddings", embedding_job)),
         asyncio.create_task(every(stop, PROACTIVE_SECONDS, "Proactive watch", proactive_job)),
+        asyncio.create_task(every(stop, READING_SWEEP_SECONDS, "Translation", translation_job)),
     ]
     if settings.mail_send_mode != "off":
         log.info("Outbox sending in %s mode%s", settings.mail_send_mode,

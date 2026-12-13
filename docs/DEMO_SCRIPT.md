@@ -84,6 +84,16 @@ Reseed (or set Priya back to available) before running Journey A again.
 3. **Share status with the traveller** and open the link in a private window: the same stages, no sign-in, no amount or supplier.
 4. As the lead, **Booking tracker** shows lookups, tickets avoided and traveller views. In **Booking feed** a refund move posts to any open ticket on that booking, and a refund a day late opens a proactive case.
 
+## Multilingual desk (Problem 2: routing), about 45 seconds, after Journey B
+
+**Say:** "TBO's agencies write in their own languages. Today a Spanish email waits for whoever reads Spanish."
+
+1. As the lead, open Northwind's ticket on TBOH 6610808 (*Spanish* chip). The request and every reply show the English under the original. Clara doesn't speak Spanish, so the routing reason says *No Spanish speaker on shift; machine translation helps*. Her reply went out in Spanish, with her English kept beside it.
+2. Sign in as `desk@globetrek.demo` and raise a ticket in Hindi (for example *होटल ने हमारी बुकिंग की पुष्टि नहीं की*). It goes to Rohan, and the reason starts with *speaks Hindi*.
+3. **Team** shows each agent's languages; the lead can edit them. **Automations** has the *Machine translation* switch.
+
+With an AI provider configured (`OPSDESK_LLM_API_KEY` and `OPSDESK_LLM_MODEL`), new tickets and replies are translated within seconds. On an agency ticket, **Reply in Spanish** previews the reply before sending. Without one, the button explains that translation is off.
+
 ## Disruption mode (Problem 4 at scale), about 60 seconds, after Journey D
 
 **Say:** "One hotel overbooks and three agencies write in within hours. Today three agents chase the same hotel and three agencies wait."

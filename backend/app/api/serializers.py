@@ -163,6 +163,8 @@ def detail(db: Session, p: Principal, t: Ticket, now: datetime) -> TicketDetail:
     out = TicketDetail(
         **base,
         description=t.description,
+        language=t.language,
+        translation=t.translation if p.is_staff else None,
         hotel_name=t.hotel_name,
         supplier_name=t.supplier_name,
         lcd=t.lcd,
@@ -182,6 +184,10 @@ def detail(db: Session, p: Principal, t: Ticket, now: datetime) -> TicketDetail:
             CommentOut(
                 id=c.id, at=c.created_at, author_label=c.author_label, visibility=c.visibility, body=c.body,
                 mentions=list(c.mentions or []) if c.visibility == "internal" else [],
+                language=c.language,
+                translation=c.translation if p.is_staff else None,
+                translation_language=c.translation_language if p.is_staff else None,
+                translation_status=c.translation_status if p.is_staff else None,
             )
             for c in comments
         ],

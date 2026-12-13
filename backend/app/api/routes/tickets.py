@@ -361,6 +361,7 @@ def add_comment(
         return _detail(db, p, t.id)
     visibility = body.visibility if p.is_staff else "external"
     mentioned = _mentioned_staff(db, body, visibility)
+    sent_translated = p.is_staff and bool(body.original and body.original.strip() and body.language)
     comment = Comment(
         agency_id=t.agency_id,
         ticket_id=t.id,
@@ -371,6 +372,9 @@ def add_comment(
         created_at=utcnow(),
         mentions=[u.id for u in mentioned],
     )
+    if sent_translated:  # the agency reads its language; the agent's English stays beside it
+        comment.language, comment.translation = body.language, body.original.strip()
+        comment.translation_language, comment.translation_status = "en", "sent"
     db.add(comment)
     db.flush()
     idempotency.bind(db, comment.id)

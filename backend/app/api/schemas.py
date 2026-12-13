@@ -94,6 +94,10 @@ class DeescalateIn(BaseModel):
 class CommentIn(BaseModel):
     body: str = Field(min_length=1, max_length=5000)
     visibility: Literal["external", "internal"] = "external"
+    # A reply the agent wrote in English and sends translated: ``body`` is what the agency
+    # reads (in ``language``), ``original`` the agent's English, kept beside it.
+    original: str | None = Field(None, max_length=5000)
+    language: str | None = Field(None, pattern=r"^[a-z]{2}$")
     # Staff picked with @ in an internal note; each must be named as "@<name>" in the body.
     mentions: list[int] = Field(default_factory=list, max_length=10)
 
@@ -115,7 +119,8 @@ class IntentSuggestIn(BaseModel):
 
 
 class AgentPatch(BaseModel):
-    available: bool
+    available: bool | None = None
+    languages: list[str] | None = Field(None, max_length=12)  # lead only
 
 
 # ---- side conversations ----
@@ -227,6 +232,10 @@ class CommentOut(BaseModel):
     body: str
     mentions: list[int] = []  # internal notes only
     email: EmailDeliveryOut | None = None
+    language: str | None = None
+    translation: str | None = None  # inbound: English for the agent; outbound: the agent's English
+    translation_language: str | None = None
+    translation_status: str | None = None
 
 
 class ParticipantOut(BaseModel):
@@ -257,6 +266,8 @@ class ThreadOut(BaseModel):
 
 
 class TicketDetail(TicketSummary):
+    language: str | None = None
+    translation: dict | None = None  # staff only: English title and description
     incident: dict | None = None  # the wider disruption this ticket is part of, if any
     description: str
     hotel_name: str | None
@@ -296,3 +307,4 @@ class AgentOut(BaseModel):
     available: bool
     on_shift: bool
     shift: str
+    languages: list[str] = ["en"]

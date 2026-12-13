@@ -70,7 +70,21 @@ export interface TicketDetail extends TicketSummary {
   related: LinkedTicket[]; // confirmed as the same kind of issue on another booking
   suggested_links: { link_id: number; ticket: LinkedTicket; reason: string }[];
   timeline: { id: number; at: string; kind: string; summary: string; actor_label: string; public: boolean }[];
-  comments: { id: number; at: string; author_label: string; visibility: "external" | "internal"; body: string; mentions?: number[]; email?: EmailDelivery | null }[];
+  comments: {
+    id: number;
+    at: string;
+    author_label: string;
+    visibility: "external" | "internal";
+    body: string;
+    mentions?: number[];
+    email?: EmailDelivery | null;
+    language?: string | null;
+    translation?: string | null; // staff: inbound English, or the agent's English for a reply sent translated
+    translation_language?: string | null;
+    translation_status?: "done" | "failed" | "sent" | null;
+  }[];
+  language?: string | null;
+  translation?: { status: string; title?: string; description?: string } | null;
   allowed_transitions: string[];
   can_escalate: boolean;
   can_deescalate: boolean;
@@ -152,6 +166,7 @@ export interface Meta {
   regions: { code: string; label: string }[];
   sla: { at_risk_elapsed: number; at_risk_remaining_seconds: number };
   demo_mode: boolean;
+  languages: { code: string; label: string }[];
 }
 
 export interface Booking {
@@ -176,6 +191,7 @@ export interface Agent {
   available: boolean;
   on_shift: boolean;
   shift: string;
+  languages: string[];
 }
 
 export interface InsightTheme {

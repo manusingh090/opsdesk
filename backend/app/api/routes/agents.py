@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.ai.language import LANGUAGES
 from app.api.schemas import AgentOut, AgentPatch
 from app.auth import Principal, get_db, require_staff
 from app.db.models import ACTIVE_STATUSES, Ticket, User
@@ -19,12 +20,13 @@ router = APIRouter(prefix="/api", tags=["agents"])
 def _agent_out(u: User, load: int, now: datetime) -> AgentOut:
     snap = routing.AgentSnapshot(
         u.id, u.name, tuple(u.regions), tuple(u.priority_skills), u.capacity, load,
-        u.shift_start_hour, u.shift_end_hour, u.available,
+        u.shift_start_hour, u.shift_end_hour, u.available, tuple(u.languages or ("en",)),
     )
     return AgentOut(
         id=u.id, name=u.name, role=u.role, regions=list(u.regions), priority_skills=list(u.priority_skills),
         capacity=u.capacity, load=load, available=u.available, on_shift=snap.on_shift(now),
         shift=f"{u.shift_start_hour:02d}:00–{u.shift_end_hour:02d}:00 UTC",
+        languages=list(u.languages or ["en"]),
     )
 
 
@@ -64,7 +66,15 @@ def set_availability(
     u = db.get(User, user_id)
     if u is None or u.role not in ("agent", "em"):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Agent not found")
-    u.available = body.available
+    if body.languages is not None:
+        if p.role != "lead":
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Only a lead can change languages")
+        unknown = [c for c in body.languages if c not in LANGUAGES]
+        if unknown:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"Unknown language: {', '.join(unknown)}")
+        u.languages = list(dict.fromkeys(body.languages)) or ["en"]
+    if body.available is not None:
+        u.available = body.available
     db.commit()
     load = db.scalar(
         select(func.count()).where(Ticket.assignee_id == u.id, Ticket.status.in_(ACTIVE_STATUSES))
