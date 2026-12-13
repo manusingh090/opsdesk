@@ -42,7 +42,7 @@ from sqlalchemy.orm import Session
 from app.ai.intent_data import INTENTS, THEMES
 from app.auth import hash_password
 from app.config import get_settings
-from app.db.history import generate_history
+from app.db.history import SURVEYS_SQL, generate_history
 from app.db.models import (
     Agency,
     Booking,
@@ -53,6 +53,7 @@ from app.db.models import (
     RoutingConfig,
     Ticket,
     User,
+    Survey,
 )
 from app.db.session import admin_session, utcnow
 from app.db.setup import setup_database
@@ -291,6 +292,12 @@ def seed(db: Session, now: datetime | None = None, history: int = 0) -> None:
     )
     db.flush()
     linkage.add_link(db, t1, t2, "tboh", "auto", "Same TBOH 4471882")
+    # Skyline rated the early resolution: the low score is why Journey A's follow-up exists.
+    db.add(Survey(
+        ticket_id=t1.id, agency_id=sky.id, assignee_id=a07.id, csat=2, effort=2, solved=True, via="portal",
+        comment="We were told 2 working days. It is day 4, nothing has arrived, and we have had to chase twice.",
+        created_at=now - 4 * D + 3 * H, answered_at=now - 1 * D,
+    ))
     add_event(db, t2, "linked", f"Auto-linked to #{t1.id}: same TBOH 4471882", at=now - 6 * H)
     # The tracker shows why the agency came back: approved, but two days past the date given.
     b_a.refund_status, b_a.refund_amount, b_a.refund_eta = "approved", b_a.amount, now - 2 * D
@@ -490,6 +497,8 @@ def seed(db: Session, now: datetime | None = None, history: int = 0) -> None:
             suppliers=list(SUPPLIERS),
             tier_factor={a.id: tiers.factor(a.tier) for a in agencies.values()},
         )
+        for stmt in SURVEYS_SQL.strip().split(";\n"):
+            db.execute(text(stmt))
     db.commit()
     log.info(
         "seeded %d agencies, %d staff, the six demo tickets and %d history tickets", len(agencies), len(staff), history
@@ -510,7 +519,7 @@ def reset() -> None:
     with admin_session() as db:
         db.execute(
             text(
-                "TRUNCATE webhook_receipts, webhook_deliveries, webhook_subscriptions, api_keys, tracker_lookups, incident_updates, incidents, proactive_signals, inbound_emails, automation_changes, automations, idempotency_keys, pilot_settings, routing_config, backlog_items, contacts, side_thread_messages, side_thread_participants, side_threads, comments, "
+                "TRUNCATE surveys, webhook_receipts, webhook_deliveries, webhook_subscriptions, api_keys, tracker_lookups, incident_updates, incidents, proactive_signals, inbound_emails, automation_changes, automations, idempotency_keys, pilot_settings, routing_config, backlog_items, contacts, side_thread_messages, side_thread_participants, side_threads, comments, "
                 "timeline_events, ticket_links, tickets, bookings, users, agencies RESTART IDENTITY CASCADE"
             )
         )

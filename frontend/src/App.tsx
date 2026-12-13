@@ -12,6 +12,8 @@ import DeveloperPage from "./pages/DeveloperPage";
 import DisruptionsPage from "./pages/DisruptionsPage";
 import PublicTrackPage from "./pages/PublicTrackPage";
 import SupplierPortalPage from "./pages/SupplierPortalPage";
+import PublicSurveyPage from "./pages/PublicSurveyPage";
+import SatisfactionPage from "./pages/SatisfactionPage";
 import TrackPage from "./pages/TrackPage";
 import SuppliersPage from "./pages/SuppliersPage";
 import BookingFeedPage from "./pages/BookingFeedPage";
@@ -38,12 +40,13 @@ const HOME: Record<Role, string> = {
 function AppRoutes() {
   const { user, ready } = useAuth();
   const location = useLocation();
-  if (location.pathname.startsWith("/t/") || location.pathname.startsWith("/s/")) {
+  if (["/t/", "/s/", "/r/"].some((p) => location.pathname.startsWith(p))) {
     // Magic links: a traveller's status page, or a supplier answering TBO. No sign-in.
     return (
       <Routes>
         <Route path="/t/:token" element={<PublicTrackPage />} />
         <Route path="/s/:token" element={<SupplierPortalPage />} />
+        <Route path="/r/:token" element={<PublicSurveyPage />} />
       </Routes>
     );
   }
@@ -77,6 +80,7 @@ function AppRoutes() {
         <Route path="/track" element={<TrackPage />} />
         <Route path="/accounts" element={<AccountsPage />} />
         <Route path="/developers" element={<DeveloperPage />} />
+        <Route path="/satisfaction" element={<SatisfactionPage />} />
         <Route path="/inbox" element={<InboxPage />} />
         <Route path="/templates" element={<TemplatesPage />} />
         <Route path="*" element={<Navigate to={HOME[user.role]} replace />} />

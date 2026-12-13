@@ -24,6 +24,8 @@ class Settings(BaseSettings):
 
     jwt_secret: str = Field(min_length=32)
     jwt_ttl_minutes: int = 720
+    # Where people reach OpsDesk in a browser (links in emails, e.g. the satisfaction survey).
+    public_base_url: str = "http://localhost:8080"
 
     # Demo-only helpers: the demo-account list on the login page and the Inbox test-email sender.
     # Off unless switched on, so a deployed instance never exposes them by accident.

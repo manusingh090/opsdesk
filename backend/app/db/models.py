@@ -492,7 +492,9 @@ class LlmCall(Base):
     latency_ms: Mapped[int] = mapped_column(Integer, default=0)
 
 
-ALERT_KINDS = ("assigned", "agency_reply", "sla_at_risk", "sla_breached", "escalated", "mention", "reminder", "supplier_reply")
+ALERT_KINDS = (
+    "assigned", "agency_reply", "sla_at_risk", "sla_breached", "escalated", "mention", "reminder", "supplier_reply", "low_csat",
+)
 
 
 class Notification(Base):
@@ -505,7 +507,7 @@ class Notification(Base):
     __tablename__ = "notifications"
     __table_args__ = (
         CheckConstraint(
-            "kind in ('assigned','agency_reply','sla_at_risk','sla_breached','escalated','mention','reminder','supplier_reply')",
+            "kind in ('assigned','agency_reply','sla_at_risk','sla_breached','escalated','mention','reminder','supplier_reply','low_csat')",
             name="notifications_kind_ck",
         ),
         UniqueConstraint("user_id", "dedupe_key", name="notifications_user_dedupe_uq"),
@@ -685,6 +687,30 @@ class WebhookReceipt(Base):
     body: Mapped[dict] = mapped_column(JSONB)
     signature_ok: Mapped[bool] = mapped_column()
     received_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+
+
+
+class Survey(Base):
+    """Satisfaction (1-5), effort (1-5) and "is it solved?" for one resolved ticket."""
+
+    __tablename__ = "surveys"
+    __table_args__ = (
+        UniqueConstraint("ticket_id", name="surveys_ticket_uq"),
+        CheckConstraint("csat between 1 and 5 and effort between 1 and 5", name="surveys_scores_ck"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ticket_id: Mapped[int] = mapped_column(ForeignKey("tickets.id", ondelete="CASCADE"))
+    agency_id: Mapped[int] = mapped_column(ForeignKey("agencies.id"), index=True)
+    assignee_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)  # who resolved it
+    csat: Mapped[int | None] = mapped_column(Integer)
+    effort: Mapped[int | None] = mapped_column(Integer)
+    solved: Mapped[bool | None] = mapped_column()
+    comment: Mapped[str | None] = mapped_column(Text)
+    via: Mapped[str | None] = mapped_column(String(10))  # portal | link
+    created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+    asked_at: Mapped[datetime | None] = mapped_column(TS)  # emailed a link
+    answered_at: Mapped[datetime | None] = mapped_column(TS, index=True)
 
 
 @event.listens_for(Ticket, "before_insert")

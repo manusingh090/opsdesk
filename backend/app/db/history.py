@@ -86,6 +86,32 @@ def _pg_text_array(values: list[str]) -> str:
     return "{" + inner + "}"
 
 
+# Satisfaction for about 38% of resolved history tickets: lower when the SLA was missed,
+# effort harder for refunds and supplier no-shows. Deterministic (setseed).
+SURVEYS_SQL = """
+SELECT setseed(0.42);
+INSERT INTO surveys (ticket_id, agency_id, assignee_id, csat, effort, solved, via, created_at, answered_at)
+SELECT id, agency_id, assignee_id,
+       CASE WHEN met THEN (CASE WHEN r1 < 0.62 THEN 5 WHEN r1 < 0.88 THEN 4 WHEN r1 < 0.96 THEN 3 ELSE 2 END)
+            ELSE (CASE WHEN r1 < 0.2 THEN 5 WHEN r1 < 0.45 THEN 4 WHEN r1 < 0.7 THEN 3 WHEN r1 < 0.88 THEN 2 ELSE 1 END) END,
+       GREATEST(1, (CASE WHEN r2 < 0.5 THEN 5 WHEN r2 < 0.8 THEN 4 WHEN r2 < 0.93 THEN 3 ELSE 2 END)
+                   - (NOT met)::int - (intent IN ('refund_delay', 'supplier_no_show'))::int),
+       r3 > (CASE WHEN met THEN 0.04 ELSE 0.12 END),
+       CASE WHEN r3 < 0.5 THEN 'portal' ELSE 'link' END,
+       resolved_at,
+       GREATEST(resolved_at + interval '1 minute', LEAST(resolved_at + r2 * interval '20 hours', now() - (r2 + r3) * interval '3 hours'))
+FROM (
+    SELECT t.id, t.agency_id, t.assignee_id, t.intent, t.resolved_at, t.resolved_at <= t.sla_due_at AS met,
+           random() AS pick, random() AS r1, random() AS r2, random() AS r3
+    FROM tickets t
+    WHERE t.status IN ('resolved', 'closed') AND t.resolved_at IS NOT NULL AND t.sla_due_at IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM surveys s WHERE s.ticket_id = t.id)
+    ORDER BY t.id
+) x
+WHERE pick < 0.38
+"""
+
+
 def generate_history(
     raw_conn,  # noqa: ANN001  psycopg Connection
     n: int,

@@ -34,6 +34,11 @@ Wait 30 seconds after reseeding so the SLA monitor has auto-escalated the breach
    - **Linked case:** the two earlier tickets on the same TBOH, linked automatically, with no third-party app. A case stays on one booking: tickets about other bookings are never pulled in.
    - **Timeline** (folded by default, click **Show**): classified, auto-linked, SLA set, routed, all internal and timestamped.
 
+### Journey A extra: the agency said so, about 30 seconds
+
+1. Open Journey A's first, resolved ticket. Skyline rated it **Poor (2/5), effort hard**: *"We were told 2 working days. It is day 4…"*. That low score alerted Aisha, and today the agency could have answered **Not solved**, which reopens the ticket instead of starting a new one.
+2. As the lead, open **Satisfaction**: CSAT, effort and not-solved rate by agent and by theme. Refund delay is the hardest theme for agencies, and every low score is listed with its comment.
+
 ## Journey B: routing by region, priority and availability (Problem 2), about 75 seconds
 
 **Say:** "Today routing is hardcoded FIFO/LIFO triggers. Here every ticket goes to the best eligible agent, and the reason is on screen."

@@ -53,6 +53,7 @@ export interface LinkedTicket {
 }
 
 export interface TicketDetail extends TicketSummary {
+  survey?: import("../components/Survey").SurveyState | null;
   incident?: { id: number; title: string; status: string; owner: string | null } | null;
   description: string;
   hotel_name: string | null;
@@ -410,7 +411,7 @@ export interface Triage {
   classifier_confidence: number | null;
 }
 
-export type AlertKind = "assigned" | "agency_reply" | "sla_at_risk" | "sla_breached" | "escalated" | "mention" | "reminder" | "supplier_reply";
+export type AlertKind = "assigned" | "agency_reply" | "sla_at_risk" | "sla_breached" | "escalated" | "mention" | "reminder" | "supplier_reply" | "low_csat";
 
 export interface AlertItem {
   id: number;

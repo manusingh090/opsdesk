@@ -15,6 +15,7 @@ const KIND_LABEL: Record<AlertKind, string> = {
   mention: "Mentioned you",
   reminder: "Reminder",
   supplier_reply: "Supplier answered",
+  low_csat: "Low satisfaction",
 };
 const URGENT = new Set<AlertKind>(["sla_at_risk", "sla_breached", "escalated"]);
 

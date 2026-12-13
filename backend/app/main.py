@@ -23,6 +23,7 @@ from app.api.routes import (
     incidents,
     partner,
     supplier_portal,
+    surveys,
     tracker,
     proactive,
     suppliers,
@@ -99,6 +100,7 @@ app.include_router(incidents.router)
 app.include_router(accounts.router)
 app.include_router(partner.router)
 app.include_router(supplier_portal.router)
+app.include_router(surveys.router)
 app.include_router(tracker.router)
 
 

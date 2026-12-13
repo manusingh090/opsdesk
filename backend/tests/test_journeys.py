@@ -964,3 +964,31 @@ def test_supplier_portal_magic_link_confirms_the_booking():
         assert httpx.get(url).status_code == 404  # withdrawn
     finally:
         lead.post("/api/booking-feed/4472610", json={"status": "on request"})
+
+
+def test_satisfaction_survey_reopens_when_not_solved():
+    lead, lot = client("lead@opsdesk.demo"), client("team@lotus.demo")
+    t = lot.post("/api/tickets", json={"title": "Breakfast missing from voucher", "description": "The voucher for our guest does not show breakfast, but the booking includes it.", "priority": "P3"}).json()
+    read_ticket(lead, t["id"])
+    assert lot.post(f"/api/tickets/{t['id']}/survey", json={"csat": 5, "effort": 5}).status_code == 409  # not resolved yet
+    lead.patch(f"/api/tickets/{t['id']}", json={"status": "resolved"})
+    assert lot.get(f"/api/tickets/{t['id']}").json()["survey"] == {"state": "due"}
+    assert lead.post(f"/api/tickets/{t['id']}/survey", json={"csat": 5, "effort": 5}).status_code == 403  # agencies rate, not staff
+
+    r = lot.post(f"/api/tickets/{t['id']}/survey", json={"csat": 2, "effort": 1, "solved": False, "comment": "The voucher still has no breakfast."}).json()
+    assert r["status"] == "open" and r["survey"]["state"] == "answered"  # not solved: reopened
+    d = lead.get(f"/api/tickets/{t['id']}").json()
+    assert d["survey"]["csat"] == 2 and any(e["kind"] == "survey" for e in d["timeline"])
+
+    rep = lead.get("/api/satisfaction").json()
+    assert rep["total"]["answered"] >= 1 and any(x["ticket_id"] == t["id"] for x in rep["low"])
+    assert client("agent03@opsdesk.demo").get("/api/satisfaction").status_code == 403
+    assert httpx.get(f"{API}/api/public/survey/{t['id']}.9999999999.forged").status_code == 404
+
+
+def test_journey_a_low_score_is_on_the_resolved_ticket():
+    lead = client("lead@opsdesk.demo")
+    items = lead.get("/api/tickets", params={"view": "all", "tboh": "4471882"}).json()["items"]
+    first = min(items, key=lambda i: i["id"])
+    s = lead.get(f"/api/tickets/{first['id']}").json()["survey"]
+    assert s["state"] == "answered" and s["csat"] == 2 and "day 4" in s["comment"]

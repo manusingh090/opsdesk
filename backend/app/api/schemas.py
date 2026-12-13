@@ -270,6 +270,7 @@ class ThreadOut(BaseModel):
 
 
 class TicketDetail(TicketSummary):
+    survey: dict | None = None  # due once resolved; the agency's answer after
     language: str | None = None
     translation: dict | None = None  # staff only: English title and description
     incident: dict | None = None  # the wider disruption this ticket is part of, if any

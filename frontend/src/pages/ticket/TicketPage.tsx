@@ -1,4 +1,5 @@
 import { useContext, useState } from "react";
+import { SurveyForm, SurveyResult } from "../../components/Survey";
 import { Translated, isForeign, languageName } from "../../components/Language";
 import { Link, useOutletContext, useParams } from "react-router-dom";
 import { api, useApi } from "../../api/client";
@@ -81,6 +82,29 @@ function TicketBody({ id }: { id: number }) {
 
         <div className="ticket-grid">
           <section className="col-main">
+            {t.survey?.state === "due" && !staff && (
+              <div className="card survey-card">
+                <div className="card-head">
+                  <h3>This ticket is resolved. How did we do?</h3>
+                </div>
+                <SurveyForm
+                  onSubmit={async (a) => {
+                    try {
+                      await api(`/tickets/${t.id}/survey`, { method: "POST", body: a });
+                      ticket.reload();
+                      return null;
+                    } catch (e) {
+                      return e instanceof Error ? e.message : String(e);
+                    }
+                  }}
+                />
+              </div>
+            )}
+            {t.survey?.state === "answered" && (
+              <div className="card">
+                <SurveyResult s={t.survey} who={staff ? "Agency's rating:" : "Your rating:"} />
+              </div>
+            )}
             <div className="card">
               <div className="card-head">
                 <h3>Request</h3>
