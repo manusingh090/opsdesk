@@ -20,6 +20,7 @@ from app.api.routes import (
     routing,
     side_threads,
     stats,
+    templates,
     tickets,
 )
 from app.config import get_settings
@@ -72,6 +73,7 @@ app.include_router(live.router)
 app.include_router(pilot.router)
 app.include_router(automations.router)
 app.include_router(inbox.router)
+app.include_router(templates.router)
 
 
 @app.get("/api/health")

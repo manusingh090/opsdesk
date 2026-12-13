@@ -49,7 +49,7 @@ from app.db.models import (
 )
 from app.db.session import admin_session, utcnow
 from app.db.setup import setup_database
-from app.tickets import linkage, side_threads, sla
+from app.tickets import linkage, side_threads, sla, templates
 from app.tickets.routing import DEFAULT_WEIGHTS
 from app.tickets.timeline import add_event
 
@@ -375,6 +375,8 @@ def seed(db: Session, now: datetime | None = None, history: int = 0) -> None:
 
 def seed_if_empty(history: int | None = None) -> bool:
     with admin_session() as db:
+        if templates.ensure_starters(db):  # also on databases seeded before templates existed
+            db.commit()
         if db.scalar(select(func.count(Agency.id))):
             return False
         seed(db, history=get_settings().seed_history_tickets if history is None else history)

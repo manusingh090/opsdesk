@@ -1,0 +1,116 @@
+"""Reply templates: everyone on staff can use them; ops leads and EMs manage them."""
+
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel, Field, field_validator
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.ai.intent_data import INTENTS
+from app.auth import Principal, get_db, require_roles, require_staff
+from app.db.models import ReplyTemplate, Ticket
+from app.db.session import utcnow
+from app.tickets import templates
+
+router = APIRouter(prefix="/api", tags=["templates"])
+Channel = Literal["agency", "supplier"]
+
+
+class TemplateIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    body: str = Field(min_length=1, max_length=5000)
+    intent: str | None = None
+    channel: Channel = "agency"
+
+    @field_validator("name", "body")
+    @classmethod
+    def _strip(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("must not be blank")
+        return v
+
+    @field_validator("intent")
+    @classmethod
+    def _known_intent(cls, v: str | None) -> str | None:
+        if v is not None and v not in INTENTS:
+            raise ValueError("unknown intent")
+        return v
+
+
+class TemplatePatch(BaseModel):
+    name: str | None = Field(None, min_length=1, max_length=80)
+    body: str | None = Field(None, min_length=1, max_length=5000)
+    intent: str | None = None
+    channel: Channel | None = None
+    active: bool | None = None
+
+    @field_validator("name", "body")
+    @classmethod
+    def _strip(cls, v: str | None) -> str | None:
+        if v is None:
+            return v
+        v = v.strip()
+        if not v:
+            raise ValueError("must not be blank")
+        return v
+
+    @field_validator("intent")
+    @classmethod
+    def _known_intent(cls, v: str | None) -> str | None:
+        if v is not None and v not in INTENTS:
+            raise ValueError("unknown intent")
+        return v
+
+
+def _out(r: ReplyTemplate) -> dict:
+    return {
+        "id": r.id, "name": r.name, "body": r.body, "intent": r.intent, "channel": r.channel,
+        "active": r.active, "updated_by_label": r.updated_by_label, "updated_at": r.updated_at,
+    }
+
+
+@router.get("/templates")
+def list_templates(_: Principal = Depends(require_staff), db: Session = Depends(get_db)) -> dict:
+    rows = db.scalars(select(ReplyTemplate).order_by(ReplyTemplate.channel, ReplyTemplate.name)).all()
+    return {"templates": [_out(r) for r in rows], "fields": templates.FIELDS}
+
+
+@router.post("/templates", status_code=status.HTTP_201_CREATED)
+def create_template(body: TemplateIn, p: Principal = Depends(require_roles("em", "lead")), db: Session = Depends(get_db)) -> dict:
+    r = ReplyTemplate(**body.model_dump(), active=True, updated_by_label=p.name, updated_at=utcnow())
+    db.add(r)
+    db.commit()
+    return _out(r)
+
+
+@router.patch("/templates/{template_id}")
+def update_template(
+    template_id: int, body: TemplatePatch, p: Principal = Depends(require_roles("em", "lead")), db: Session = Depends(get_db)
+) -> dict:
+    r = db.get(ReplyTemplate, template_id)
+    if r is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Template not found")
+    changes = body.model_dump(exclude_unset=True)
+    for key in ("name", "body", "channel", "active"):
+        if changes.get(key) is None:
+            changes.pop(key, None)  # these can't be cleared; intent can (None = for every issue)
+    for key, value in changes.items():
+        setattr(r, key, value)
+    r.updated_by_label, r.updated_at = p.name, utcnow()
+    db.commit()
+    return _out(r)
+
+
+@router.get("/tickets/{ticket_id}/templates")
+def ticket_templates(
+    ticket_id: int,
+    channel: Channel = Query("agency"),
+    p: Principal = Depends(require_staff),
+    db: Session = Depends(get_db),
+) -> dict:
+    t = db.get(Ticket, ticket_id)
+    if t is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Ticket not found")
+    return {"templates": templates.for_ticket(db, t, channel, p.name)}

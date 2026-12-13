@@ -509,6 +509,43 @@ the database.
 - Warn when a recipient's domain is not a known supplier, hotel or TBO domain,
   or require a lead's approval.
 
+### Reply templates
+
+**What it does.** Saved replies an agent inserts into the agency reply box or a
+supplier side thread, with the ticket's details already filled in. The agent
+edits and sends as usual; nothing is sent on its own.
+
+**How it works.** `backend/app/tickets/templates.py` and
+`api/routes/templates.py`:
+
+- **Table `reply_templates`:** name, body, optional intent, channel (`agency`
+  or `supplier`) and active. Staff only (row-level security). Starter
+  templates are added by `seed_if_empty` whenever the table is empty, so an
+  older database gets them too.
+- **Filling** happens on the server (`GET /api/tickets/{id}/templates`), in one
+  pass, so a value that itself contains `{agent}` is never filled again. Known
+  fields: agency, ticket, tboh, hotel, supplier, check_in, lcd, agent and
+  requester. Dates use the hotel's time zone when it is valid, else UTC.
+  Display labels lose their trailing note ("Aisha Khan (Agent 07)" becomes
+  "Aisha Khan"). A known field the ticket has no value for becomes
+  `[field]`; the reply box lists those as "Fill in before sending". An unknown
+  `{word}` is left as typed.
+- **Order:** templates whose intent matches the ticket are marked
+  "Suggested" and listed first, then the rest by name. It is a plain match;
+  the AI does not choose.
+- **Managing:** every staff member can list templates; only ops leads and EMs
+  can create, edit, retire or restore them (`POST` and `PATCH
+  /api/templates`). Retired templates are not offered.
+
+**Weak spots.**
+
+- **No history** (read). An edit overwrites the text; only who changed it last
+  and when are kept.
+- **Plain match on intent** (read). A ticket with no intent, or the wrong one,
+  gets no suggestion or a poor one.
+- **The `[field]` hint is advisory** (read). An agent can still send a reply
+  with `[hotel]` left in it.
+
 ---
 
 ## 10. Email intake

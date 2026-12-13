@@ -3,6 +3,7 @@ import { newKey, useApi } from "../../api/client";
 import type { ContactSuggestion, Recipient, RecipientKind, SideThread, TicketDetail } from "../../api/types";
 import { ago } from "../../components/ui";
 import type { Act } from "./shared";
+import TemplatePicker, { stillMissing } from "../../components/TemplatePicker";
 
 const KIND_LABEL: Record<RecipientKind, string> = {
   supplier: "Supplier",
@@ -106,6 +107,7 @@ function RecipientPicker({
 function NewThread({ ticketId, busy, act, onDone }: { ticketId: number; busy: boolean; act: Act; onDone: () => void }) {
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
+  const [missing, setMissing] = useState<string[]>([]);
   const [recipients, setRecipients] = useState<Recipient[]>([]);
   const [key, setKey] = useState(newKey);
   useEffect(() => setKey(newKey()), [subject, body, recipients]);
@@ -127,7 +129,9 @@ function NewThread({ ticketId, busy, act, onDone }: { ticketId: number; busy: bo
         Message
         <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={3} required />
       </label>
+      <FillHint body={body} missing={missing} />
       <div className="row">
+        <TemplatePicker ticketId={ticketId} channel="supplier" onInsert={(text, miss) => insert(setBody, setMissing, text, miss)} />
         <button className="btn btn-primary" disabled={busy || recipients.length === 0}>
           Send to {recipients.length} recipient{recipients.length === 1 ? "" : "s"}
         </button>
@@ -144,6 +148,7 @@ function Thread({ ticketId, th, busy, act, now }: { ticketId: number; th: SideTh
   const [draft, setDraft] = useState<Recipient[]>([]);
   const [mode, setMode] = useState<"send" | "log">("send");
   const [body, setBody] = useState("");
+  const [missing, setMissing] = useState<string[]>([]);
   const [from, setFrom] = useState<number | "">("");
   const [key, setKey] = useState(newKey);
   useEffect(() => setKey(newKey()), [body, mode, from]);
@@ -167,6 +172,7 @@ function Thread({ ticketId, th, busy, act, now }: { ticketId: number; th: SideTh
         : { body, direction: "inbound", from_participant_id: from === "" ? null : from };
     if (await act(`${base}/messages`, payload, "POST", key)) {
       setBody("");
+      setMissing([]);
       setFrom("");
     }
   };
@@ -247,7 +253,11 @@ function Thread({ ticketId, th, busy, act, now }: { ticketId: number; th: SideTh
           </select>
         )}
         <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={2} required placeholder={mode === "send" ? "Message" : "What did they say?"} />
-        <div>
+        {mode === "send" && <FillHint body={body} missing={missing} />}
+        <div className="row">
+          {mode === "send" && (
+            <TemplatePicker ticketId={ticketId} channel="supplier" onInsert={(text, miss) => insert(setBody, setMissing, text, miss)} />
+          )}
           <button className="btn btn-primary btn-small" disabled={busy || !body.trim() || (mode === "send" && !open)}>
             {mode === "send" ? `Send to ${th.participants.length} recipient${th.participants.length === 1 ? "" : "s"}` : "Log reply"}
           </button>
@@ -259,6 +269,17 @@ function Thread({ ticketId, th, busy, act, now }: { ticketId: number; th: SideTh
 }
 
 /** `bare` drops the card and heading, for use inside the ticket page's Supplier tab. */
+/** Add a template's text to a message box (after a blank line when there is already text). */
+function insert(setBody: (f: (b: string) => string) => void, setMissing: (f: (m: string[]) => string[]) => void, text: string, miss: string[]) {
+  setBody((b) => (b.trim() ? `${b.trimEnd()}\n\n${text}` : text));
+  setMissing((m) => [...new Set([...m, ...miss])]);
+}
+
+function FillHint({ body, missing }: { body: string; missing: string[] }) {
+  const toFill = stillMissing(body, missing);
+  return toFill.length ? <p className="small fill-hint">Fill in before sending: {toFill.map((f) => `[${f}]`).join(", ")}</p> : null;
+}
+
 export default function SideThreads({ t, busy, act, now, bare = false }: { t: TicketDetail; busy: boolean; act: Act; now: number; bare?: boolean }) {
   const [composing, setComposing] = useState(false);
   return (

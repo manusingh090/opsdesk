@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { newKey } from "../../api/client";
 import type { EmailDelivery, TicketDetail } from "../../api/types";
 import { ago } from "../../components/ui";
+import TemplatePicker, { stillMissing } from "../../components/TemplatePicker";
 import type { Act } from "./shared";
 import SideThreads from "./SideThreads";
 
@@ -44,6 +45,7 @@ export default function Threads({ t, staff, busy, act, now }: { t: TicketDetail;
             busy={busy}
             now={now}
             onSend={(body, key) => act("/comments", { body, visibility: tab === "internal" ? "internal" : "external" }, "POST", key)}
+            templatesFor={staff && tab === "agency" ? t.id : null}
           />
         )}
       </div>
@@ -59,6 +61,7 @@ function Messages({
   busy,
   now,
   onSend,
+  templatesFor,
 }: {
   items: TicketDetail["comments"];
   internal: boolean;
@@ -67,8 +70,11 @@ function Messages({
   busy: boolean;
   now: number;
   onSend: (body: string, key: string) => Promise<boolean>;
+  templatesFor: number | null; // ticket id: offer reply templates (staff, agency tab)
 }) {
   const [body, setBody] = useState("");
+  const [missing, setMissing] = useState<string[]>([]);
+  const toFill = stillMissing(body, missing);
   const [key, setKey] = useState(newKey); // one key per draft: retries and double-clicks post once
   useEffect(() => setKey(newKey()), [body]);
 
@@ -76,6 +82,7 @@ function Messages({
     e.preventDefault();
     if (await onSend(body, key)) {
       setBody("");
+      setMissing([]);
       setKey(newKey());
     }
   };
@@ -102,12 +109,27 @@ function Messages({
           <textarea
             value={body}
             onChange={(e) => setBody(e.target.value)}
-            rows={3}
+            rows={Math.min(12, Math.max(3, body.split("\n").length + 1))}
             placeholder={placeholder}
             className={internal ? "internal" : ""}
             required
           />
+          {toFill.length > 0 && (
+            <p className="small fill-hint">
+              Fill in before sending: {toFill.map((f) => `[${f}]`).join(", ")}
+            </p>
+          )}
           <div className="composer-foot">
+            {templatesFor !== null && (
+              <TemplatePicker
+                ticketId={templatesFor}
+                channel="agency"
+                onInsert={(text, miss) => {
+                  setBody((b) => (b.trim() ? `${b.trimEnd()}\n\n${text}` : text));
+                  setMissing((m) => [...new Set([...m, ...miss])]);
+                }}
+              />
+            )}
             <button className={`btn btn-small ${internal ? "btn-amber" : "btn-primary"}`} disabled={busy || !body.trim()}>
               {internal ? "Save note" : "Send reply"}
             </button>

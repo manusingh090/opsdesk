@@ -421,6 +421,22 @@ class OutboundEmail(Base):
     sent_at: Mapped[datetime | None] = mapped_column(TS)
 
 
+class ReplyTemplate(Base):
+    """A saved reply staff insert and edit before sending; {fields} are filled from the ticket."""
+
+    __tablename__ = "reply_templates"
+    __table_args__ = (CheckConstraint("channel in ('agency','supplier')", name="reply_templates_channel_ck"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(80))
+    body: Mapped[str] = mapped_column(Text)
+    intent: Mapped[str | None] = mapped_column(String(40))  # suggested first on tickets with this intent
+    channel: Mapped[str] = mapped_column(String(10), default="agency")  # agency reply | supplier side thread
+    active: Mapped[bool] = mapped_column(default=True)
+    updated_by_label: Mapped[str] = mapped_column(String(200), default="OpsDesk")
+    updated_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+
+
 class LlmCall(Base):
     """One call to the LLM provider: what it was for, what it cost, and whether its answer was used."""
 

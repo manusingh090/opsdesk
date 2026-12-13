@@ -86,6 +86,28 @@ export interface EmailDelivery {
   sent_at: string | null;
 }
 
+/** A reply template filled in for one ticket (GET /tickets/{id}/templates). */
+export interface FilledTemplate {
+  id: number;
+  name: string;
+  intent: string | null;
+  suggested: boolean;
+  text: string;
+  missing: string[];
+}
+
+/** A reply template as stored (GET /templates). */
+export interface ReplyTemplate {
+  id: number;
+  name: string;
+  body: string;
+  intent: string | null;
+  channel: "agency" | "supplier";
+  active: boolean;
+  updated_by_label: string;
+  updated_at: string;
+}
+
 export type RecipientKind = "supplier" | "hotel" | "agency" | "internal";
 
 export interface Recipient {

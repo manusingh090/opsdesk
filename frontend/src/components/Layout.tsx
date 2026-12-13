@@ -37,6 +37,7 @@ const NAV: Record<Role, NavItem[]> = {
     { to: "/export", label: "Data export", icon: "download", section: "admin" },
     { to: "/routing", label: "Routing", icon: "branch", section: "admin" },
     { to: "/automations", label: "Automations", icon: "zap", section: "admin" },
+    { to: "/templates", label: "Templates", icon: "template", section: "admin" },
     { to: "/agents", label: "Team", icon: "users", section: "admin" },
   ],
   lead: [
@@ -50,6 +51,7 @@ const NAV: Record<Role, NavItem[]> = {
     { to: "/export", label: "Data export", icon: "download", section: "admin" },
     { to: "/routing", label: "Routing", icon: "branch", section: "admin" },
     { to: "/automations", label: "Automations", icon: "zap", section: "admin" },
+    { to: "/templates", label: "Templates", icon: "template", section: "admin" },
     { to: "/agents", label: "Team", icon: "users", section: "admin" },
   ],
 };
@@ -86,6 +88,7 @@ function pageTitle(path: string, role: Role, agency: string | null): string {
     "/pilot": "Pilot gate",
     "/routing": "Routing",
     "/automations": "Automations",
+    "/templates": "Reply templates",
     "/agents": "Team",
   };
   return fixed[path] ?? "OpsDesk";

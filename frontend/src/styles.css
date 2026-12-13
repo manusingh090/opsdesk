@@ -276,7 +276,22 @@ table.queue { width: 100%; border-collapse: separate; border-spacing: 0; backgro
 .empty-thread { padding: 10px 0 14px; }
 .composer { border-top: 1px solid var(--line); margin: 6px -16px -16px; padding: 12px 16px; background: #f8fafccc; display: flex; flex-direction: column; gap: 8px; }
 .composer textarea { font-size: 13px; resize: vertical; }
-.composer-foot { display: flex; justify-content: flex-end; }
+.composer-foot { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+.composer-foot .tpl { margin-right: auto; }
+.fill-hint { margin: 6px 0 0; color: #92400e; }
+.composer-foot, .row:has(> .tpl.open) { flex-wrap: wrap; }
+.tpl { display: inline-block; }
+/* Opens in the page flow (not floating): the ticket's cards clip anything that overflows them. */
+.tpl.open { flex-basis: 100%; }
+.tpl-pop { margin-top: 6px; max-height: 300px; overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 4px 14px rgba(15, 23, 42, .08); padding: 8px; }
+.tpl-pop input { width: 100%; box-sizing: border-box; margin-bottom: 6px; }
+.tpl-pop ul { list-style: none; margin: 0; padding: 0; }
+.tpl-pop li button { display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: 8px; padding: 7px 8px; cursor: pointer; color: inherit; font: inherit; }
+.tpl-pop li button:hover, .tpl-pop li button:focus-visible { background: var(--line-2); }
+.tpl-name { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; }
+.tpl-badge { font-size: 11px; font-weight: 600; color: var(--teal-2); background: var(--teal-soft); border: 1px solid var(--teal-line); border-radius: 999px; padding: 0 7px; }
+.tpl-preview { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+.tpl-error { color: var(--red); }
 .side-threads > .card-head { margin-bottom: 4px; }
 .facts { display: grid; grid-template-columns: 82px 1fr; gap: 6px 10px; margin: 12px 0 0; font-size: 13px; }
 .facts dt { color: var(--muted); }
@@ -516,3 +531,12 @@ details.more > summary { cursor: pointer; }
 .inbox-body { font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; max-height: 240px; overflow: auto; }
 .row-toggle { border: 0; background: none; padding: 0; margin-top: 6px; color: var(--blue); font-size: 13px; cursor: pointer; }
 .row-toggle:hover { text-decoration: underline; }
+
+/* Reply templates page */
+.tpl-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.tpl-list > li { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.tpl-list > li.tpl-retired { opacity: .6; }
+.tpl-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tpl-row .row-actions { display: flex; gap: 4px; }
+.tpl-body { margin: 6px 0 4px; color: var(--ink-2); }
+.tpl-editor .grow { flex: 1 1 220px; }

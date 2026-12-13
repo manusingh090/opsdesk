@@ -52,6 +52,7 @@ _POLICIES: dict[str, str] = {
     "llm_calls": "app_is_staff()",
     # Recipients and delivery errors are internal; agencies see the reply itself in the portal.
     "outbound_emails": "app_is_staff()",
+    "reply_templates": "app_is_staff()",
 }
 
 # Additive, idempotent changes for databases created before a column existed.
