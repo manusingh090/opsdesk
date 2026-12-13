@@ -666,3 +666,8 @@ mark.mention { background: var(--teal-soft); color: var(--teal-2); font-weight: 
 .focus-empty { max-width: 640px; }
 .focus-empty h1 { margin: 0 0 6px; font-size: 22px; }
 .focus-reply .composer-foot { justify-content: flex-start; gap: 8px; }
+
+/* Inbox: what was read, and corrections */
+.read-line { margin-top: 4px; }
+.inbox-fix { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
+.inbox-fix .row { margin-top: 0; align-items: center; }

@@ -178,6 +178,95 @@ function Simulator({ inbox, onDone }: { inbox: InboxEmail[]; onDone: (r: InboxRe
   );
 }
 
+/** What OpsDesk read in the email, in one line: issue, how sure, booking numbers, urgency. */
+function ReadLine({ r }: { r: NonNullable<InboxEmail["reading"]> }) {
+  const sure = r.confidence !== null ? `${Math.round(r.confidence * 100)}% sure` : null;
+  const by = r.source === "llm" ? "AI" : "keyword rules";
+  return (
+    <div className="muted small read-line">
+      Read by {by}: {[r.intent_label ?? "issue unclear", sure, r.booking ? `booking ${r.booking}` : "no booking found", r.urgent ? "urgent" : null]
+        .filter(Boolean)
+        .join(" · ")}
+    </div>
+  );
+}
+
+/**
+ * Corrections after intake has acted (it never waits for a person):
+ * - an email merged into an open ticket as the same issue can be split off into its own ticket;
+ * - an email that opened its own ticket can be joined to another ticket as one case.
+ */
+function Fix({ email, onDone }: { email: InboxEmail; onDone: () => void }) {
+  const [target, setTarget] = useState("");
+  const [joining, setJoining] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const run = async (path: string, body?: unknown) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api(`/inbox/${email.id}/${path}`, { method: "POST", body });
+      setJoining(false);
+      onDone();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="inbox-fix">
+      {email.can_split && (
+        <button
+          type="button"
+          className="btn btn-small"
+          disabled={busy}
+          onClick={() => {
+            if (window.confirm(`Give this email its own ticket instead of #${email.ticket_id}? Its message stays on #${email.ticket_id}, with a note saying where it went.`)) run("split");
+          }}
+        >
+          Wrong ticket? Make it separate
+        </button>
+      )}
+      {email.can_join && !joining && (
+        <button type="button" className="btn btn-small" disabled={busy} onClick={() => setJoining(true)}>
+          Belongs with another ticket?
+        </button>
+      )}
+      {joining && (
+        <form
+          className="row"
+          onSubmit={(ev: FormEvent) => {
+            ev.preventDefault();
+            run("join", { ticket_id: Number(target.replace("#", "")) });
+          }}
+        >
+          <label className="small" htmlFor={`join-${email.id}`}>
+            Join #{email.ticket_id} to ticket
+          </label>
+          <input
+            id={`join-${email.id}`}
+            value={target}
+            onChange={(ev) => setTarget(ev.target.value)}
+            inputMode="numeric"
+            pattern="#?[0-9]+"
+            placeholder="#1002"
+            required
+            size={7}
+          />
+          <button className="btn btn-small btn-primary" disabled={busy || !target.trim()}>
+            Join
+          </button>
+          <button type="button" className="btn btn-small btn-ghost" onClick={() => setJoining(false)}>
+            Cancel
+          </button>
+        </form>
+      )}
+      {error && <span className="form-error small">{error}</span>}
+    </div>
+  );
+}
+
 function Convert({ email, onDone }: { email: InboxEmail; onDone: () => void }) {
   const agencies = useApi<{ id: number; name: string }[]>("/agencies");
   const [agency, setAgency] = useState("");
@@ -231,8 +320,10 @@ export default function InboxPage() {
         <div>
           <h1>Inbox</h1>
           <p className="muted">
-            Emails to the support mailbox become tickets, or replies on the right ticket. The same email delivered
-            twice is recorded once (Message-ID). Unknown senders wait here; intake never guesses an agency.
+            Emails to the support mailbox become tickets, or replies on the right ticket, without waiting for anyone.
+            Each row shows what OpsDesk read; if it got one wrong, split the email off or join its ticket to another.
+            The same email delivered twice is recorded once (Message-ID). Unknown senders wait here; intake never
+            guesses an agency.
           </p>
         </div>
       </header>
@@ -294,7 +385,9 @@ export default function InboxPage() {
                       ) : (
                         <div className="muted small">{e.note}</div>
                       )}
+                      {e.reading && <ReadLine r={e.reading} />}
                       {e.status === "unmatched" && <Convert email={e} onDone={data.reload} />}
+                      {(e.can_split || e.can_join) && <Fix email={e} onDone={data.reload} />}
                     </td>
                     <td>{e.ticket_id ? <Link to={`/tickets/${e.ticket_id}`}>#{e.ticket_id}</Link> : "—"}</td>
                   </tr>

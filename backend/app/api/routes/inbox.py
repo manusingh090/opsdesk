@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.ai.intent_data import INTENTS
 from app.auth import Principal, get_db, require_staff
 from app.config import get_settings
 from app.db.models import Agency, InboundEmail
@@ -48,6 +49,28 @@ class ConvertIn(BaseModel):
     agency_id: int
 
 
+class JoinIn(BaseModel):
+    ticket_id: int
+
+
+def _reading(triage: dict[str, Any] | None, trace: list[dict[str, str]]) -> dict[str, Any] | None:
+    """The parts of the stored reading the Inbox shows; None when the email was not read.
+
+    ``booking`` is intake's own booking step (what it matched), not just the numbers the
+    reader pulled out: the keyword reader extracts none, yet intake still finds the booking.
+    """
+    if not triage:
+        return None
+    intent = triage.get("intent")
+    step = next((s for s in trace if s.get("key") == "booking"), None)
+    return {
+        "source": triage.get("source"), "intent": intent, "intent_label": INTENTS.get(intent) if intent else None,
+        "confidence": triage.get("confidence"), "urgent": bool(triage.get("urgent")),
+        "booking_refs": triage.get("booking_refs") or [],
+        "booking": step.get("value") if step and step.get("state") == "ok" else None,
+    }
+
+
 @router.post("/inbound/email")
 def inbound_webhook(body: EmailBody, x_inbound_secret: str | None = Header(None, max_length=200)) -> dict[str, Any]:
     """Called by the mail provider for every email to the support mailbox (shared-secret auth)."""
@@ -84,6 +107,9 @@ def inbox(
                 "status": r.status, "note": r.note, "ticket_id": r.ticket_id,
                 "agency": agencies.get(r.agency_id) if r.agency_id else None,
                 "trace": r.trace or [], "summary": (r.triage or {}).get("summary"),
+                "reading": _reading(r.triage, r.trace or []),
+                "can_split": intake._merged_by_issue(r) and r.ticket_id is not None,
+                "can_join": r.status in ("ticket_created", "converted") and r.ticket_id is not None,
             }
             for r in rows
         ],
@@ -94,6 +120,28 @@ def inbox(
 def convert(email_id: int, body: ConvertIn, p: Principal = Depends(require_staff)) -> dict[str, Any]:
     try:
         return intake.convert(email_id, body.agency_id, p.name)
+    except LookupError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+
+
+@router.post("/inbox/{email_id}/split")
+def split(email_id: int, p: Principal = Depends(require_staff)) -> dict[str, Any]:
+    """Intake merged this email into the wrong open ticket: give it its own."""
+    try:
+        return intake.split(email_id, p.name, p.user_id)
+    except LookupError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+
+
+@router.post("/inbox/{email_id}/join")
+def join(email_id: int, body: JoinIn, p: Principal = Depends(require_staff)) -> dict[str, Any]:
+    """This email's new ticket belongs with an existing one: link them as one case."""
+    try:
+        return intake.join(email_id, body.ticket_id, p.name, p.user_id)
     except LookupError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
     except ValueError as exc:

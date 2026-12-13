@@ -337,6 +337,17 @@ export interface InboxEmail {
   agency: string | null;
   trace: FlowStep[]; // how intake handled it, step by step (empty for emails from before tracing)
   summary: string | null; // the AI's one-line summary, when the AI read it
+  reading: {
+    source: string | null; // llm | classifier
+    intent: string | null;
+    intent_label: string | null;
+    confidence: number | null;
+    urgent: boolean;
+    booking_refs: string[];
+    booking: string | null; // what intake matched, e.g. "TBOH 4471882"
+  } | null; // null when the email was not read (replies, unknown senders)
+  can_split: boolean; // intake merged it into an open ticket as the same issue
+  can_join: boolean; // it opened its own ticket
 }
 
 /** One step of a flow (backend intake._step). "pending" is only used by the frontend while reading. */

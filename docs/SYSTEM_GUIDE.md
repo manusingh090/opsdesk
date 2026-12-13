@@ -784,6 +784,33 @@ The provider webhook checks a shared secret with a constant-time comparison.
 - Put an unguessable token in the reply address instead of relying on the
   ticket number in the subject.
 
+### Correcting intake from the Inbox
+
+Intake never waits for a person: every email is acted on as it arrives. The
+Inbox shows, on each row, what OpsDesk read ("Read by AI: Refund delay · 92%
+sure · booking 4471882 · urgent"; the booking is the one intake matched, not
+only numbers the reader pulled out), and offers two corrections afterwards.
+Both are staff only (`api/routes/inbox.py`, `mail/intake.split` and
+`mail/intake.join`), take a row lock on the email, and add an internal timeline
+note plus a "Corrected" step to the email's flow.
+
+- **Wrong ticket? Make it separate** (`POST /api/inbox/{id}/split`): only for an
+  email intake merged into an open ticket as the same booking and issue. It gets
+  its own ticket from the stored reading (the AI is not called again). Its message
+  stays on the first ticket, because the agency has already seen it there; both
+  tickets get a note saying where it went. When both share a booking number the
+  new ticket still shows under Linked case, as a separate issue.
+- **Belongs with another ticket?** (`POST /api/inbox/{id}/join`): only for an
+  email that opened its own ticket. It confirms a link between that ticket and
+  the one you name (same agency only), so they show as one case. Nothing is
+  deleted or moved.
+
+**Weak spots.**
+
+- **No undo for a split** (read). The new ticket stays; close it, or join it back.
+- **A thread reply can't be split** (read). Only same-issue merges can; a reply to
+  our own email is assumed to be on the right ticket.
+
 ### Email replies to the agency (outbox)
 
 **What it does.** When staff post an external reply on a ticket the agency
