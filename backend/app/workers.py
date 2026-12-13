@@ -30,7 +30,7 @@ from app.config import Settings
 from app.mail import intake, outbox
 from app.mail.imap_poller import ImapPoller
 from app.platform import alerts, reminders, webhooks
-from app.tickets import pipeline, proactive, surveys
+from app.tickets import pipeline, proactive, promises, surveys
 from app.tickets.escalation import sweep_breaches
 from app.tickets.idempotency import purge_expired as purge_expired_keys
 
@@ -77,6 +77,12 @@ def translation_job() -> str | None:
 def webhook_job() -> str | None:
     n = webhooks.deliver_due()
     return f"delivered {n} webhook(s)" if n else None
+
+
+def promise_job() -> str | None:
+    c = promises.sweep()
+    done = [f"{v} {k}" for k, v in c.items() if v]
+    return f"promises: {', '.join(done)}" if done else None
 
 
 def survey_job() -> str | None:
@@ -134,6 +140,7 @@ def start(stop: asyncio.Event, settings: Settings) -> list[asyncio.Task[None]]:
         asyncio.create_task(every(stop, READING_SWEEP_SECONDS, "Translation", translation_job)),
         asyncio.create_task(every(stop, WEBHOOK_SECONDS, "Webhooks", webhook_job)),
         asyncio.create_task(every(stop, PROACTIVE_SECONDS, "Satisfaction surveys", survey_job)),
+        asyncio.create_task(every(stop, PROACTIVE_SECONDS, "Promise ledger", promise_job)),
     ]
     if settings.mail_send_mode != "off":
         log.info("Outbox sending in %s mode%s", settings.mail_send_mode,

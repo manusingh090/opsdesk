@@ -86,7 +86,7 @@ P1 to P6 are the six gaps in the brief: no context, rigid routing, fragile threa
 1. **Playbook.** Open Journey A's first, resolved ticket.
    - The **Playbook: Refund delay** card shows 3 of 5 steps done. The skipped required step is *Set a reminder for the date you gave the agency*. "That is exactly why Skyline came back on day 4."
    - On the new ticket, click **Fill reply** (the refund template, filled for this booking), **Remind me in 48h** and **Move to pending**: three clicks, each ticked.
-2. **Rating.** The same resolved ticket shows Skyline's answer: **Poor (2/5), effort hard**, *"We were told 2 working days. It is day 4…"*. That score alerted Aisha. Today the agency would answer **Not solved**, which reopens the ticket instead of starting a new contact.
+2. **Rating.** The same resolved ticket shows Skyline's answer: **Poor (2/5), effort hard**, *"We were told 48 hours. It is day 4…"*. That score alerted Aisha. Today the agency would answer **Not solved**, which reopens the ticket instead of starting a new contact.
 3. **Self-service tracker.** As Skyline, open **Track a booking**:
    - 4471882: supplier approved, **2 days late**, a case already open;
    - 4471777: on track;

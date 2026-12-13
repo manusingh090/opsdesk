@@ -54,6 +54,7 @@ export interface LinkedTicket {
 }
 
 export interface TicketDetail extends TicketSummary {
+  promises?: import("../pages/ticket/PromisesCard").PromiseItem[];
   playbook?: import("../pages/ticket/PlaybookCard").PlaybookState | null;
   survey?: import("../components/Survey").SurveyState | null;
   incident?: { id: number; title: string; status: string; owner: string | null } | null;
@@ -413,7 +414,7 @@ export interface Triage {
   classifier_confidence: number | null;
 }
 
-export type AlertKind = "assigned" | "agency_reply" | "sla_at_risk" | "sla_breached" | "escalated" | "mention" | "reminder" | "supplier_reply" | "low_csat" | "handover";
+export type AlertKind = "assigned" | "agency_reply" | "sla_at_risk" | "sla_breached" | "escalated" | "mention" | "reminder" | "supplier_reply" | "low_csat" | "handover" | "promise_due" | "promise_broken" | "arrival_risk";
 
 export interface AlertItem {
   id: number;

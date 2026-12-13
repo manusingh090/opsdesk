@@ -27,7 +27,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.ai import llm
 from app.ai.redact import mask_pii
-from app.db.models import ACTIVE_STATUSES, Comment, Reminder, SideThread, Ticket, User
+from app.db.models import ACTIVE_STATUSES, Comment, Promise, Reminder, SideThread, Ticket, User
 from app.tickets import sla
 from app.tickets.money import at_stake_dict
 
@@ -97,8 +97,10 @@ def next_step(
     return f"Last reply to the agency {_ago(now - last_staff)} ago", "watch"
 
 
-def flags_for(t: Ticket, state: str, now: datetime, reminder_due: datetime | None) -> list[str]:
+def flags_for(t: Ticket, state: str, now: datetime, reminder_due: datetime | None, promise_due: datetime | None = None) -> list[str]:
     out = []
+    if promise_due and promise_due <= now + REMINDER_SOON:
+        out.append(f"promise due {promise_due:%H:%M} UTC" if promise_due > now else "promise overdue")
     if state == "breached":
         out.append("SLA breached")
     elif state == "at_risk":
@@ -146,11 +148,15 @@ def facts(db: Session, user: User, now: datetime) -> list[Item]:
         for r in db.scalars(select(Reminder).where(Reminder.user_id == user.id, Reminder.ticket_id.in_(ids),
                                                    Reminder.status == "pending").order_by(Reminder.due_at.desc()))
     }
+    promised = {
+        pr.ticket_id: pr.due_at
+        for pr in db.scalars(select(Promise).where(Promise.ticket_id.in_(ids), Promise.status == "open").order_by(Promise.due_at.desc()))
+    }
     out = []
     for t in tickets:
         state = _sla_state(t, now)
         step, group = next_step(t, now, last_agency.get(t.id), last_staff.get(t.id), threads.get(t.id, []))
-        fl = flags_for(t, state, now, reminders.get(t.id))
+        fl = flags_for(t, state, now, reminders.get(t.id), promised.get(t.id))
         if group == "watch" and fl:
             group = "act"  # urgent even if nothing is waiting on us
         note = last_note.get(t.id)

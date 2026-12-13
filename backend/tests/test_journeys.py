@@ -1097,3 +1097,23 @@ def test_lead_edits_a_playbook():
         assert len(r["steps"]) == len(steps) + 1 and r["updated_by"].startswith("Sara")
     finally:
         lead.put(f"/api/playbooks/{pb['id']}", json={"name": pb["name"], "steps": steps})
+
+
+def test_promise_ledger_tracks_what_we_told_the_agency():
+    lead, sky = client("lead@opsdesk.demo"), client("ops@skyline.demo")
+    first = min(lead.get("/api/tickets", params={"view": "all", "tboh": "4471882"}).json()["items"], key=lambda i: i["id"])
+    broken = lead.get(f"/api/tickets/{first['id']}").json()["promises"]
+    assert broken and broken[0]["phrase"] == "within 48 hours" and broken[0]["status"] == "broken"
+    assert sky.get(f"/api/tickets/{first['id']}").json()["promises"] == []  # staff only
+    assert sky.get("/api/promises").status_code == 403
+
+    t = sky.post("/api/tickets", json={"title": "Voucher missing breakfast", "description": "The voucher does not show breakfast.", "priority": "P3"}).json()
+    read_ticket(lead, t["id"])
+    d = lead.post(f"/api/tickets/{t['id']}/comments", json={"body": "Thanks. We will confirm with the hotel and update you within 3 hours."}).json()
+    (pr,) = d["promises"]
+    assert pr["phrase"] == "within 3 hours" and pr["status"] == "open"
+    assert any(x["id"] == pr["id"] for x in lead.get("/api/promises", params={"scope": "all"}).json()["open"])
+    assert lead.post(f"/api/promises/{pr['id']}", json={"action": "kept"}).json()["status"] == "kept"
+    assert lead.post(f"/api/promises/{pr['id']}", json={"action": "withdraw"}).status_code == 409
+    lead.post(f"/api/tickets/{t['id']}/comments", json={"body": "Noted, thank you."})  # no time commitment, no promise
+    assert len(lead.get(f"/api/tickets/{t['id']}").json()["promises"]) == 1

@@ -17,8 +17,11 @@ const KIND_LABEL: Record<AlertKind, string> = {
   supplier_reply: "Supplier answered",
   low_csat: "Low satisfaction",
   handover: "Shift handover",
+  promise_due: "Promise due",
+  promise_broken: "Promise broken",
+  arrival_risk: "Arrival at risk",
 };
-const URGENT = new Set<AlertKind>(["sla_at_risk", "sla_breached", "escalated"]);
+const URGENT = new Set<AlertKind>(["sla_at_risk", "sla_breached", "escalated", "promise_due", "promise_broken", "arrival_risk"]);
 
 /** Your own alerts (staff only). The server tells this tab when the list changes; polling is the fallback. */
 export default function AlertBell() {

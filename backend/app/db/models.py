@@ -500,7 +500,7 @@ class LlmCall(Base):
 
 ALERT_KINDS = (
     "assigned", "agency_reply", "sla_at_risk", "sla_breached", "escalated", "mention", "reminder", "supplier_reply", "low_csat",
-    "handover",
+    "handover", "promise_due", "promise_broken", "arrival_risk",
 )
 
 
@@ -514,7 +514,7 @@ class Notification(Base):
     __tablename__ = "notifications"
     __table_args__ = (
         CheckConstraint(
-            "kind in ('assigned','agency_reply','sla_at_risk','sla_breached','escalated','mention','reminder','supplier_reply','low_csat','handover')",
+            "kind in ('assigned','agency_reply','sla_at_risk','sla_breached','escalated','mention','reminder','supplier_reply','low_csat','handover','promise_due','promise_broken','arrival_risk')",
             name="notifications_kind_ck",
         ),
         UniqueConstraint("user_id", "dedupe_key", name="notifications_user_dedupe_uq"),
@@ -791,6 +791,28 @@ class TicketPlaybookStep(Base):
     agency_id: Mapped[int] = mapped_column(ForeignKey("agencies.id"))
     done_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
     done_by_label: Mapped[str] = mapped_column(String(200))
+
+
+
+class Promise(Base):
+    """A time commitment made to an agency in a reply ("within 2 working days")."""
+
+    __tablename__ = "promises"
+    __table_args__ = (CheckConstraint("status in ('open','kept','broken','withdrawn')", name="promises_status_ck"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ticket_id: Mapped[int] = mapped_column(ForeignKey("tickets.id", ondelete="CASCADE"), index=True)
+    agency_id: Mapped[int] = mapped_column(ForeignKey("agencies.id"), index=True)
+    comment_id: Mapped[int | None] = mapped_column(ForeignKey("comments.id", ondelete="SET NULL"))
+    owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)  # who is alerted
+    made_by_label: Mapped[str] = mapped_column(String(200))
+    phrase: Mapped[str] = mapped_column(String(120))
+    sentence: Mapped[str] = mapped_column(String(300))
+    due_at: Mapped[datetime] = mapped_column(TS, index=True)
+    status: Mapped[str] = mapped_column(String(10), default="open", index=True)
+    created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+    warned_at: Mapped[datetime | None] = mapped_column(TS)
+    closed_at: Mapped[datetime | None] = mapped_column(TS)
 
 
 @event.listens_for(Ticket, "before_insert")

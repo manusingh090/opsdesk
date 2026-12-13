@@ -37,7 +37,7 @@ from app.db.models import (
 from app.db.session import SYSTEM, session_for, utcnow
 from app.mail import outbox
 from app.platform import alerts, automations
-from app.tickets import escalation, idempotency, linkage, merge, pipeline, playbooks, routing
+from app.tickets import escalation, idempotency, linkage, merge, pipeline, playbooks, promises, routing
 from app.tickets.factory import new_ticket
 from app.tickets.priority import AGENCY_PRIORITIES
 from app.tickets.side_threads import note_transfer
@@ -388,6 +388,7 @@ def add_comment(
         add_event(db, t, "reply", f"{p.name} replied", actor_label=p.name, actor_id=p.user_id, public=True)
         if p.is_staff:  # emailed later by the outbox job, if the agency emailed about this ticket
             outbox.queue_reply(db, t, comment)
+            promises.capture(db, t, comment)  # "within 2 working days" becomes a tracked promise
     else:
         add_event(db, t, "note", f"Internal note by {p.name}", actor_label=p.name, actor_id=p.user_id)
     if not p.is_staff:

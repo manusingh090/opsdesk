@@ -35,9 +35,11 @@ pilot gate has data. The six demo tickets are unchanged either way.
 import argparse
 import logging
 import random
+import time
 from datetime import datetime, timedelta
 
 from sqlalchemy import func, select, text
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from app.ai.intent_data import INTENTS, THEMES
@@ -62,7 +64,7 @@ from app.db.models import (
 )
 from app.db.session import admin_session, utcnow
 from app.db.setup import setup_database
-from app.tickets import calendar, linkage, playbooks, side_threads, sla, templates, tiers
+from app.tickets import calendar, linkage, playbooks, promises, side_threads, sla, templates, tiers
 from app.tickets.money import REGION_CURRENCY
 from app.tickets.routing import DEFAULT_WEIGHTS
 from app.tickets.timeline import add_event
@@ -234,10 +236,11 @@ def _ticket(
     return t
 
 
-def _comment(db: Session, t: Ticket, who: str, body: str, at: datetime, internal: bool = False) -> None:
-    db.add(
-        Comment(agency_id=t.agency_id, ticket_id=t.id, author_label=who, visibility="internal" if internal else "external", body=body, created_at=at)
-    )
+def _comment(db: Session, t: Ticket, who: str, body: str, at: datetime, internal: bool = False, author: User | None = None) -> Comment:
+    c = Comment(agency_id=t.agency_id, ticket_id=t.id, author_id=author.id if author else None, author_label=who,
+                visibility="internal" if internal else "external", body=body, created_at=at)
+    db.add(c)
+    return c
 
 
 def seed(db: Session, now: datetime | None = None, history: int = 0) -> None:
@@ -286,19 +289,24 @@ def seed(db: Session, now: datetime | None = None, history: int = 0) -> None:
         created_at=now - 4 * D, status="resolved", assignee=a07, resolved_at=now - 4 * D + 3 * H,
         routing_reason="Middle East region · P2 skill · load 0/8", routing_score=0.85,
     )  # resolved too early: the agency comes back twice
-    _comment(db, t1, a07.name, "Cancellation confirmed with the supplier and refund initiated. It should reach your wallet in 2 working days.", now - 4 * D + 2 * H)
+    promised = _comment(db, t1, a07.name, "Cancellation confirmed with the supplier and refund initiated. It should reach your wallet within 48 hours.", now - 4 * D + 2 * H, author=a07)
+    db.flush()
+    # The promise ledger reads that reply: "48 hours" passed with no update, so it broke.
+    for pr in promises.capture(db, t1, promised, now=now - 4 * D + 2 * H):
+        if pr.due_at <= now:
+            pr.status, pr.closed_at = "broken", pr.due_at
     _comment(db, t1, a07.name, "Supplier refund batch runs Thursday.", now - 4 * D + 3 * H, internal=True)
     t2 = _ticket(
         db, agency=sky, requester=requesters["ME"], booking=b_a, intent="refund_delay", priority="P3",
         title="Follow-up: refund still not received",
-        description="Following up on our refund for TBOH 4471882. You said 2 working days; it has been 4 days and nothing has been credited.",
+        description="Following up on our refund for TBOH 4471882. You said 48 hours; it has been 4 days and nothing has been credited.",
         created_at=now - 6 * H, status="open", assignee=a07,
         routing_reason="Middle East region · P2 skill · load 1/8 · owns earlier ticket", routing_score=0.96,
     )
     db.flush()
     linkage.add_link(db, t1, t2, "tboh", "auto", "Same TBOH 4471882")
     # Journey A followed the refund playbook only part way: the reminder for the date the
-    # agency was given ("2 working days") was never set, so nobody chased it in time.
+    # agency was given ("48 hours") was never set, so nobody chased it in time.
     playbooks.ensure_starters(db)
     refund_steps = db.scalars(
         select(PlaybookStep).join(Playbook).where(Playbook.intent == "refund_delay").order_by(PlaybookStep.position)
@@ -308,7 +316,7 @@ def seed(db: Session, now: datetime | None = None, history: int = 0) -> None:
     # Skyline rated the early resolution: the low score is why Journey A's follow-up exists.
     db.add(Survey(
         ticket_id=t1.id, agency_id=sky.id, assignee_id=a07.id, csat=2, effort=2, solved=True, via="portal",
-        comment="We were told 2 working days. It is day 4, nothing has arrived, and we have had to chase twice.",
+        comment="We were told 48 hours. It is day 4, nothing has arrived, and we have had to chase twice.",
         created_at=now - 4 * D + 3 * H, answered_at=now - 1 * D,
     ))
     add_event(db, t2, "linked", f"Auto-linked to #{t1.id}: same TBOH 4471882", at=now - 6 * H)
@@ -479,6 +487,11 @@ def seed(db: Session, now: datetime | None = None, history: int = 0) -> None:
     add_event(db, t_c, "assigned", f"Assigned to {a07.name} by {lead.name} (manual): Omar off shift", actor_label=lead.name, at=now - 3 * H)
     db.flush()
     side_threads.note_transfer(db, t_c, omar.id, a07.id, actor_label=lead.name, at=now - 3 * H)
+    # A promise to Skyline that comes due during the demo (the ledger alerts Aisha before it lapses).
+    c_c = _comment(db, t_c, a07.name, "We are chasing the supplier now and will share the hotel confirmation number within 3 hours.",
+                   now - 150 * timedelta(minutes=1), author=a07)
+    db.flush()
+    promises.capture(db, t_c, c_c, now=now - 150 * timedelta(minutes=1))
     side_threads.send_message(
         db, t_c, thread,
         body="Following up: the guest arrives tomorrow morning. Please share the hotel confirmation number today.",
@@ -549,15 +562,26 @@ def seed_if_empty(history: int | None = None) -> bool:
         return True
 
 
-def reset() -> None:
-    with admin_session() as db:
-        db.execute(
-            text(
-                "TRUNCATE handovers, holidays, surveys, webhook_receipts, webhook_deliveries, webhook_subscriptions, api_keys, tracker_lookups, incident_updates, incidents, proactive_signals, inbound_emails, automation_changes, automations, idempotency_keys, pilot_settings, routing_config, backlog_items, contacts, side_thread_messages, side_thread_participants, side_threads, comments, "
-                "timeline_events, ticket_links, tickets, bookings, users, agencies RESTART IDENTITY CASCADE"
-            )
-        )
-        db.commit()
+def reset(attempts: int = 5) -> None:
+    """Wipe all data. Background jobs (SLA monitor, promise ledger...) may hold row locks for a
+    moment, and TRUNCATE across many tables can then deadlock with them: retry a few times."""
+    for attempt in range(1, attempts + 1):
+        try:
+            with admin_session() as db:
+                db.execute(text("SET LOCAL lock_timeout = '10s'"))
+                db.execute(
+                    text(
+                        "TRUNCATE promises, handovers, holidays, surveys, webhook_receipts, webhook_deliveries, webhook_subscriptions, api_keys, tracker_lookups, incident_updates, incidents, proactive_signals, inbound_emails, automation_changes, automations, idempotency_keys, pilot_settings, routing_config, backlog_items, contacts, side_thread_messages, side_thread_participants, side_threads, comments, "
+                        "timeline_events, ticket_links, tickets, bookings, users, agencies RESTART IDENTITY CASCADE"
+                    )
+                )
+                db.commit()
+            return
+        except DBAPIError:
+            if attempt == attempts:
+                raise
+            log.warning("reset hit a lock held by a background job; retrying (%d of %d)", attempt, attempts)
+            time.sleep(attempt)
 
 
 if __name__ == "__main__":
