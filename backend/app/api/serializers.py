@@ -5,6 +5,7 @@ from datetime import datetime
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
+from app.tickets.money import at_stake_dict
 from app.ai.intent_data import INTENTS
 from app.api.schemas import (
     CommentOut,
@@ -74,6 +75,7 @@ def summary(t: Ticket, now: datetime, staff: bool = False, my_reminder_at: datet
         created_at=t.created_at,
         updated_at=t.updated_at,
         sla=sla_out(t, now),
+        money=at_stake_dict(t, now),
         ai_summary=(t.triage or {}).get("summary") if staff else None,
         my_reminder_at=my_reminder_at if staff else None,
     )

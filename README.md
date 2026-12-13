@@ -62,6 +62,7 @@ Demo script: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md). How the system works in
 |---|---|---|
 | **P1 / MVP-1** | Tickets with title, description, agency, TBOH, priority, intent, check-in, LCD | ✅ |
 | P1 | TBOH lookup enriches hotel, supplier, check-in, LCD, hotel time zone (mock TBO Booking API) | ✅ |
+| P1 | Money at stake: bookings carry a value and currency; every ticket shows what its problem puts at risk (refund owed, amount that becomes non-refundable at the LCD with its deadline, the guest's stay before check-in) or just the booking value. Queues can sort by money at stake (USD-converted with demo rates) and Insights shows open value per theme | ✅ |
 | P1 / P4 | Booking dates win: when a ticket has a TBOH, its check-in and LCD come from the booking, never from what the agency sends. Without a booking, agency dates are used and noted on the timeline (they must carry a time zone) | ✅ |
 | P4 | Agencies pick P2 to P4. A ticket within 24h of check-in or LCD becomes P1 automatically (noted on the timeline); agents can set any priority later | ✅ |
 | P1 | Exact TBOH match within an agency → auto-linked; linked case shown on the ticket. A case is one booking: confirmed same-intent links show as **Related** and never chain other bookings in | ✅ |

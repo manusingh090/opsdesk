@@ -35,6 +35,7 @@ export interface TicketSummary {
   created_at: string;
   updated_at: string;
   sla: Sla;
+  money?: MoneyAtStake | null;
   ai_summary?: string | null; // staff only
   my_reminder_at?: string | null; // staff only: your next pending reminder on this ticket
 }
@@ -189,6 +190,7 @@ export interface InsightTheme {
   sla_missed_rate: number | null;
   median_resolve_hours: number | null;
   agencies: number;
+  open_value_usd?: number;
   trend: number[];
   phrases: string[];
   samples: { id: number; title: string; status: string; created_at: string; agency: string }[];
@@ -204,6 +206,7 @@ export interface Insights {
     repeat_rate: number | null;
     sla_missed_rate: number | null;
     median_resolve_hours: number | null;
+    open_value_usd?: number;
   };
   themes: InsightTheme[];
   needs_review: {
@@ -465,4 +468,14 @@ export interface CostMeter {
   llm_calls_month_to_date: number;
   llm_calls_by_purpose: Record<string, number>;
   assumptions: { zendesk_seat_usd: number; zendesk_seat_note: string; infra_monthly_usd: number; infra_note: string };
+}
+
+export interface MoneyAtStake {
+  amount: number;
+  currency: string;
+  amount_usd: number;
+  kind: "refund_owed" | "lcd_penalty" | "penalty_applies" | "stay_at_risk" | "booking";
+  label: string;
+  at_risk: boolean;
+  deadline: string | null;
 }

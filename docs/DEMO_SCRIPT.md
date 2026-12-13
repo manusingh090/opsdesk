@@ -22,6 +22,7 @@ Wait 30 seconds after reseeding so the SLA monitor has auto-escalated the breach
 5. Sign out; sign in as **Aisha Khan (Agent 07)** (`agent07@opsdesk.demo`). Open the new ticket (top of **My queue**; it opens on the right of the list).
 6. Point out:
    - **Ownership → Why · 0.94:** *Keeps the booking with its owner · Middle East region · P1 skill · load 2/8 · owns #…*. "It came back to the agent who already owns this booking, and the reason is on screen."
+   - **Money at stake:** *AED 4,850, refund owed to the agency*. Every case says what it's worth and what this problem risks, and the queue can be sorted by money at stake.
    - **Linked case:** the two earlier tickets on the same TBOH, linked automatically, with no third-party app. A case stays on one booking: tickets about other bookings are never pulled in.
    - **Timeline** (folded by default, click **Show**): classified, auto-linked, SLA set, routed, all internal and timestamped.
 

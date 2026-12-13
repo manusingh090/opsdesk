@@ -50,6 +50,7 @@ from app.db.models import (
 from app.db.session import admin_session, utcnow
 from app.db.setup import setup_database
 from app.tickets import linkage, side_threads, sla, templates
+from app.tickets.money import REGION_CURRENCY
 from app.tickets.routing import DEFAULT_WEIGHTS
 from app.tickets.timeline import add_event
 
@@ -117,11 +118,31 @@ def _contacts(db: Session) -> dict[str, Contact]:
     return out
 
 
+# Booking values (money at stake). The demo bookings get fixed, realistic amounts; any other
+# booking's value comes from its number, so adding it never shifts the seed's other random picks.
+STORY_AMOUNTS: dict[str, float] = {
+    "4471882": 4850,     # Journey A: Skyline refund, AED
+    "4472610": 7300,     # Journey C: on request, AED
+    "5520417": 184000,   # Journey D: hotel can't find booking, INR
+    "5520660": 96500,    # Journey B: refused at check-in, INR
+    "6610233": 2140,     # Journey D: name change before LCD, GBP
+}
+AMOUNT_RANGE = {"ME": (1500, 12000), "IN": (25000, 300000), "EU": (300, 4000), "APAC": (400, 5000), "AM": (300, 4000)}
+
+
+def _booking_value(tboh: str, region: str) -> tuple[float, str]:
+    if tboh in STORY_AMOUNTS:
+        return STORY_AMOUNTS[tboh], REGION_CURRENCY.get(region, "USD")
+    lo, hi = AMOUNT_RANGE.get(region, (300, 4000))
+    return round(random.Random(int(tboh)).uniform(lo, hi), -1), REGION_CURRENCY.get(region, "USD")
+
+
 def _booking(db: Session, tboh: str, agency: Agency, rng: random.Random, check_in: datetime, lcd: datetime | None) -> Booking:
     hotel, city, tz = rng.choice(HOTELS[agency.region])
+    amount, currency = _booking_value(tboh, agency.region)
     b = Booking(
         tboh=tboh, agency_id=agency.id, hotel_name=hotel, city=city, supplier_name=rng.choice(SUPPLIERS),
-        check_in=check_in, lcd=lcd, hotel_tz=tz,
+        check_in=check_in, lcd=lcd, hotel_tz=tz, amount=amount, currency=currency,
     )
     db.add(b)
     return b
@@ -156,6 +177,8 @@ def _ticket(
         check_in=booking.check_in if booking else None,
         lcd=booking.lcd if booking else None,
         hotel_tz=booking.hotel_tz if booking else None,
+        booking_amount=booking.amount if booking else None,
+        booking_currency=booking.currency if booking else None,
         region=agency.region,
         priority=priority,
         intent=intent,

@@ -17,6 +17,7 @@ import { CaseHref, type Act } from "./shared";
 import Threads from "./Threads";
 import Timeline from "./Timeline";
 import TravelClock from "./TravelClock";
+import { MoneyCard } from "../../components/Money";
 
 export default function TicketPage() {
   const { id } = useParams();
@@ -107,6 +108,7 @@ function TicketBody({ id }: { id: number }) {
 
           <aside className="col-side">
             {staff && <ReadingCard t={t} />}
+            <MoneyCard m={t.money} now={now} />
             <TravelClock t={t} now={now} />
             {staff && (
               <Ownership

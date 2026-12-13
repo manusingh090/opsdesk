@@ -45,6 +45,8 @@ def new_ticket(
         check_in=dates.check_in,
         lcd=dates.lcd,
         hotel_tz=booking.hotel_tz if booking else None,
+        booking_amount=booking.amount if booking else None,
+        booking_currency=booking.currency if booking else None,
         region=agency.region,
         priority=final_priority,
         intent=intent,

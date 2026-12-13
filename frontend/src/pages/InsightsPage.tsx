@@ -1,6 +1,7 @@
 import { Fragment, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { api, useApi } from "../api/client";
+import { formatMoney } from "../components/Money";
 import { Delta, ShareBar, Sparkline, StatTile, compact, pct } from "../components/charts";
 import { Empty, ErrorBox, Loading, StatusPill, fmt } from "../components/ui";
 import type { InsightTheme, Insights } from "../api/types";
@@ -164,6 +165,11 @@ export default function InsightsPage() {
             <StatTile label="Repeat contacts" value={pct(d.kpis.repeat_rate)} note="on a booking that already had a ticket" />
             <StatTile label="SLA missed" value={pct(d.kpis.sla_missed_rate)} note="resolved after the travel-clock deadline" />
             <StatTile
+              label="Money at stake (open)"
+              value={d.kpis.open_value_usd ? formatMoney(d.kpis.open_value_usd, "USD") : "—"}
+              note="booking value of open tickets, in USD"
+            />
+            <StatTile
               label="Median time to resolve"
               value={d.kpis.median_resolve_hours != null ? `${d.kpis.median_resolve_hours}h` : "—"}
               note="created to resolved"
@@ -182,6 +188,7 @@ export default function InsightsPage() {
                   <th className="num">SLA missed</th>
                   <th className="num">Median resolve</th>
                   <th className="num">Agencies</th>
+                  <th className="num" title="Booking value of this theme's open tickets, in USD">Open value</th>
                   <th />
                 </tr>
               </thead>
@@ -218,6 +225,7 @@ export default function InsightsPage() {
                       <td className="num">{pct(t.sla_missed_rate)}</td>
                       <td className="num">{t.median_resolve_hours != null ? `${t.median_resolve_hours}h` : "—"}</td>
                       <td className="num">{t.agencies}</td>
+                      <td className="num">{t.open_value_usd ? formatMoney(t.open_value_usd, "USD") : "—"}</td>
                       <td>
                         <button
                           className="btn btn-small btn-ghost"
@@ -230,7 +238,7 @@ export default function InsightsPage() {
                     </tr>
                     {open === t.theme && (
                       <tr className="detail-row">
-                        <td colSpan={9}>
+                        <td colSpan={10}>
                           <ThemeDetail theme={t} onChanged={data.reload} />
                         </td>
                       </tr>

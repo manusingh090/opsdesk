@@ -172,6 +172,7 @@ class TicketSummary(BaseModel):
     created_at: datetime
     updated_at: datetime
     sla: SlaOut
+    money: dict | None = None  # what the booking is worth and what this problem puts at stake
     ai_summary: str | None = None  # staff only: the LLM's one-line summary
     my_reminder_at: datetime | None = None  # staff only: your next pending reminder on this ticket
 

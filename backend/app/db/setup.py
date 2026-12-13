@@ -80,6 +80,10 @@ _PERSONAL_POLICIES: dict[str, tuple[str, str]] = {
 # Additive, idempotent changes for databases created before a column existed.
 # (create_all only creates missing tables, never missing columns.)
 _MIGRATIONS = [
+    "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS amount double precision",
+    "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS currency varchar(3)",
+    "ALTER TABLE tickets ADD COLUMN IF NOT EXISTS booking_amount double precision",
+    "ALTER TABLE tickets ADD COLUMN IF NOT EXISTS booking_currency varchar(3)",
     "ALTER TABLE side_threads ADD COLUMN IF NOT EXISTS status varchar(10) NOT NULL DEFAULT 'open'",
     "ALTER TABLE side_threads ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now()",
     "ALTER TABLE side_thread_messages ADD COLUMN IF NOT EXISTS direction varchar(10) NOT NULL DEFAULT 'outbound'",

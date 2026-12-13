@@ -85,6 +85,8 @@ class Booking(Base):
     lcd: Mapped[datetime | None] = mapped_column(TS)
     hotel_tz: Mapped[str] = mapped_column(String(64))
     status: Mapped[str] = mapped_column(String(20), default="confirmed")
+    amount: Mapped[float | None] = mapped_column(Float)  # booking value (money at stake)
+    currency: Mapped[str | None] = mapped_column(String(3))
 
 
 class Ticket(Base):
@@ -109,6 +111,8 @@ class Ticket(Base):
     check_in: Mapped[datetime | None] = mapped_column(TS)
     lcd: Mapped[datetime | None] = mapped_column(TS)
     hotel_tz: Mapped[str | None] = mapped_column(String(64))
+    booking_amount: Mapped[float | None] = mapped_column(Float)  # copied from the booking at creation
+    booking_currency: Mapped[str | None] = mapped_column(String(3))
     region: Mapped[str] = mapped_column(String(8))
 
     priority: Mapped[str] = mapped_column(String(2), default="P3")

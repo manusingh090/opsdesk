@@ -4,6 +4,7 @@ import { useApi } from "../api/client";
 import { useAuth } from "../app/auth";
 import { useLiveReload, usePollMs } from "../app/live";
 import { useShortcuts } from "../app/shortcuts";
+import { MoneyBadge } from "../components/Money";
 import { Empty, ErrorBox, Loading, PriorityPill, SlaBadge, StatusPill, ago, fmt, liveSla, useNow } from "../components/ui";
 import { Icon } from "../components/icons";
 import { groupByBooking } from "./queueGroups";
@@ -37,6 +38,7 @@ export default function QueuePage() {
   const [intent, setIntent] = useState("");
   const [priority, setPriority] = useState("");
   const [quick, setQuick] = useState<Quick>("all");
+  const [sortBy, setSortBy] = useState<"urgency" | "money">("urgency");
 
   // "All open" and "All tickets" are one list with a switch: history stays out of the way unless asked for.
   const isRequester = user?.role === "requester";
@@ -52,6 +54,7 @@ export default function QueuePage() {
   const pri = quick === "p1" ? "P1" : priority;
   if (pri) apiParams.set("priority", pri);
   if (q) apiParams.set("q", q);
+  if (sortBy === "money") apiParams.set("sort", "money");
   const page = useApi<{ items: TicketSummary[]; total: number }>(`/tickets?${apiParams}`, usePollMs());
   useLiveReload(page.reload, (ev) => ev.type === "ticket" || ev.type === "reminders");
 
@@ -155,6 +158,7 @@ export default function QueuePage() {
           </div>
           <div className="qcard-foot">
             {t.tboh ? <span className="tboh">{t.tboh}</span> : <span className="muted">No TBOH</span>}
+            <MoneyBadge m={t.money} />
             {showOwner && <span className="qcard-owner">{t.assignee_name ? shortName(t.assignee_name) : "Unassigned"}</span>}
           </div>
         </Link>
@@ -190,6 +194,15 @@ export default function QueuePage() {
               </button>
             ))}
           </div>
+          <select
+            className="sort-select"
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as "urgency" | "money")}
+            aria-label="Sort tickets"
+          >
+            <option value="urgency">Sort: deadline</option>
+            <option value="money">Sort: money at stake</option>
+          </select>
           <span className="muted small tabular">
             {page.data ? `${items.length} ${items.length === 1 ? "ticket" : "tickets"}` : ""}
           </span>
