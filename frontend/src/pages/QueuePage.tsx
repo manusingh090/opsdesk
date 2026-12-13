@@ -4,7 +4,7 @@ import { useApi } from "../api/client";
 import { useAuth } from "../app/auth";
 import { useLiveReload, usePollMs } from "../app/live";
 import { useShortcuts } from "../app/shortcuts";
-import { Empty, ErrorBox, Loading, PriorityPill, SlaBadge, StatusPill, ago, liveSla, useNow } from "../components/ui";
+import { Empty, ErrorBox, Loading, PriorityPill, SlaBadge, StatusPill, ago, fmt, liveSla, useNow } from "../components/ui";
 import { Icon } from "../components/icons";
 import { groupByBooking } from "./queueGroups";
 import { TicketView } from "./ticket/TicketPage";
@@ -53,7 +53,7 @@ export default function QueuePage() {
   if (pri) apiParams.set("priority", pri);
   if (q) apiParams.set("q", q);
   const page = useApi<{ items: TicketSummary[]; total: number }>(`/tickets?${apiParams}`, usePollMs());
-  useLiveReload(page.reload, (ev) => ev.type === "ticket");
+  useLiveReload(page.reload, (ev) => ev.type === "ticket" || ev.type === "reminders");
 
   useEffect(() => {
     if (page.data) reloadStats();
@@ -138,6 +138,11 @@ export default function QueuePage() {
             {t.channel === "email" && (
               <span className="muted" title="Arrived by email">
                 <Icon name="mail" size={12} />
+              </span>
+            )}
+            {t.my_reminder_at && (
+              <span title={`Your reminder: ${fmt(t.my_reminder_at)}`} aria-label={`Your reminder at ${fmt(t.my_reminder_at)}`}>
+                <Icon name="bell" size={12} className="teal" />
               </span>
             )}
             <span className="push-right">

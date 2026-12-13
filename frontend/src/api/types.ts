@@ -36,6 +36,7 @@ export interface TicketSummary {
   updated_at: string;
   sla: Sla;
   ai_summary?: string | null; // staff only
+  my_reminder_at?: string | null; // staff only: your next pending reminder on this ticket
 }
 
 export interface LinkedTicket {
@@ -389,4 +390,12 @@ export interface AlertItem {
 export interface AlertList {
   unread: number;
   items: AlertItem[];
+}
+
+export interface ReminderItem {
+  id: number;
+  ticket_id: number;
+  due_at: string;
+  note: string;
+  created_at: string;
 }

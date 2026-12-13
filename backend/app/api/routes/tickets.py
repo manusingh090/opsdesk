@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Query, Response, status
@@ -26,6 +27,7 @@ from app.db.models import (
     Agency,
     Booking,
     Comment,
+    Reminder,
     Ticket,
     TicketLink,
     User,
@@ -126,7 +128,20 @@ def list_tickets(
         .limit(limit)
         .offset(offset)
     ).all()
-    return TicketPage(items=[summary(t, now, p.is_staff) for t in rows], total=total)
+    mine: dict[int, datetime] = {}
+    if p.is_staff and rows:  # your next pending reminder per ticket, for the reminder icon (one query)
+        mine = dict(
+            db.execute(
+                select(Reminder.ticket_id, func.min(Reminder.due_at))
+                .where(
+                    Reminder.user_id == p.user_id,
+                    Reminder.status == "pending",
+                    Reminder.ticket_id.in_([t.id for t in rows]),
+                )
+                .group_by(Reminder.ticket_id)
+            ).all()
+        )
+    return TicketPage(items=[summary(t, now, p.is_staff, mine.get(t.id)) for t in rows], total=total)
 
 
 @router.post("", response_model=TicketDetail, status_code=status.HTTP_201_CREATED)

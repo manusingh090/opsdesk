@@ -492,3 +492,26 @@ class Notification(Base):
     dedupe_key: Mapped[str | None] = mapped_column(String(120))
     created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
     read_at: Mapped[datetime | None] = mapped_column(TS)
+
+
+class Reminder(Base):
+    """A staff member's "remind me" on a ticket. Personal: only its owner sees it (RLS on app.user_id).
+
+    It never hides the ticket or pauses its SLA. When due, the reminder job turns it into an
+    alert and a timeline entry, in one transaction (platform/reminders.py).
+    """
+
+    __tablename__ = "reminders"
+    __table_args__ = (
+        CheckConstraint("status in ('pending','fired','cancelled')", name="reminders_status_ck"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    agency_id: Mapped[int] = mapped_column(ForeignKey("agencies.id"))
+    ticket_id: Mapped[int] = mapped_column(ForeignKey("tickets.id", ondelete="CASCADE"), index=True)
+    due_at: Mapped[datetime] = mapped_column(TS)
+    note: Mapped[str] = mapped_column(String(300), default="")
+    status: Mapped[str] = mapped_column(String(10), default="pending")
+    created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+    fired_at: Mapped[datetime | None] = mapped_column(TS)

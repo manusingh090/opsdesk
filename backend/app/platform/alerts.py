@@ -70,11 +70,14 @@ def alert(
     return True
 
 
-def announce(db: Session, user_id: int) -> None:
-    """Queue a live event telling one user's open tabs to refresh their bell (delivered at commit)."""
-    from app.platform.live import CHANNEL  # late import: live imports auth, which imports the DB layer
+def announce(db: Session, user_id: int, what: str = "alerts") -> None:
+    """Queue a live event for one user's open tabs (delivered at commit): their bell ("alerts")
+    or their reminders ("reminders") changed. The hub sends it to that user only."""
+    from app.platform.live import CHANNEL, PERSONAL_EVENTS  # late import: live imports auth, which imports the DB layer
 
-    payload = json.dumps([{"type": "alerts", "ticket_id": None, "agency_id": None, "user_id": user_id}])
+    if what not in PERSONAL_EVENTS:
+        raise ValueError(f"not a personal event: {what!r}")
+    payload = json.dumps([{"type": what, "ticket_id": None, "agency_id": None, "user_id": user_id}])
     db.execute(text("SELECT pg_notify(:c, :p)"), {"c": CHANNEL, "p": payload})
 
 

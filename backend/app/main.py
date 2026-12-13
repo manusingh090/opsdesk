@@ -18,6 +18,7 @@ from app.api.routes import (
     live,
     pilot,
     reference,
+    reminders,
     routing,
     side_threads,
     stats,
@@ -78,6 +79,7 @@ app.include_router(automations.router)
 app.include_router(inbox.router)
 app.include_router(templates.router)
 app.include_router(alerts.router)
+app.include_router(reminders.router)
 
 
 @app.get("/api/health")

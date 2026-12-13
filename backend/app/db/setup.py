@@ -65,13 +65,15 @@ _POLICIES: dict[str, str] = {
     "reply_templates": "app_is_staff()",
 }
 
-# Alerts belong to one person, so they get two policies instead of one USING expression:
+# Alerts and reminders belong to one person, so they get two policies instead of one USING expression:
 # - read, change, delete: only your own (or background jobs running as system);
 # - insert: anyone allowed to act on the ticket, because what causes an alert is often
 #   someone else's action (a lead assigning you a ticket, an agency replying). Inserts must
 #   not use RETURNING, which Postgres checks against the read policy (see platform/alerts.py).
 _PERSONAL_POLICIES: dict[str, tuple[str, str]] = {
     "notifications": ("user_id = app_user() OR app_is_system()", "app_is_staff() OR agency_id = app_agency()"),
+    # A reminder is set by its owner for themselves; only the reminder job (system) acts for others.
+    "reminders": ("user_id = app_user() OR app_is_system()", "app_is_system() OR (app_is_staff() AND user_id = app_user())"),
 }
 
 # Additive, idempotent changes for databases created before a column existed.
@@ -101,6 +103,8 @@ _MIGRATIONS = [
     "CREATE INDEX IF NOT EXISTS outbound_emails_due_idx ON outbound_emails (next_attempt_at) WHERE status = 'queued'",
     "CREATE INDEX IF NOT EXISTS notifications_user_created_idx ON notifications (user_id, created_at DESC)",
     "CREATE INDEX IF NOT EXISTS notifications_created_idx ON notifications (created_at)",
+    "CREATE INDEX IF NOT EXISTS reminders_due_idx ON reminders (due_at) WHERE status = 'pending'",
+    "CREATE INDEX IF NOT EXISTS reminders_user_pending_idx ON reminders (user_id, ticket_id) WHERE status = 'pending'",
     "CREATE INDEX IF NOT EXISTS notifications_unread_idx ON notifications (user_id) WHERE read_at IS NULL",
 ]
 

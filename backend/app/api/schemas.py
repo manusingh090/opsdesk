@@ -167,6 +167,7 @@ class TicketSummary(BaseModel):
     updated_at: datetime
     sla: SlaOut
     ai_summary: str | None = None  # staff only: the LLM's one-line summary
+    my_reminder_at: datetime | None = None  # staff only: your next pending reminder on this ticket
 
 
 class TicketPage(BaseModel):

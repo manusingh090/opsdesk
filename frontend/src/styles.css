@@ -580,3 +580,8 @@ details.more > summary { cursor: pointer; }
 .bell-text { grid-column: 1 / -1; font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
 .hotel-time { display: inline-flex; flex-direction: column; gap: 1px; }
 .clock-due { display: inline-flex; gap: 6px; align-items: baseline; }
+.reminders label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--ink-2); }
+.reminder-presets { flex-wrap: wrap; }
+.reminder-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.reminder-list li { display: flex; align-items: center; gap: 10px; }
+.reminder-list .muted { flex: 1; overflow-wrap: anywhere; }

@@ -10,6 +10,8 @@ logged and retried on the next tick; it never stops the loop.
   still "reading", portal tickets still unread). Safe on every API instance: each
   item is decided under a row lock and checked again first.
 - IMAP poller: reads the support mailbox (only when OPSDESK_IMAP_* is set).
+- Reminders: every 30s, turns due "remind me" reminders into alerts and timeline
+  entries (platform/reminders.py). Safe on every API instance (SKIP LOCKED).
 - Outbox: emails staff replies to agencies (mail/outbox.py). Runs in every send mode,
   so with sending off it marks waiting emails "not sent" instead of leaving them queued.
 """
@@ -22,13 +24,14 @@ from app.ai import ticket_reading
 from app.config import Settings
 from app.mail import intake, outbox
 from app.mail.imap_poller import ImapPoller
-from app.platform import alerts
+from app.platform import alerts, reminders
 from app.tickets.escalation import sweep_breaches
 from app.tickets.idempotency import purge_expired as purge_expired_keys
 
 log = logging.getLogger(__name__)
 
 READING_SWEEP_SECONDS = 60
+REMINDER_SECONDS = 30
 
 
 async def every(stop: asyncio.Event, seconds: float, name: str, job: Callable[[], str | None]) -> None:
@@ -66,6 +69,11 @@ def ticket_reading_job() -> str | None:
     return f"finished reading {n} ticket(s) left half-done" if n else None
 
 
+def reminder_job() -> str | None:
+    n = reminders.fire_due()
+    return f"fired {n} reminder(s)" if n else None
+
+
 def outbox_job() -> str | None:
     n = outbox.send_due()
     return f"sent {n} email(s)" if n else None
@@ -85,6 +93,7 @@ def start(stop: asyncio.Event, settings: Settings) -> list[asyncio.Task[None]]:
         asyncio.create_task(every(stop, READING_SWEEP_SECONDS, "Email reading monitor", email_reading_job)),
         asyncio.create_task(every(stop, READING_SWEEP_SECONDS, "Ticket reading monitor", ticket_reading_job)),
         asyncio.create_task(every(stop, settings.outbox_poll_seconds, "Outbox", outbox_job)),
+        asyncio.create_task(every(stop, REMINDER_SECONDS, "Reminders", reminder_job)),
     ]
     if settings.mail_send_mode != "off":
         log.info("Outbox sending in %s mode%s", settings.mail_send_mode,

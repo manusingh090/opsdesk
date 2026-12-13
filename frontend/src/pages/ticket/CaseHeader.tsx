@@ -5,6 +5,7 @@ import HotelTime from "../../components/HotelTime";
 import { Icon } from "../../components/icons";
 import { PriorityPill, SlaBadge, StatusPill } from "../../components/ui";
 import { composerKeys, useShortcuts } from "../../app/shortcuts";
+import Reminders from "./Reminders";
 import type { Act } from "./shared";
 
 /** The status flow shown under the header. Escalated sits outside it and shows as a chip. */
@@ -15,7 +16,7 @@ const FLOW_LABEL: Record<string, string> = { new: "New", open: "Open", pending: 
 export default function CaseHeader({ t, staff, busy, act, now }: { t: TicketDetail; staff: boolean; busy: boolean; act: Act; now: number }) {
   const meta = useApi<Meta>(staff ? "/meta" : null);
   const [editIntent, setEditIntent] = useState(false);
-  const [mode, setMode] = useState<"escalate" | "deescalate" | "transfer" | null>(null);
+  const [mode, setMode] = useState<"escalate" | "deescalate" | "transfer" | "remind" | null>(null);
   const [text, setText] = useState("");
   const workable = ["new", "open", "pending"].includes(t.status);
   const agents = useApi<Agent[]>(staff && mode === "transfer" ? "/agents" : null);
@@ -104,6 +105,9 @@ export default function CaseHeader({ t, staff, busy, act, now }: { t: TicketDeta
 
         {staff && (
           <div className="case-actions">
+            <button className="btn btn-small" aria-expanded={mode === "remind"} onClick={() => setMode(mode === "remind" ? null : "remind")}>
+              <Icon name="bell" size={14} /> Remind me
+            </button>
             {workable && (
               <button className="btn btn-small" disabled={busy} onClick={() => setMode(mode === "transfer" ? null : "transfer")}>
                 <Icon name="transfer" size={14} /> Transfer
@@ -151,6 +155,7 @@ export default function CaseHeader({ t, staff, busy, act, now }: { t: TicketDeta
           })}
       </div>
 
+      {mode === "remind" && <Reminders t={t} onClose={() => setMode(null)} />}
       {mode === "transfer" && (
         <div className="case-panel">
           <select

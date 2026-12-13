@@ -199,8 +199,9 @@ Each table has a policy that reads the role and agency (`backend/app/db/setup.py
 In plain words: staff see everything; an agency sees only rows with its own
 `agency_id`, and only the public ones.
 
-Alerts (`notifications`) are the one table where rows belong to a person, so
-they use `app.user_id` and two policies instead of one:
+Alerts (`notifications`) and reminders are the tables where rows belong to a
+person, so they use `app.user_id` and two policies instead of one (reminders:
+only you can insert your own). For alerts:
 
 ```python
 "notifications": ("user_id = app_user() OR app_is_system()",          # read, change, delete
@@ -938,6 +939,34 @@ monitor; the ticket timeline keeps the history.
   (cascade). Tickets are not deleted today.
 - **No email or desktop notification** (by design for now). If the tab is
   closed, the count waits until you come back.
+
+### Reminders
+
+**What it does.** "Remind me" in the ticket header (staff) sets a reminder for
+yourself: in 1 hour, in 4 hours, tomorrow 09:00 your time, or 3 hours before
+check-in, with an optional note. The ticket is not hidden and its SLA keeps
+running. Your queue cards show a small bell on tickets where you have one.
+
+**How it works.** `backend/app/platform/reminders.py` and
+`backend/app/api/routes/reminders.py`. The browser sends the exact instant; the
+server refuses times less than a minute ahead or more than 60 days ahead, times
+without a zone, and more than 10 pending reminders per person per ticket, and
+accepts an `Idempotency-Key` so a double click sets one. Every 30 seconds the
+reminder job claims due rows with `FOR UPDATE SKIP LOCKED` (so two API
+processes never fire one twice) and, in one transaction, adds an alert of kind
+`reminder`, an internal timeline entry "Reminder for <name>: <note>", and marks
+it fired. Setting, cancelling and firing send a `{"type":"reminders"}` live
+event to your own tabs only, so the queue icon updates at once.
+
+**Weak spots.**
+
+- **Up to 30 seconds late** (read). The job's interval.
+- **Fires on resolved or closed tickets too** (by design). A follow-up after
+  resolution ("check the refund landed") is a normal use; cancel it if not.
+- **"Tomorrow 09:00" is your browser's time**, not the hotel's (by design: it is
+  your reminder).
+- **Nobody else can see it** (by design). A lead cannot see what reminders an
+  agent has set on a ticket they take over; reassignment does not move them.
 
 ---
 

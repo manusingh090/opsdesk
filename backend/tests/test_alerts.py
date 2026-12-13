@@ -254,8 +254,9 @@ def _principal(user_id: int, role: str = "agent", agency_id: int | None = None) 
     return Principal(user_id, role, agency_id, "x")
 
 
-def test_alert_events_reach_only_their_owner():
-    ev = {"type": "alerts", "ticket_id": None, "agency_id": None, "user_id": 7}
+@pytest.mark.parametrize("kind", ["alerts", "reminders"])
+def test_personal_events_reach_only_their_owner(kind):
+    ev = {"type": kind, "ticket_id": None, "agency_id": None, "user_id": 7}
     assert Client(None, _principal(7)).allowed(ev)
     assert not Client(None, _principal(8)).allowed(ev)
     assert not Client(None, _principal(9, "lead")).allowed(ev)
