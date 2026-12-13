@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.db.models import User
 from app.db.session import RlsContext, session_for, utcnow
+from app.platform import partner
 
 _ITERATIONS = 210_000
 STAFF_ROLES = ("agent", "em", "lead")
@@ -59,6 +60,7 @@ class Principal:
     role: str
     agency_id: int | None
     name: str
+    api_key_id: int | None = None  # set when the caller is a partner system using an API key
 
     @property
     def is_staff(self) -> bool:
@@ -100,6 +102,8 @@ def session_from_token(token: str) -> tuple[Principal, int]:
 def get_principal(creds: HTTPAuthorizationCredentials | None = Depends(_bearer)) -> Principal:
     if creds is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not signed in")
+    if partner.is_api_key(creds.credentials):
+        return partner.principal_for(creds.credentials)
     return session_from_token(creds.credentials)[0]
 
 

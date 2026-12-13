@@ -8,6 +8,7 @@ import Layout from "./components/Layout";
 import { Loading } from "./components/ui";
 import AgentsPage from "./pages/AgentsPage";
 import AccountsPage from "./pages/AccountsPage";
+import DeveloperPage from "./pages/DeveloperPage";
 import DisruptionsPage from "./pages/DisruptionsPage";
 import PublicTrackPage from "./pages/PublicTrackPage";
 import TrackPage from "./pages/TrackPage";
@@ -73,6 +74,7 @@ function AppRoutes() {
         <Route path="/disruptions" element={<DisruptionsPage />} />
         <Route path="/track" element={<TrackPage />} />
         <Route path="/accounts" element={<AccountsPage />} />
+        <Route path="/developers" element={<DeveloperPage />} />
         <Route path="/inbox" element={<InboxPage />} />
         <Route path="/templates" element={<TemplatesPage />} />
         <Route path="*" element={<Navigate to={HOME[user.role]} replace />} />

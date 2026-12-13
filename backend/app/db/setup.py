@@ -43,6 +43,10 @@ _POLICIES: dict[str, str] = {
     "users": "app_is_staff() OR agency_id = app_agency() OR agency_id IS NULL",
     "bookings": "app_is_staff() OR agency_id = app_agency()",
     "tracker_lookups": "app_is_staff() OR agency_id = app_agency()",
+    "api_keys": "app_is_staff() OR agency_id = app_agency()",
+    "webhook_subscriptions": "app_is_staff() OR agency_id = app_agency()",
+    "webhook_deliveries": "app_is_staff() OR agency_id = app_agency()",
+    "webhook_receipts": "app_is_staff() OR agency_id = app_agency()",
     "tickets": "app_is_staff() OR agency_id = app_agency()",
     "ticket_links": "app_is_staff() OR agency_id = app_agency()",
     # Agencies only see public timeline events and external replies, never internal notes.

@@ -843,3 +843,18 @@ a.chip-incident:hover { text-decoration: none; filter: brightness(0.98); }
 .warn-text { color: #b45309; font-weight: 600; }
 .bad-text { color: var(--red); font-weight: 600; }
 .service-level { margin-top: 6px; }
+
+/* ---------- partner API and webhooks ---------- */
+.secret { background: var(--amber-soft); border: 1px solid #fcd9a0; border-radius: 8px; padding: 8px 10px; margin-bottom: 10px; }
+.secret code { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; overflow-x: auto; white-space: nowrap; font-size: 12.5px; }
+.hook { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-bottom: 10px; }
+.hook-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.hook-new { display: flex; flex-direction: column; gap: 6px; }
+.deliveries { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.deliveries li { display: flex; gap: 8px; align-items: center; }
+.dot-status { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--line); }
+.dot-sent { background: var(--green); }
+.dot-queued { background: #f59e0b; }
+.dot-failed { background: var(--red); }
+.receipts { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+pre.code { background: #0f172a; color: #e2e8f0; padding: 12px 14px; border-radius: 8px; font-size: 12px; overflow-x: auto; margin: 0; }

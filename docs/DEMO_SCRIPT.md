@@ -102,6 +102,15 @@ With an AI provider configured (`OPSDESK_LLM_API_KEY` and `OPSDESK_LLM_MODEL`), 
 2. Move Northwind to **Platinum**: its open tickets get tighter deadlines at once, and their timelines say why. (Move it back afterwards.)
 3. Signed in as an agency, **New ticket** shows its own service level.
 
+## Partner API and webhooks (Problem 1: one place for every channel), about 45 seconds
+
+**Say:** "Big agencies don't want another portal; they want their own systems to talk to ours."
+
+1. Sign in as `team@lotus.demo` and open **Developers**. **Create key**: it is shown once, and only a hash is kept.
+2. **Use the test receiver**, then **Send test**. Within seconds the delivery shows *200*, and the receiver shows *signature valid*.
+3. Raise a ticket (in the portal, or with the curl in **Quick start** and the key). A `ticket.created` event arrives. Replies, status changes and proactive cases arrive the same way.
+4. Point out that the key acts as Lotus: the API returns only Lotus's tickets, and it cannot create keys.
+
 ## Disruption mode (Problem 4 at scale), about 60 seconds, after Journey D
 
 **Say:** "One hotel overbooks and three agencies write in within hours. Today three agents chase the same hotel and three agencies wait."

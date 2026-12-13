@@ -25,6 +25,7 @@ const NAV: Record<Role, NavItem[]> = {
     { to: "/queue/all", label: "Our tickets", icon: "list", stat: "open", section: "queues" },
     { to: "/track", label: "Track a booking", icon: "search", section: "queues" },
     { to: "/export", label: "Export our tickets", icon: "download", section: "workspace" },
+    { to: "/developers", label: "Developers", icon: "branch", section: "workspace" },
   ],
   agent: [
     { to: "/queue/mine", label: "My queue", icon: "user", stat: "mine", section: "queues" },
@@ -113,6 +114,7 @@ function pageTitle(path: string, role: Role, agency: string | null): string {
     "/disruptions": "Disruptions",
     "/track": "Tracker",
     "/accounts": "Accounts",
+    "/developers": "Developers",
     "/suppliers": "Suppliers and hotels",
     "/routing": "Routing",
     "/automations": "Automations",

@@ -884,3 +884,49 @@ def test_account_tiers_shape_the_sla():
         assert d["agency_tier"] == "platinum" and d["sla"]["basis"].startswith("Platinum P3 target 12h")
     finally:
         lead.patch(f"/api/accounts/{nor_id}", json={"tier": "silver"})
+
+
+def _wait_for(fn, timeout: float = 25.0):
+    deadline = time.monotonic() + timeout
+    while True:
+        out = fn()
+        if out or time.monotonic() > deadline:
+            return out
+        time.sleep(0.5)
+
+
+def test_partner_api_key_acts_as_the_agency_only():
+    lot = client("team@lotus.demo")
+    created = lot.post("/api/partner/keys", json={"name": "Lotus booking engine"}).json()
+    key = created["key"]
+    assert key.startswith("odk_") and "key" not in lot.get("/api/partner/keys").json()[0]  # shown once
+    api = httpx.Client(base_url=API, timeout=20, headers={"Authorization": f"Bearer {key}"})
+    try:
+        t = api.post("/api/tickets", json={"title": "Raised by our booking engine", "description": "Automatic ticket from the Lotus booking engine for a rate mismatch.", "priority": "P3"})
+        assert t.status_code == 201 and t.json()["agency_name"] == "Lotus Trails"
+        names = {i["agency_name"] for i in api.get("/api/tickets").json()["items"]}
+        assert names == {"Lotus Trails"}  # row-level security, as in the portal
+        assert api.post("/api/partner/keys", json={"name": "sneaky"}).status_code == 403  # keys can't make keys
+        assert client("lead@opsdesk.demo").post("/api/partner/keys", json={"name": "x"}).status_code == 403  # agencies only
+    finally:
+        lot.delete(f"/api/partner/keys/{created['id']}")
+    assert api.get("/api/tickets").status_code == 401  # revoked
+
+
+def test_webhooks_are_signed_and_delivered():
+    lot = client("team@lotus.demo")
+    assert lot.post("/api/partner/webhooks", json={"url": "http://insecure.example/hook"}).status_code == 422
+    hook = lot.post("/api/partner/webhooks", json={"url": "test-receiver", "events": ["ticket.created"]}).json()
+    assert hook["secret"].startswith("whsec_")
+    try:
+        t = lot.post("/api/tickets", json={"title": "Webhook check", "description": "Please confirm the late check-out for our guest.", "priority": "P3"}).json()
+        got = _wait_for(lambda: [r for r in lot.get("/api/partner/receipts").json() if r["body"].get("ticket", {}).get("id") == t["id"]])
+        assert got and got[0]["event"] == "ticket.created" and got[0]["signature_ok"]
+        lot.post(f"/api/partner/webhooks/{hook['id']}/test")
+        assert _wait_for(lambda: [r for r in lot.get("/api/partner/receipts").json() if r["event"] == "ping"])
+        hooks = lot.get("/api/partner/webhooks").json()["webhooks"]
+        assert any(d["status"] == "sent" and d["code"] == 200 for h in hooks for d in h["deliveries"])
+        others = client("ops@skyline.demo").get("/api/partner/receipts").json()
+        assert all(r["body"].get("ticket", {}).get("id") != t["id"] for r in others)  # RLS
+    finally:
+        lot.delete(f"/api/partner/webhooks/{hook['id']}")

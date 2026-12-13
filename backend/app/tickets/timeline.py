@@ -3,6 +3,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from app.platform import webhooks
 from app.db.models import Ticket, TimelineEvent
 from app.db.session import utcnow
 
@@ -31,4 +32,6 @@ def add_event(
         at=at or utcnow(),
     )
     db.add(event)
+    if public:  # the agency can see it, so its systems may hear about it
+        webhooks.enqueue(db, ticket, kind, summary, actor_label, event.at)
     return event
