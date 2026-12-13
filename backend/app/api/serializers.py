@@ -185,6 +185,10 @@ def detail(db: Session, p: Principal, t: Ticket, now: datetime) -> TicketDetail:
         allowed_transitions=allowed_transitions(p, t),
         can_escalate=p.is_staff and t.status in ("new", "open", "pending"),
         can_deescalate=p.role in ("em", "lead") and t.status == "escalated",
+        # Set when this ticket was closed as a duplicate (tickets/merge.py); the event is public.
+        merged_into=next(
+            (e.data.get("into") for e in reversed(events) if e.kind == "merged" and t.status == "closed" and e.data.get("into")), None
+        ),
     )
     if p.is_staff:
         _add_deliveries(db, out.comments)

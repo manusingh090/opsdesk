@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useOutletContext, useParams } from "react-router-dom";
+import { useContext, useState } from "react";
+import { Link, useOutletContext, useParams } from "react-router-dom";
 import { api, useApi } from "../../api/client";
 import type { TicketDetail } from "../../api/types";
 import { isStaff, useAuth } from "../../app/auth";
@@ -40,6 +40,7 @@ function TicketBody({ id }: { id: number }) {
   const [actionError, setActionError] = useState<string | null>(null);
   const [showRouting, setShowRouting] = useState(false);
 
+  const caseHref = useContext(CaseHref);
   const act: Act = async (path, body, method = "POST", idempotencyKey) => {
     setBusy(true);
     setActionError(null);
@@ -64,6 +65,13 @@ function TicketBody({ id }: { id: number }) {
   return (
     <TicketPresence ticketId={id} enabled={staff}>
       <div className="page ticket">
+        {t.merged_into && (
+          <div className="state merged-banner" role="status">
+            <span>
+              This ticket was merged into <Link to={caseHref(t.merged_into)}>#{t.merged_into}</Link>. Replies continue there.
+            </span>
+          </div>
+        )}
         <CaseHeader t={t} staff={staff} busy={busy} act={act} now={now} />
         <PresenceLine />
         {actionError && <ErrorBox message={actionError} />}

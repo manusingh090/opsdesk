@@ -72,6 +72,7 @@ export interface TicketDetail extends TicketSummary {
   allowed_transitions: string[];
   can_escalate: boolean;
   can_deescalate: boolean;
+  merged_into?: number | null; // closed as a duplicate of this ticket
   side_threads: SideThread[];
   triage?: Triage | null; // staff only
   reading?: boolean; // staff only: background reading not finished

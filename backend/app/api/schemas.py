@@ -102,6 +102,10 @@ class LinkIn(BaseModel):
     target_id: int
 
 
+class MergeIn(BaseModel):
+    into_id: int
+
+
 class LinkAction(BaseModel):
     action: Literal["confirm", "dismiss"]
 
@@ -273,6 +277,7 @@ class TicketDetail(TicketSummary):
     allowed_transitions: list[str]
     can_escalate: bool
     can_deescalate: bool
+    merged_into: int | None = None  # closed as a duplicate of this ticket
     side_threads: list[ThreadOut] = []
     triage: dict[str, Any] | None = None  # staff only: how the complaint was read (ai.triage.Triage)
     reading: bool = False  # staff only: the background reading has not finished yet

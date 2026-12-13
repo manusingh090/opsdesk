@@ -14,6 +14,7 @@ from app.api.schemas import (
     EscalateIn,
     LinkAction,
     LinkIn,
+    MergeIn,
     TicketCreate,
     TicketDetail,
     TicketPage,
@@ -35,7 +36,7 @@ from app.db.models import (
 from app.db.session import SYSTEM, session_for, utcnow
 from app.mail import outbox
 from app.platform import alerts, automations
-from app.tickets import escalation, idempotency, linkage, pipeline, routing
+from app.tickets import escalation, idempotency, linkage, merge, pipeline, routing
 from app.tickets.factory import new_ticket
 from app.tickets.priority import AGENCY_PRIORITIES
 from app.tickets.side_threads import note_transfer
@@ -407,6 +408,19 @@ def link_ticket(ticket_id: int, body: LinkIn, p: Principal = Depends(require_sta
     add_event(db, t, "linked", f"Linked to #{other.id} by {p.name}", actor_label=p.name, actor_id=p.user_id)
     db.commit()
     return _detail(db, p, t.id)
+
+
+@router.post("/{ticket_id}/merge", response_model=TicketDetail)
+def merge_ticket(ticket_id: int, body: MergeIn, p: Principal = Depends(require_staff), db: Session = Depends(get_db)) -> TicketDetail:
+    """Close this ticket as a duplicate of ``into_id`` (tickets/merge.py). Returns this ticket, now closed."""
+    try:
+        merge.merge(db, ticket_id, body.into_id, actor_label=p.name, actor_id=p.user_id)
+    except merge.MergeError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    except LookupError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+    db.commit()
+    return _detail(db, p, ticket_id)
 
 
 @router.post("/{ticket_id}/links/{link_id}", response_model=TicketDetail)
