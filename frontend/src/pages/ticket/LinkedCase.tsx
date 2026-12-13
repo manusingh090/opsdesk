@@ -1,4 +1,4 @@
-import { useContext } from "react";
+import { useContext, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import type { TicketDetail } from "../../api/types";
 import { Icon } from "../../components/icons";
@@ -41,6 +41,7 @@ export default function LinkedCase({ t, staff, busy, act }: { t: TicketDetail; s
           <CaseList items={t.related} showBooking />
         </>
       )}
+      {staff && !isDone(t.status) && <MergeInto t={t} candidates={sameIssue} busy={busy} act={act} />}
       {staff && t.suggested_links.length > 0 && (
         <>
           <h4>Suggested</h4>
@@ -86,5 +87,61 @@ function CaseList({ items, showBooking = false }: { items: TicketDetail["case"];
         </li>
       ))}
     </ul>
+  );
+}
+
+/**
+ * Close this ticket as a duplicate of another (POST /tickets/{id}/merge). Open tickets on the same
+ * booking and issue are offered first; any other ticket number can be typed. The server checks the
+ * rules (same agency, both open, no open side conversation).
+ */
+function MergeInto({ t, candidates, busy, act }: { t: TicketDetail; candidates: TicketDetail["case"]; busy: boolean; act: Act }) {
+  const [open, setOpen] = useState(false);
+  const [target, setTarget] = useState("");
+  const go = (into: number) => {
+    if (!window.confirm(`Merge #${t.id} into #${into}?\n\n#${t.id} will be closed. Its request and messages are copied to #${into} as an internal note, and the agency sees "Merged into #${into}". Replies continue on #${into}.`)) return;
+    void act("/merge", { into_id: into }).then((ok) => ok && setOpen(false));
+  };
+  if (!open) {
+    return (
+      <button type="button" className="btn btn-small merge-open" disabled={busy} onClick={() => setOpen(true)}>
+        Duplicate? Merge into another ticket
+      </button>
+    );
+  }
+  return (
+    <div className="merge-box">
+      <h4>Merge #{t.id} into</h4>
+      {candidates.length > 0 && (
+        <ul className="merge-candidates">
+          {candidates.map((c) => (
+            <li key={c.id}>
+              <button type="button" className="btn btn-small" disabled={busy} onClick={() => go(c.id)}>
+                #{c.id} {c.title}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form
+        className="row"
+        onSubmit={(e: FormEvent) => {
+          e.preventDefault();
+          go(Number(target.replace("#", "")));
+        }}
+      >
+        <label className="small" htmlFor={`merge-${t.id}`}>
+          {candidates.length ? "Or ticket" : "Ticket"}
+        </label>
+        <input id={`merge-${t.id}`} value={target} onChange={(e) => setTarget(e.target.value)} inputMode="numeric" pattern="#?[0-9]+" placeholder="#1008" required size={7} />
+        <button className="btn btn-small btn-primary" disabled={busy || !target.trim()}>
+          Merge
+        </button>
+        <button type="button" className="btn btn-small btn-ghost" onClick={() => setOpen(false)}>
+          Cancel
+        </button>
+      </form>
+      <p className="muted small">#{t.id} is closed and its messages are copied over. Nothing is deleted.</p>
+    </div>
   );
 }

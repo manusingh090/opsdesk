@@ -387,6 +387,36 @@ earlier ones, so without the cap old tickets collect a long list.
 
 ---
 
+### Merging a duplicate ticket
+
+**What it does.** When an agency opens two tickets for one problem (for example two
+portal requests about the same refund a few minutes apart), staff close one as a
+duplicate of the other, so the agency gets one reply on one ticket.
+
+**How it works.** `backend/app/tickets/merge.py`, `POST /api/tickets/{id}/merge`
+(`{"into_id": N}`, staff only), and "Duplicate? Merge into another ticket" in the
+Linked case panel (`pages/ticket/LinkedCase.tsx`). The panel offers the open
+tickets on the same booking and issue first; any ticket number can be typed.
+
+- **Rules:** same agency; both tickets open (new, open, pending or escalated); the
+  duplicate has no open side conversation, which would be cut off. Both rows are
+  locked in id order, so two merges at once cannot deadlock or both win.
+- **The main ticket** gets one internal note with the duplicate's request and every
+  message on it, with authors and times, and a timeline note. If the duplicate had a
+  higher priority, a timeline note says so; the priority is not changed silently.
+- **The duplicate** is closed with a public timeline note "Merged into #N", and its
+  page shows a banner linking to the main ticket (`merged_into` in the ticket
+  details), for staff and the agency.
+- Both get a confirmed link. Nothing is deleted.
+
+**Weak spots.**
+
+- **No unmerge** (read). Reopen the closed ticket by hand if a merge was wrong.
+- **The agency's messages are copied as an internal note** (read), so the agency
+  does not see them again on the main ticket; staff reply there.
+- **Nothing stops the duplicate being created** (read). The portal does not yet warn
+  about an open ticket on the same booking; see the planned portal check.
+
 ## 7. The travel clock and escalation
 
 **What it does.** Sets a deadline based on when the guest arrives, not only on
