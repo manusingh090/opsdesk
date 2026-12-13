@@ -1,4 +1,5 @@
 import { useContext, useState } from "react";
+import PlaybookCard from "./PlaybookCard";
 import { SurveyForm, SurveyResult } from "../../components/Survey";
 import { Translated, isForeign, languageName } from "../../components/Language";
 import { Link, useOutletContext, useParams } from "react-router-dom";
@@ -105,6 +106,7 @@ function TicketBody({ id }: { id: number }) {
                 <SurveyResult s={t.survey} who={staff ? "Agency's rating:" : "Your rating:"} />
               </div>
             )}
+            {staff && <PlaybookCard t={t} onChanged={ticket.reload} now={now} />}
             <div className="card">
               <div className="card-head">
                 <h3>Request</h3>

@@ -37,7 +37,7 @@ from app.db.models import (
 from app.db.session import SYSTEM, session_for, utcnow
 from app.mail import outbox
 from app.platform import alerts, automations
-from app.tickets import escalation, idempotency, linkage, merge, pipeline, routing
+from app.tickets import escalation, idempotency, linkage, merge, pipeline, playbooks, routing
 from app.tickets.factory import new_ticket
 from app.tickets.priority import AGENCY_PRIORITIES
 from app.tickets.side_threads import note_transfer
@@ -275,6 +275,8 @@ def update_ticket(
         t.status = body.status
         t.resolved_at = utcnow() if body.status == "resolved" else (t.resolved_at if body.status == "closed" else None)
         add_event(db, t, "status", f"Status {old} → {t.status}", public=True, **actor)
+        if body.status == "resolved" and (skipped := playbooks.missing_required(db, t)):
+            add_event(db, t, "playbook", f"Resolved with {len(skipped)} required playbook step(s) not done: " + "; ".join(skipped), **actor)
 
     db.commit()
     return _detail(db, p, t.id)

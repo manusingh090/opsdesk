@@ -26,6 +26,7 @@ from app.api.routes import (
     surveys,
     calendar,
     handover,
+    playbooks,
     tracker,
     proactive,
     suppliers,
@@ -105,6 +106,7 @@ app.include_router(supplier_portal.router)
 app.include_router(surveys.router)
 app.include_router(calendar.router)
 app.include_router(handover.router)
+app.include_router(playbooks.router)
 app.include_router(tracker.router)
 
 

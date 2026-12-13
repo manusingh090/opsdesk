@@ -1050,3 +1050,50 @@ def test_shift_handover_brief_and_note():
     priya = client("agent22@opsdesk.demo")
     assert any(h["for_me"] for h in priya.get("/api/handover/history").json())
     assert any(n["kind"] == "handover" for n in priya.get("/api/alerts").json()["items"])
+
+
+def test_journey_a_skipped_the_reminder_step():
+    lead, sky = client("lead@opsdesk.demo"), client("ops@skyline.demo")
+    first = min(lead.get("/api/tickets", params={"view": "all", "tboh": "4471882"}).json()["items"], key=lambda i: i["id"])
+    pb = lead.get(f"/api/tickets/{first['id']}").json()["playbook"]
+    assert pb["name"] == "Refund delay" and pb["done"] == 3
+    assert any("reminder" in m.lower() for m in pb["missing_required"])
+    assert sky.get(f"/api/tickets/{first['id']}").json()["playbook"] is None  # staff only
+
+
+def test_playbook_steps_act_in_one_click():
+    lead, sky = client("lead@opsdesk.demo"), client("ops@skyline.demo")
+    t = sky.post("/api/tickets", json={"title": "Refund not received", "description": "We cancelled in time last week and the refund has not arrived.", "priority": "P3", "intent": "refund_delay", "tboh": "4471950"}).json()
+    read_ticket(lead, t["id"])
+    steps = {s["position"]: s for s in lead.get(f"/api/tickets/{t['id']}").json()["playbook"]["steps"]}
+    base = f"/api/tickets/{t['id']}/playbook"
+    tpl = lead.post(f"{base}/{steps[3]['id']}", json={"run": True}).json()
+    assert tpl["result"]["type"] == "template" and "4471950" in tpl["result"]["text"]
+    rem = lead.post(f"{base}/{steps[4]['id']}", json={"run": True}).json()
+    assert rem["result"]["type"] == "reminder"
+    pend = lead.post(f"{base}/{steps[5]['id']}", json={"run": True}).json()
+    assert pend["status"] == "pending" and pend["playbook"]["done"] == 3
+    assert lead.post(f"{base}/{steps[3]['id']}", json={"done": False}).json()["playbook"]["done"] == 2  # untick
+    assert sky.post(f"{base}/{steps[1]['id']}", json={}).status_code == 403
+
+    lead.patch(f"/api/tickets/{t['id']}", json={"status": "resolved"})
+    tl = lead.get(f"/api/tickets/{t['id']}").json()["timeline"]
+    assert any(e["kind"] == "playbook" and e["summary"].startswith("Resolved with") for e in tl)
+    ov = lead.get("/api/playbooks").json()
+    refund = next(p for p in ov["playbooks"] if p["intent"] == "refund_delay")
+    assert "skipped" in refund["metrics"]
+
+
+def test_lead_edits_a_playbook():
+    lead = client("lead@opsdesk.demo")
+    pb = next(p for p in lead.get("/api/playbooks").json()["playbooks"] if p["intent"] == "payment_issue")
+    steps = [{"id": s["id"], "text": s["text"], "required": s["required"], "action": s["action"]} for s in pb["steps"]]
+    assert client("agent03@opsdesk.demo").put(f"/api/playbooks/{pb['id']}", json={"name": pb["name"], "steps": steps}).status_code == 403
+    bad = steps + [{"text": "Email finance", "required": False, "action": {"type": "email"}}]
+    assert lead.put(f"/api/playbooks/{pb['id']}", json={"name": pb["name"], "steps": bad}).status_code == 422
+    try:
+        added = steps + [{"text": "Log the correction reference on the ticket", "required": False, "action": None}]
+        r = lead.put(f"/api/playbooks/{pb['id']}", json={"name": pb["name"], "steps": added}).json()
+        assert len(r["steps"]) == len(steps) + 1 and r["updated_by"].startswith("Sara")
+    finally:
+        lead.put(f"/api/playbooks/{pb['id']}", json={"name": pb["name"], "steps": steps})

@@ -38,6 +38,7 @@ const NAV: Record<Role, NavItem[]> = {
     { to: "/inbox", label: "Inbox", icon: "mail", stat: "inbox", onlyWhenCounted: true, section: "queues" },
     { to: "/suppliers", label: "Suppliers", icon: "building", section: "workspace" },
     { to: "/track", label: "Booking tracker", icon: "search", section: "workspace" },
+    { to: "/playbooks", label: "Playbooks", icon: "check", section: "workspace" },
   ],
   em: [
     { to: "/briefing", label: "Briefing", icon: "bell", section: "queues" },
@@ -60,6 +61,7 @@ const NAV: Record<Role, NavItem[]> = {
     { to: "/automations", label: "Automations", icon: "zap", section: "admin" },
     { to: "/booking-feed", label: "Booking feed (demo)", icon: "list", section: "admin", demoOnly: true },
     { to: "/templates", label: "Templates", icon: "template", section: "admin" },
+    { to: "/playbooks", label: "Playbooks", icon: "check", section: "admin" },
     { to: "/agents", label: "Team", icon: "users", section: "admin" },
   ],
   lead: [
@@ -84,6 +86,7 @@ const NAV: Record<Role, NavItem[]> = {
     { to: "/automations", label: "Automations", icon: "zap", section: "admin" },
     { to: "/booking-feed", label: "Booking feed (demo)", icon: "list", section: "admin", demoOnly: true },
     { to: "/templates", label: "Templates", icon: "template", section: "admin" },
+    { to: "/playbooks", label: "Playbooks", icon: "check", section: "admin" },
     { to: "/agents", label: "Team", icon: "users", section: "admin" },
   ],
 };
@@ -125,6 +128,7 @@ function pageTitle(path: string, role: Role, agency: string | null): string {
     "/satisfaction": "Satisfaction",
     "/calendar": "SLA calendar",
     "/handover": "Shift handover",
+    "/playbooks": "Playbooks",
     "/suppliers": "Suppliers and hotels",
     "/routing": "Routing",
     "/automations": "Automations",

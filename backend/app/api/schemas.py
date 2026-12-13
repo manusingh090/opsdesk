@@ -271,6 +271,7 @@ class ThreadOut(BaseModel):
 
 
 class TicketDetail(TicketSummary):
+    playbook: dict | None = None  # staff only: the steps for this ticket's theme
     survey: dict | None = None  # due once resolved; the agency's answer after
     language: str | None = None
     translation: dict | None = None  # staff only: English title and description

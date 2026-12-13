@@ -43,7 +43,7 @@ from sqlalchemy.orm import Session
 from app.ai.intent_data import INTENTS, THEMES
 from app.auth import hash_password
 from app.config import get_settings
-from app.db.history import SURVEYS_SQL, generate_history
+from app.db.history import PLAYBOOK_STEPS_SQL, SURVEYS_SQL, generate_history
 from app.db.models import (
     Agency,
     Booking,
@@ -56,10 +56,13 @@ from app.db.models import (
     User,
     Survey,
     Holiday,
+    Playbook,
+    PlaybookStep,
+    TicketPlaybookStep,
 )
 from app.db.session import admin_session, utcnow
 from app.db.setup import setup_database
-from app.tickets import calendar, linkage, side_threads, sla, templates, tiers
+from app.tickets import calendar, linkage, playbooks, side_threads, sla, templates, tiers
 from app.tickets.money import REGION_CURRENCY
 from app.tickets.routing import DEFAULT_WEIGHTS
 from app.tickets.timeline import add_event
@@ -294,6 +297,14 @@ def seed(db: Session, now: datetime | None = None, history: int = 0) -> None:
     )
     db.flush()
     linkage.add_link(db, t1, t2, "tboh", "auto", "Same TBOH 4471882")
+    # Journey A followed the refund playbook only part way: the reminder for the date the
+    # agency was given ("2 working days") was never set, so nobody chased it in time.
+    playbooks.ensure_starters(db)
+    refund_steps = db.scalars(
+        select(PlaybookStep).join(Playbook).where(Playbook.intent == "refund_delay").order_by(PlaybookStep.position)
+    ).all()
+    for s in refund_steps[:3]:
+        db.add(TicketPlaybookStep(ticket_id=t1.id, step_id=s.id, agency_id=sky.id, done_at=now - 4 * D + 2 * H, done_by_label=a07.name))
     # Skyline rated the early resolution: the low score is why Journey A's follow-up exists.
     db.add(Survey(
         ticket_id=t1.id, agency_id=sky.id, assignee_id=a07.id, csat=2, effort=2, solved=True, via="portal",
@@ -519,6 +530,7 @@ def seed(db: Session, now: datetime | None = None, history: int = 0) -> None:
         )
         for stmt in SURVEYS_SQL.strip().split(";\n"):
             db.execute(text(stmt))
+        db.execute(text(PLAYBOOK_STEPS_SQL))
     db.commit()
     log.info(
         "seeded %d agencies, %d staff, the six demo tickets and %d history tickets", len(agencies), len(staff), history
@@ -528,6 +540,8 @@ def seed(db: Session, now: datetime | None = None, history: int = 0) -> None:
 def seed_if_empty(history: int | None = None) -> bool:
     with admin_session() as db:
         if templates.ensure_starters(db):  # also on databases seeded before templates existed
+            db.commit()
+        if playbooks.ensure_starters(db):  # likewise for playbooks
             db.commit()
         if db.scalar(select(func.count(Agency.id))):
             return False

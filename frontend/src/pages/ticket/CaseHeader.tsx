@@ -166,7 +166,11 @@ export default function CaseHeader({ t, staff, busy, act, now }: { t: TicketDeta
                   className={`step${isCurrent ? " current" : done ? " done" : ""}`}
                   disabled={busy || isCurrent || !allowed.has(s)}
                   title={isCurrent || allowed.has(s) ? undefined : "Not available from the current status"}
-                  onClick={() => act("", { status: s }, "PATCH")}
+                  onClick={() => {
+                    const open = t.playbook?.missing_required ?? [];
+                    if (s === "resolved" && open.length && !window.confirm(`${open.length} required playbook step(s) not done:\n- ${open.join("\n- ")}\n\nResolve anyway?`)) return;
+                    act("", { status: s }, "PATCH");
+                  }}
                 >
                   {FLOW_LABEL[s]}
                 </button>

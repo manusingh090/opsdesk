@@ -751,6 +751,48 @@ class Handover(Base):
     reassigned: Mapped[bool] = mapped_column(default=False)
 
 
+
+class Playbook(Base):
+    """The steps that resolve one kind of problem (one intent). Staff only."""
+
+    __tablename__ = "playbooks"
+    __table_args__ = (UniqueConstraint("intent", name="playbooks_intent_uq"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    intent: Mapped[str] = mapped_column(String(40))
+    name: Mapped[str] = mapped_column(String(100))
+    active: Mapped[bool] = mapped_column(default=True)
+    updated_by_label: Mapped[str] = mapped_column(String(200), default="OpsDesk")
+    updated_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+
+    steps: Mapped[list["PlaybookStep"]] = relationship(order_by="PlaybookStep.position", cascade="all, delete-orphan")
+
+
+class PlaybookStep(Base):
+    __tablename__ = "playbook_steps"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    playbook_id: Mapped[int] = mapped_column(ForeignKey("playbooks.id", ondelete="CASCADE"), index=True)
+    position: Mapped[int] = mapped_column(Integer)
+    text: Mapped[str] = mapped_column(String(300))
+    required: Mapped[bool] = mapped_column(default=True)
+    action: Mapped[dict | None] = mapped_column(JSONB)  # {"type": "template"|"reminder"|"status", ...}
+
+
+class TicketPlaybookStep(Base):
+    """A playbook step done on one ticket."""
+
+    __tablename__ = "ticket_playbook_steps"
+    __table_args__ = (UniqueConstraint("ticket_id", "step_id", name="ticket_playbook_steps_uq"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ticket_id: Mapped[int] = mapped_column(ForeignKey("tickets.id", ondelete="CASCADE"), index=True)
+    step_id: Mapped[int] = mapped_column(ForeignKey("playbook_steps.id", ondelete="CASCADE"), index=True)
+    agency_id: Mapped[int] = mapped_column(ForeignKey("agencies.id"))
+    done_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+    done_by_label: Mapped[str] = mapped_column(String(200))
+
+
 @event.listens_for(Ticket, "before_insert")
 def _ticket_language(_mapper: Any, _conn: Any, t: Ticket) -> None:
     if t.language is None:

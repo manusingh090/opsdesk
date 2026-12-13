@@ -8,6 +8,7 @@ import Layout from "./components/Layout";
 import { Loading } from "./components/ui";
 import AgentsPage from "./pages/AgentsPage";
 import AccountsPage from "./pages/AccountsPage";
+import PlaybooksPage from "./pages/PlaybooksPage";
 import HandoverPage from "./pages/HandoverPage";
 import CalendarPage from "./pages/CalendarPage";
 import DeveloperPage from "./pages/DeveloperPage";
@@ -85,6 +86,7 @@ function AppRoutes() {
         <Route path="/satisfaction" element={<SatisfactionPage />} />
         <Route path="/calendar" element={<CalendarPage />} />
         <Route path="/handover" element={<HandoverPage />} />
+        <Route path="/playbooks" element={<PlaybooksPage />} />
         <Route path="/inbox" element={<InboxPage />} />
         <Route path="/templates" element={<TemplatesPage />} />
         <Route path="*" element={<Navigate to={HOME[user.role]} replace />} />

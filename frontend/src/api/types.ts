@@ -54,6 +54,7 @@ export interface LinkedTicket {
 }
 
 export interface TicketDetail extends TicketSummary {
+  playbook?: import("../pages/ticket/PlaybookCard").PlaybookState | null;
   survey?: import("../components/Survey").SurveyState | null;
   incident?: { id: number; title: string; status: string; owner: string | null } | null;
   description: string;

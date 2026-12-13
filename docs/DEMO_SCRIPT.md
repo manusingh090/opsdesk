@@ -34,6 +34,12 @@ Wait 30 seconds after reseeding so the SLA monitor has auto-escalated the breach
    - **Linked case:** the two earlier tickets on the same TBOH, linked automatically, with no third-party app. A case stays on one booking: tickets about other bookings are never pulled in.
    - **Timeline** (folded by default, click **Show**): classified, auto-linked, SLA set, routed, all internal and timestamped.
 
+### Journey A extra: the playbook would have caught it, about 30 seconds
+
+1. On Journey A's first ticket, the **Playbook: Refund delay** card shows 3 of 5 steps done. The required step *Set a reminder for the date you gave the agency* was skipped, which is exactly why Skyline came back on day 4.
+2. On the open follow-up, click **Fill reply** (the refund template, filled for this booking), **Remind me in 48h** and **Move to pending**: three clicks, and each is ticked.
+3. As the lead, **Playbooks** compares tickets that did every required step with those that skipped some (time to resolve, SLA met, CSAT), and lets the lead edit the steps.
+
 ### Journey A extra: the agency said so, about 30 seconds
 
 1. Open Journey A's first, resolved ticket. Skyline rated it **Poor (2/5), effort hard**: *"We were told 2 working days. It is day 4…"*. That low score alerted Aisha, and today the agency could have answered **Not solved**, which reopens the ticket instead of starting a new one.

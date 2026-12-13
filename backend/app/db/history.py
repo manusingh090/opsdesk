@@ -112,6 +112,25 @@ WHERE pick < 0.38
 """
 
 
+# Playbook steps on resolved history tickets (synthetic, like all history): tickets that met
+# their SLA followed the playbook more often, so the Playbooks page has something to compare.
+# Deterministic: the "dice" is a hash of the ticket id.
+PLAYBOOK_STEPS_SQL = """
+INSERT INTO ticket_playbook_steps (ticket_id, step_id, agency_id, done_at, done_by_label)
+SELECT t.id, s.id, t.agency_id,
+       t.created_at + (t.resolved_at - t.created_at) * (s.position::float / (s.position + 1)), 'history'
+FROM tickets t
+JOIN playbooks p ON p.intent = t.intent AND p.active
+JOIN playbook_steps s ON s.playbook_id = p.id
+WHERE t.status IN ('resolved', 'closed') AND t.resolved_at IS NOT NULL AND t.sla_due_at IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM ticket_playbook_steps x WHERE x.ticket_id = t.id)
+  AND (
+    (abs(hashtext(t.id::text)) % 1000) < (CASE WHEN t.resolved_at <= t.sla_due_at THEN 780 ELSE 350 END)
+    OR (s.position <= 2 AND (abs(hashtext(t.id::text || 'p')) % 1000) < 900)
+  )
+"""
+
+
 def generate_history(
     raw_conn,  # noqa: ANN001  psycopg Connection
     n: int,

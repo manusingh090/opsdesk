@@ -6,7 +6,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.db.models import Incident, Survey
-from app.tickets import surveys
+from app.tickets import playbooks, surveys
 from app.tickets.money import at_stake_dict
 from app.ai.intent_data import INTENTS
 from app.api.schemas import (
@@ -220,6 +220,8 @@ def detail(db: Session, p: Principal, t: Ticket, now: datetime) -> TicketDetail:
         out.triage = t.triage
         out.reading = t.reading_since is not None
     out.survey = surveys.state(t, db.scalar(select(Survey).where(Survey.ticket_id == t.id)))
+    if p.is_staff:
+        out.playbook = playbooks.state(db, t)
     if t.incident_id is not None:
         inc = db.get(Incident, t.incident_id)  # RLS lets an agency read it only through its own ticket
         if inc is not None:
