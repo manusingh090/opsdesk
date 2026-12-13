@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { newKey } from "../../api/client";
-import type { EmailDelivery, TicketDetail } from "../../api/types";
+import { api, newKey } from "../../api/client";
+import type { EmailDelivery, ReplyDraft, TicketDetail } from "../../api/types";
 import { ago } from "../../components/ui";
-import TemplatePicker, { stillMissing } from "../../components/TemplatePicker";
+import TemplatePicker, { stillMissing, TopTemplate } from "../../components/TemplatePicker";
 import { usePresence } from "../../app/presence";
 import { composerKeys, useShortcuts } from "../../app/shortcuts";
 import { useMentions, withMentions } from "./Mentions";
@@ -110,11 +110,40 @@ function Messages({
   const area = useRef<HTMLTextAreaElement>(null);
   const mention = useMentions(internal, body, setBody, area); // @name in internal notes only
 
+  const insertTemplate = (text: string, miss: string[]) => {
+    setBody((b) => (b.trim() ? `${b.trimEnd()}\n\n${text}` : text));
+    typing(box);
+    setMissing((m) => [...new Set([...m, ...miss])]);
+  };
+
+  const [drafting, setDrafting] = useState(false);
+  const [draftNote, setDraftNote] = useState<string | null>(null);
+  const draft = async () => {
+    if (templatesFor === null) return;
+    if (body.trim() && !window.confirm("Replace what you have typed with a draft?")) return;
+    setDrafting(true);
+    setDraftNote(null);
+    try {
+      const d = await api<ReplyDraft>(`/tickets/${templatesFor}/draft`, { method: "POST" });
+      if (d.text) {
+        setBody(d.text);
+        setMissing(d.missing);
+        typing(box);
+      }
+      setDraftNote(d.source === "ai" ? `AI draft. ${d.note}` : d.note);
+    } catch (e) {
+      setDraftNote((e as Error).message);
+    } finally {
+      setDrafting(false);
+    }
+  };
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (await onSend(body, key, mention.ids())) {
       setBody("");
       setMissing([]);
+      setDraftNote(null);
       setKey(newKey());
       mention.reset();
     }
@@ -139,6 +168,7 @@ function Messages({
       )}
       {!closed && (
         <form onSubmit={submit} className="composer">
+          {templatesFor !== null && !body.trim() && <TopTemplate ticketId={templatesFor} onInsert={insertTemplate} />}
           <textarea
             ref={area}
             value={body}
@@ -160,6 +190,7 @@ function Messages({
               Fill in before sending: {toFill.map((f) => `[${f}]`).join(", ")}
             </p>
           )}
+          {draftNote && <p className="small draft-note">{draftNote}</p>}
           {mention.list}
           <TypingWarning box={box} />
           <div className="composer-foot">
@@ -167,12 +198,13 @@ function Messages({
               <TemplatePicker
                 ticketId={templatesFor}
                 channel="agency"
-                onInsert={(text, miss) => {
-                  setBody((b) => (b.trim() ? `${b.trimEnd()}\n\n${text}` : text));
-                  typing(box);
-                  setMissing((m) => [...new Set([...m, ...miss])]);
-                }}
+                onInsert={insertTemplate}
               />
+            )}
+            {templatesFor !== null && (
+              <button type="button" className="btn btn-ghost btn-small" disabled={drafting} onClick={draft}>
+                {drafting ? "Drafting…" : "Draft reply"}
+              </button>
             )}
             <button className={`btn btn-small ${internal ? "btn-amber" : "btn-primary"}`} disabled={busy || !body.trim()}>
               {internal ? "Save note" : "Send reply"}

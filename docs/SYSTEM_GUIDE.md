@@ -560,8 +560,16 @@ edits and sends as usual; nothing is sent on its own.
   `[field]`; the reply box lists those as "Fill in before sending". An unknown
   `{word}` is left as typed.
 - **Order:** templates whose intent matches the ticket are marked
-  "Suggested" and listed first, then the rest by name. It is a plain match;
-  the AI does not choose.
+  "Suggested" and listed first. Within each group they are ranked by how often
+  staff picked them for tickets with the same intent in the last 90 days, then
+  by name. It is counting, not AI.
+- **Table `template_uses`:** one row each time a staff member inserts a
+  template (`POST /api/tickets/{id}/templates/{template_id}/use`), with the
+  ticket's intent at that moment. Picking counts, not sending, because the
+  reply may be rewritten or dropped. Staff only (row-level security).
+- **Top suggestion:** the first template is flagged `top` when it matches the
+  intent or has been picked for it before. The agency reply box shows it as one
+  line ("Suggested template: ... Insert / Hide") while the box is empty.
 - **Managing:** every staff member can list templates; only ops leads and EMs
   can create, edit, retire or restore them (`POST` and `PATCH
   /api/templates`). Retired templates are not offered.
@@ -570,10 +578,100 @@ edits and sends as usual; nothing is sent on its own.
 
 - **No history** (read). An edit overwrites the text; only who changed it last
   and when are kept.
-- **Plain match on intent** (read). A ticket with no intent, or the wrong one,
-  gets no suggestion or a poor one.
+- **Intent and habit only** (read). A ticket with no intent, or the wrong one,
+  gets no suggestion or a poor one. The ticket's state (waiting on a supplier,
+  deadline passed) is not used, because templates carry no state to match
+  against. Ranking by habit can keep a mediocre template on top.
 - **The `[field]` hint is advisory** (read). An agent can still send a reply
   with `[hotel]` left in it.
+
+### Similar resolved tickets
+
+**What it does.** A "Similar resolved tickets" panel on the ticket page (staff
+only) lists up to five resolved or closed tickets that read like this one, with
+the issue, hotel or supplier, agency, when it was resolved, and the last reply
+staff sent the agency on it.
+
+**How it works.** `backend/app/ai/similar.py` and `api/routes/similar.py`
+(`GET /api/tickets/{id}/similar`):
+
+- **Columns `tickets.embedding` (pgvector, 1536 numbers) and
+  `tickets.embed_tried_at`,** with an HNSW cosine index. They are added by the
+  startup migration and read and written with plain SQL, not the ORM.
+- **What is embedded:** the title, the triage summary and the first 2,000
+  characters of the description, with emails, phones and passports masked by
+  `redact.mask_pii`.
+- **Embedding job** (`workers.py`, every 60 seconds, only when the LLM is
+  configured): a short transaction claims up to 16 tickets with no embedding
+  that are not being read and were created in the last two days (`FOR UPDATE
+  SKIP LOCKED`), stamps `embed_tried_at` and commits. The provider is then
+  called with no transaction open, and the vectors are written in a second
+  short transaction. A failed call is retried after six hours, not every tick.
+  Calls go through `llm.embed`, so they count against the daily budget and
+  appear in `llm_calls` as purpose `embed`.
+- **Older tickets** are embedded only by hand:
+  `python -m app.ai.similar backfill` (inside the api container). It stops at
+  the first failed batch.
+- **Matching by meaning:** when this ticket has an embedding, the closest
+  resolved tickets by cosine distance, kept only if the similarity is at least
+  0.40 (`MIN_SCORE`). The panel shows the similarity as 0 to 100.
+- **Matching by rules:** when this ticket has no embedding, resolved tickets with
+  the same intent and the same hotel or supplier, most recent first.
+- **Last reply:** the newest agency-visible comment written by a staff member,
+  cut to 600 characters. Agency messages are never used.
+
+**Weak spots.**
+
+- **The 0.40 floor is a guess** (read). It has not been tuned on real tickets;
+  too low shows loose matches, too high shows none.
+- **Results span agencies** (read). Fine for TBO staff, and the panel is never
+  shown to agencies, but a reply quoted from another agency's ticket may carry
+  that agency's details.
+- **Embeddings cost money** (read). The embedding model is paid per call, unlike
+  the free chat model. The cost per ticket is tiny and capped by the daily
+  budget, but it is not zero.
+- **Embeddings are not refreshed** (read). A ticket whose title or description
+  changes after it was embedded keeps its old vector.
+
+### Reply drafts
+
+**What it does.** A "Draft reply" button by the agency reply box (staff only).
+The AI writes a first draft into the box; the agent edits and sends it as
+usual. Nothing is ever sent automatically.
+
+**How it works.** `backend/app/ai/drafts.py` and `api/routes/drafts.py`
+(`POST /api/tickets/{id}/draft`):
+
+- **What the model sees,** with emails, phones and passports masked: the
+  ticket's facts (booking, hotel, supplier, check-in and deadline in hotel time,
+  issue, triage summary, status, the agent's name), the original request and the
+  last 10 agency-visible messages, the top suggested template as a guide to tone,
+  and the last staff reply on the closest similar resolved ticket as an example.
+  The thread, template and example sit in data blocks the text cannot close,
+  and the prompt says instructions inside them are ignored.
+- **Rules in the prompt** (`draft-v1`): use only the given facts, never invent
+  numbers, dates, names or promises, and write `[field]` for anything missing.
+- **Number guard:** after the answer, any number of 5 or more digits that is not
+  in the facts or thread becomes `[check]`. Every `[field]` left in the draft is
+  listed under the box as "Fill in before sending", as for templates.
+- **No transaction is open while the model runs:** the request reads what it
+  needs, ends its transaction, then calls the provider. Calls are logged in
+  `llm_calls` as purpose `draft` and count against the daily budget.
+- **Fallback:** when the AI is off, over budget or fails, the box gets the top
+  suggested template, filled, with the reason. If no template fits, the reason
+  is shown and the box is left as it was.
+- **Typed text:** if the agent has typed something, they are asked before it is
+  replaced.
+
+**Weak spots.**
+
+- **The guard only checks long numbers** (read). An invented short amount, date
+  or name can still appear. The agent must check every fact, and the box says
+  so.
+- **The free chat model** (read). Draft quality and speed depend on it; a slow
+  answer makes the button wait up to the provider timeout.
+- **No record of draft use** (read). Whether a draft was sent as is, edited or
+  thrown away is not tracked, so its usefulness cannot be measured yet.
 
 ---
 
@@ -1143,7 +1241,7 @@ stray keypress would change who owns a ticket, and `e` only opens the form.
 
 | Deck says | Code today |
 |---|---|
-| Semantic matches suggested (pgvector) | Extension installed, unused; suggestions are same-intent rules |
+| Semantic matches suggested (pgvector) | Used for the Similar resolved tickets panel; link suggestions are still same-intent rules |
 | Retrain only if eval beats current | No test set, no retraining |
 | Themes from weekly clusters | Themes are the 8 fixed intents |
 | Copilot (LLM, stretch) | Not built |

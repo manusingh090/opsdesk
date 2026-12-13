@@ -61,6 +61,7 @@ export default function TemplatePicker({
                   type="button"
                   onClick={() => {
                     onInsert(t.text, t.missing);
+                    noteUse(ticketId, t.id);
                     setOpen(false);
                   }}
                 >
@@ -75,6 +76,59 @@ export default function TemplatePicker({
           </ul>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Count a pick towards future suggestions. Best effort: a failure never blocks the reply. */
+export function noteUse(ticketId: number, templateId: number) {
+  api(`/tickets/${ticketId}/templates/${templateId}/use`, { method: "POST" }).catch(() => undefined);
+}
+
+/**
+ * One line above the agency reply box naming the best template for this ticket, with an
+ * Insert button. Shows nothing when no template matches the issue or has been used for it.
+ */
+export function TopTemplate({
+  ticketId,
+  onInsert,
+}: {
+  ticketId: number;
+  onInsert: (text: string, missing: string[]) => void;
+}) {
+  const [top, setTop] = useState<FilledTemplate | null>(null);
+  const [hidden, setHidden] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    setTop(null);
+    setHidden(false);
+    api<{ templates: FilledTemplate[] }>(`/tickets/${ticketId}/templates?channel=agency`)
+      .then((r) => live && setTop(r.templates.find((t) => t.top) ?? null))
+      .catch(() => undefined); // the picker still works; the hint is optional
+    return () => {
+      live = false;
+    };
+  }, [ticketId]);
+
+  if (!top || hidden) return null;
+  return (
+    <div className="tpl-top small">
+      <span className="muted">Suggested template:</span> <strong>{top.name}</strong>
+      <button
+        type="button"
+        className="btn btn-ghost btn-small"
+        onClick={() => {
+          onInsert(top.text, top.missing);
+          noteUse(ticketId, top.id);
+          setHidden(true);
+        }}
+      >
+        Insert
+      </button>
+      <button type="button" className="btn btn-ghost btn-small" aria-label="Hide suggestion" onClick={() => setHidden(true)}>
+        Hide
+      </button>
     </div>
   );
 }

@@ -114,3 +114,14 @@ def ticket_templates(
     if t is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Ticket not found")
     return {"templates": templates.for_ticket(db, t, channel, p.name)}
+
+
+@router.post("/tickets/{ticket_id}/templates/{template_id}/use", status_code=status.HTTP_204_NO_CONTENT)
+def template_used(ticket_id: int, template_id: int, p: Principal = Depends(require_staff), db: Session = Depends(get_db)) -> None:
+    """The agent inserted this template into a reply box: count it towards future suggestions."""
+    t = db.get(Ticket, ticket_id)
+    r = db.get(ReplyTemplate, template_id)
+    if t is None or r is None or not r.active:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Ticket or template not found")
+    templates.record_use(db, t, r.id, p.user_id)
+    db.commit()

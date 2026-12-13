@@ -12,6 +12,7 @@ import LinkedCase from "./LinkedCase";
 import Ownership from "./Ownership";
 import { PresenceLine } from "./Presence";
 import ReadingCard from "./ReadingCard";
+import SimilarTickets from "./SimilarTickets";
 import { CaseHref, type Act } from "./shared";
 import Threads from "./Threads";
 import Timeline from "./Timeline";
@@ -110,6 +111,7 @@ function TicketBody({ id }: { id: number }) {
               />
             )}
             <LinkedCase t={t} staff={staff} busy={busy} act={act} />
+            {staff && <SimilarTickets ticketId={t.id} />}
           </aside>
         </div>
       </div>

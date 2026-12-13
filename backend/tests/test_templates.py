@@ -158,3 +158,28 @@ def test_bad_input_is_refused(client):
     made = _new(client, intent="refund_delay")
     r = client.patch(f"/api/templates/{made['id']}", json={"intent": None, "name": None}, headers=lead)
     assert r.status_code == 200 and r.json()["intent"] is None and r.json()["name"] == made["name"]
+
+
+def test_picked_templates_rank_first_and_the_top_one_is_flagged(client):
+    t = _ticket_with_booking()
+    agent = _auth(client, AGENT)
+    a = _new(client, intent=t.intent)
+    b = _new(client, intent=t.intent)
+    for _ in range(3):  # b picked more often than any other template for this intent in this run
+        assert client.post(f"/api/tickets/{t.id}/templates/{b['id']}/use", headers=agent).status_code == 204
+    items = client.get(f"/api/tickets/{t.id}/templates", headers=agent).json()["templates"]
+    ids = [x["id"] for x in items]
+    assert ids.index(b["id"]) < ids.index(a["id"])
+    mine = next(x for x in items if x["id"] == b["id"])
+    assert mine["uses"] >= 3
+    assert [x["top"] for x in items].count(True) == 1 and items[0]["top"] is True
+    flags = [x["suggested"] for x in items]
+    assert flags == sorted(flags, reverse=True)  # use never lifts a template above an intent match
+
+
+def test_using_a_template_needs_staff_and_an_active_template(client):
+    t = _ticket_with_booking()
+    made = _new(client)
+    assert client.post(f"/api/tickets/{t.id}/templates/{made['id']}/use", headers=_auth(client, AGENCY)).status_code == 403
+    client.patch(f"/api/templates/{made['id']}", json={"active": False}, headers=_auth(client, _email_for("lead")))
+    assert client.post(f"/api/tickets/{t.id}/templates/{made['id']}/use", headers=_auth(client, AGENT)).status_code == 404
