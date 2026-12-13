@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.auth import Principal, get_db, require_roles
 from app.db.models import PilotSettings
 from app.db.session import utcnow
-from app.reports import pilot
+from app.reports import cost, pilot
 
 router = APIRouter(prefix="/api/pilot", tags=["pilot"])
 
@@ -24,6 +24,12 @@ def get_pilot(
     days: int = Query(7, ge=1, le=90), _: Principal = Depends(require_roles("lead", "em")), db: Session = Depends(get_db)
 ) -> dict[str, Any]:
     return pilot.compute(db, days, utcnow())
+
+
+@router.get("/cost")
+def get_cost(_: Principal = Depends(require_roles("lead", "em")), db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Running cost this month vs Zendesk's list price for the same seats."""
+    return cost.compute(db, utcnow())
 
 
 @router.put("/settings")

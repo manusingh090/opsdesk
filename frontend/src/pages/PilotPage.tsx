@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { api, useApi } from "../api/client";
 import { useAuth } from "../app/auth";
 import { Sparkline, pct } from "../components/charts";
+import CostMeterCard from "../components/CostMeterCard";
 import { ErrorBox, Loading, fmt } from "../components/ui";
 import { useLiveReload } from "../app/live";
 import type { Pilot, PilotGate } from "../api/types";
@@ -221,6 +222,8 @@ export default function PilotPage() {
               <GateCard key={g.key} g={g} labels={labels} />
             ))}
           </div>
+
+          <CostMeterCard />
 
           <div className="card">
             <h3>Rollout</h3>

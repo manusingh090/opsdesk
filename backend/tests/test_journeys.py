@@ -667,3 +667,14 @@ def test_csv_export_neutralises_formula_titles():
     assert row[-1] == "'" + title  # plain text in a spreadsheet, not a live formula
     _, nd = _download(lead, {"format": "ndjson"})
     assert next(json.loads(x) for x in nd.splitlines() if json.loads(x)["id"] == t["id"])["title"] == title
+
+
+def test_cost_meter_compares_against_zendesk_seats():
+    lead = client("lead@opsdesk.demo")
+    c = lead.get("/api/pilot/cost").json()
+    staff = [a for a in lead.get("/api/agents").json()]  # agents and EMs
+    assert c["seats"] >= len(staff)  # plus the lead
+    assert c["zendesk_monthly"] == round(c["seats"] * c["assumptions"]["zendesk_seat_usd"], 2)
+    assert c["opsdesk_monthly"] == round(c["infra_monthly"] + c["llm_projected_month"], 2)
+    assert c["saving_monthly"] == round(c["zendesk_monthly"] - c["opsdesk_monthly"], 2)
+    assert client("agent07@opsdesk.demo").get("/api/pilot/cost").status_code == 403

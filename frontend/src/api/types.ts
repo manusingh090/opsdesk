@@ -445,3 +445,24 @@ export interface ReplyDraft {
   missing: string[];
   note: string;
 }
+
+export interface CostMeter {
+  month: string;
+  seats: number;
+  zendesk_monthly: number;
+  infra_monthly: number;
+  llm_month_to_date: number;
+  llm_projected_month: number;
+  opsdesk_monthly: number;
+  saving_monthly: number;
+  saving_share: number | null;
+  opsdesk_per_seat: number | null;
+  tickets_month_to_date: number;
+  cost_per_ticket: number | null;
+  month_elapsed: number;
+  llm_enabled: boolean;
+  llm_model: string | null;
+  llm_calls_month_to_date: number;
+  llm_calls_by_purpose: Record<string, number>;
+  assumptions: { zendesk_seat_usd: number; zendesk_seat_note: string; infra_monthly_usd: number; infra_note: string };
+}

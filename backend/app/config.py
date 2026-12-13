@@ -78,6 +78,11 @@ class Settings(BaseSettings):
     # report no cost, so the budget never stops them; the provider's own daily cap would.
     llm_daily_call_limit: int = Field(500, ge=0)
 
+    # Cost meter (Pilot page): Zendesk list price per staff seat per month, and OpsDesk's
+    # monthly infrastructure estimate. LLM spend comes from the llm_calls log.
+    cost_zendesk_seat_usd: float = Field(215.0, ge=0)
+    cost_infra_monthly_usd: float = Field(150.0, ge=0)
+
     @property
     def support_addresses(self) -> list[str]:
         return [a.strip() for a in self.imap_own_addresses.split(",") if a.strip()]
