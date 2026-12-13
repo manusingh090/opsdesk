@@ -784,6 +784,40 @@ The provider webhook checks a shared secret with a constant-time comparison.
 - Put an unguessable token in the reply address instead of relying on the
   ticket number in the subject.
 
+### Correcting intake from the Inbox
+
+Intake never waits for a person: every email is acted on as it arrives. The
+Inbox (`pages/InboxPage.tsx`) has two panes. The left lists emails (sender,
+time, subject, a snippet and what intake did), unknown senders first, with
+filters for All, Needs an agency, New tickets and Added to cases, and a count
+for today in the header. The right shows the selected email in full and a
+"What OpsDesk read" panel: the AI summary, type, how sure and by what (AI or
+keyword rules), the booking intake matched (not only numbers the reader pulled
+out), what intake did, and the step-by-step flow on request. Under it are large
+buttons: open the ticket, the two corrections below, or, for an unknown sender,
+choose the agency. Below 900px wide the list shows alone and an email opens in
+its place. The demo test-email form sits behind "Send a test email".
+Both are staff only (`api/routes/inbox.py`, `mail/intake.split` and
+`mail/intake.join`), take a row lock on the email, and add an internal timeline
+note plus a "Corrected" step to the email's flow.
+
+- **Wrong ticket? Make it separate** (`POST /api/inbox/{id}/split`): only for an
+  email intake merged into an open ticket as the same booking and issue. It gets
+  its own ticket from the stored reading (the AI is not called again). Its message
+  stays on the first ticket, because the agency has already seen it there; both
+  tickets get a note saying where it went. When both share a booking number the
+  new ticket still shows under Linked case, as a separate issue.
+- **Belongs with another ticket?** (`POST /api/inbox/{id}/join`): only for an
+  email that opened its own ticket. It confirms a link between that ticket and
+  the one you name (same agency only), so they show as one case. Nothing is
+  deleted or moved.
+
+**Weak spots.**
+
+- **No undo for a split** (read). The new ticket stays; close it, or join it back.
+- **A thread reply can't be split** (read). Only same-issue merges can; a reply to
+  our own email is assumed to be on the right ticket.
+
 ### Email replies to the agency (outbox)
 
 **What it does.** When staff post an external reply on a ticket the agency
@@ -1164,6 +1198,113 @@ the background reading runs it shows a turning ring and updates by itself.
   including "classification paused" and "empty data" states.
 - Add `Content-Security-Policy`, `X-Frame-Options` and `Referrer-Policy` in
   nginx, and cache `index.html` with `no-cache`.
+
+### Urgency board
+
+**What it does.** `/board` (every staff role, under Queues) shows all open
+tickets in columns by SLA time left: Breached, Under 1 hour, Today (under 8
+hours), Later, and No SLA when any ticket lacks a clock. Above the columns is
+the team (agents and EMs) with each person's load against their capacity and
+whether they are off shift. Filters: All, Unassigned, Escalated, P1 only.
+
+**How it works.** `frontend/src/pages/BoardPage.tsx`, front end only. It reads
+`GET /api/tickets?view=open&limit=500` and `GET /api/agents`, reloads on live
+ticket events and polls when the live connection is down. SLA columns are
+recomputed every 15 seconds in the browser.
+
+- **Assigning:** drag a ticket onto a person, or click a ticket and pick a
+  person in the side panel (the keyboard path). Both call the existing
+  `POST /api/tickets/{id}/assign`, so the same rules, timeline entry and alert
+  apply. Any staff member can assign, as on the ticket page.
+- **Undo:** the toast after each assignment has Undo for 10 seconds, which
+  assigns the ticket back to its previous owner (or to triage).
+- **Warnings, not blocks:** assigning past someone's capacity, or to someone
+  off shift, goes through and the toast says so.
+- **Escalated tickets** can't be dragged or reassigned here, because the assign
+  API refuses them; an EM handles those.
+
+**Weak spots.**
+
+- **500 tickets at most** (read). Past that the board shows the most urgent
+  500 only.
+- **Undo is a second assignment** (read). It adds its own timeline entry and
+  alert rather than erasing the first.
+- **Drag and drop needs a mouse** (read). Touch screens and keyboards use the
+  side panel instead.
+
+### Focus mode
+
+**What it does.** `/focus` (agents, under Queues) shows your own open tickets one
+at a time, most urgent travel deadline first: the request, the last three
+agency-visible replies, the booking facts and similar resolved tickets beside
+it, and a reply box with the suggested template, the template picker and
+Draft reply.
+
+**How it works.** `frontend/src/pages/FocusPage.tsx`, front end only, on
+existing endpoints:
+
+- **Send and go to next:** posts the reply (`POST /tickets/{id}/comments`, with
+  an idempotency key) and sets the ticket aside for the rest of this session.
+  Replying does not change a ticket's order, so without this it would come
+  straight back.
+- **Escalate to EM:** asks for a reason, then `POST /tickets/{id}/escalate`.
+  Escalated tickets leave focus mode because an EM owns them.
+- **Snooze 30 min:** sets a personal reminder (`POST /tickets/{id}/reminders`)
+  and hides the ticket from focus mode for 30 minutes. It never hides the
+  ticket elsewhere or pauses its SLA.
+- **Skip for now:** moves the ticket to the end of your focus list.
+- **Session only:** what is set aside, skipped or snoozed is kept in this tab's
+  `sessionStorage`. A new tab starts fresh. "Show the ones I replied to again"
+  clears it.
+
+**Weak spots.**
+
+- **A new agency message doesn't bring a replied ticket back** (read) during
+  the same session. The bell alert still fires, and the ticket is in My queue.
+- **Not shown to EMs or leads** (read). Their own-queue tickets are mostly
+  escalations, which focus mode leaves out.
+
+### Morning briefing
+
+**What it does.** `/briefing` (ops leads and EMs, first under Queues) opens with
+the last 24 hours in numbers and the few things that need a decision, most
+pressing first.
+
+**How it works.** `backend/app/reports/briefing.py`, `GET /api/briefing` (lead
+and EM only), and `frontend/src/pages/BriefingPage.tsx`.
+
+- **Numbers (last 24 hours):** tickets resolved, compared with the same 24
+  hours a week earlier; the share of those that met SLA; the median time to the
+  first staff reply on tickets opened; tickets past SLA right now; tickets
+  opened.
+- **Cards,** each built only from data OpsDesk holds:
+  - **Past SLA:** workable tickets past their deadline, and how many have no
+    owner. Action: open the urgency board.
+  - **Repeat hotel:** up to three hotels with 3 or more tickets in 7 days, with
+    the issues and agencies. Urgent when one of them is an open P1.
+  - **Load:** the fullest on-shift agent at or over capacity while another
+    on-shift agent is at half or less. Action: move up to three of the busy
+    agent's least urgent tickets (lowest priority, latest deadline, never P1 or
+    escalated) through the normal assign API.
+  - **Old refunds:** open refund tickets older than 7 days.
+- **Agencies to watch:** at least 3 tickets in 7 days and at least 1.5 times the
+  week before, with their most common issue.
+- **Dismiss for today:** kept in this browser only (`localStorage`), and back
+  the next day.
+
+**Not built yet: shift cover.** A card like "nobody on shift from 2 to 3 pm" needs
+agent scheduling (rotas, leave, swaps). OpsDesk only stores each agent's daily
+shift hours, so such a card would be a guess. Planned as part of a future
+scheduling feature.
+
+**Weak spots.**
+
+- **Thresholds are fixed guesses** (read): 3 tickets per hotel, half capacity,
+  7 days for refunds, 1.5 times for agencies. None is configurable yet.
+- **Hotels only** (read). Repeat problems with one supplier across hotels are
+  not detected.
+- **"Last 24 hours", not "overnight"** (read). There is no shift calendar to
+  say when the night shift started.
 
 ### Keyboard shortcuts
 

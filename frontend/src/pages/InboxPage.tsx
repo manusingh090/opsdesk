@@ -1,4 +1,4 @@
-import { Fragment, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { api, useApi } from "../api/client";
 import FlowPath from "../components/FlowPath";
@@ -22,32 +22,6 @@ const READING: FlowStep[] = [{ key: "read", state: "pending", label: "Read", val
 function stepsFor(e: InboxEmail): FlowStep[] {
   if (e.status === "reading") return READING;
   return e.trace;
-}
-
-/** The opened email: how it was handled on the left; what the agency needs and the email itself on the right. */
-function EmailDetail({ email, id }: { email: InboxEmail; id: string }) {
-  return (
-    <tr className="inbox-detail" id={id}>
-      <td colSpan={5}>
-        <div className="inbox-detail-grid">
-          <section>
-            <h4>How this email was handled</h4>
-            <FlowPath steps={stepsFor(email)} label={`How email ${email.id} was handled`} />
-          </section>
-          <section>
-            {email.summary && (
-              <>
-                <h4>What the agency needs</h4>
-                <p className="reading-quote">{email.summary}</p>
-              </>
-            )}
-            <h4>The email</h4>
-            <p className="inbox-body">{email.body || "(empty email)"}</p>
-          </section>
-        </div>
-      </td>
-    </tr>
-  );
 }
 
 interface Preset {
@@ -178,6 +152,190 @@ function Simulator({ inbox, onDone }: { inbox: InboxEmail[]; onDone: (r: InboxRe
   );
 }
 
+type Filter = "all" | "agency" | "new" | "added";
+
+const FILTERS: { key: Filter; label: string; match: (e: InboxEmail) => boolean }[] = [
+  { key: "all", label: "All", match: () => true },
+  { key: "agency", label: "Needs an agency", match: (e) => e.status === "unmatched" },
+  { key: "new", label: "New tickets", match: (e) => e.status === "ticket_created" || e.status === "converted" },
+  { key: "added", label: "Added to cases", match: (e) => e.status === "appended" },
+];
+
+/** What intake did with the email, as a sentence for the detail panel. */
+function outcome(e: InboxEmail): string {
+  const t = e.ticket_id ? `#${e.ticket_id}` : "";
+  switch (e.status) {
+    case "ticket_created":
+      return `Opened ticket ${t}`;
+    case "appended":
+      return `Added to case ${t}`;
+    case "converted":
+      return t ? `Placed on ticket ${t} by staff` : "Placed by staff";
+    case "duplicate":
+      return "Ignored: the same email arrived before";
+    case "unmatched":
+      return "Waiting: sender not recognised";
+    case "held":
+      return "Held while intake is paused";
+    case "reading":
+      return "Reading now";
+  }
+}
+
+/** One row of "What OpsDesk read". */
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="inbox-fact">
+      <span className="inbox-fact-label">{label}</span>
+      <span>{children}</span>
+    </div>
+  );
+}
+
+/** The selected email: the message itself, what OpsDesk read, and what staff can do about it. */
+function Detail({ email, onDone, onBack }: { email: InboxEmail; onDone: () => void; onBack: () => void }) {
+  const [flow, setFlow] = useState(false);
+  const r = email.reading;
+  const hasFlow = email.trace.length > 0 || email.status === "reading";
+  useEffect(() => setFlow(false), [email.id]);
+
+  return (
+    <article className="inbox-detail" aria-label={`Email: ${email.subject || "no subject"}`}>
+      <button type="button" className="btn btn-ghost btn-small inbox-back" onClick={onBack}>
+        Back to the list
+      </button>
+      <header>
+        <h2>{email.subject || "(no subject)"}</h2>
+        <p className="muted">
+          From {email.from_name ? `${email.from_name} <${email.from_email}>` : email.from_email}
+          {email.agency ? `, ${email.agency}` : ""} · {new Date(email.received_at).toLocaleString()}
+        </p>
+      </header>
+      <p className="inbox-body">{email.body || "(empty email)"}</p>
+
+      <section className="inbox-read">
+        <h3>What OpsDesk read</h3>
+        {email.summary && <p className="reading-quote">{email.summary}</p>}
+        {r ? (
+          <>
+            <Fact label="Type">
+              {r.intent_label ?? "Unclear"}
+              {r.urgent && <span className="pill pill-p1 inbox-urgent">Urgent</span>}
+            </Fact>
+            <Fact label="Sure">
+              {r.confidence !== null ? `${Math.round(r.confidence * 100)}%` : "Not given"}, read by {r.source === "llm" ? "AI" : "keyword rules"}
+            </Fact>
+            <Fact label="Booking found">{r.booking ?? "None"}</Fact>
+          </>
+        ) : (
+          <p className="muted">Not read for an issue: {email.status === "unmatched" ? "the sender is not a known agency." : "it was handled as a reply or a duplicate."}</p>
+        )}
+        <Fact label="What intake did">
+          {email.ticket_id ? <Link to={`/tickets/${email.ticket_id}`}>{outcome(email)}</Link> : outcome(email)}
+        </Fact>
+        {hasFlow && (
+          <button type="button" className="row-toggle" aria-expanded={flow} onClick={() => setFlow(!flow)}>
+            {flow ? "Hide the steps" : "How it was handled, step by step"}
+          </button>
+        )}
+        {flow && <FlowPath steps={stepsFor(email)} label={`How email ${email.id} was handled`} />}
+      </section>
+
+      <Actions email={email} onDone={onDone} />
+    </article>
+  );
+}
+
+/**
+ * The big buttons under the email. Intake has already acted (it never waits for a person),
+ * so these open the result or correct it: split an email off a merged case, join its new
+ * ticket to another, or place an unknown sender's email with an agency.
+ */
+function Actions({ email, onDone }: { email: InboxEmail; onDone: () => void }) {
+  const [target, setTarget] = useState("");
+  const [joining, setJoining] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    setJoining(false);
+    setTarget("");
+    setError(null);
+  }, [email.id]);
+
+  const run = async (path: string, body?: unknown) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api(`/inbox/${email.id}/${path}`, { method: "POST", body });
+      setJoining(false);
+      onDone();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="inbox-actions">
+      {email.ticket_id && (
+        <Link className="inbox-action inbox-action-primary" to={`/tickets/${email.ticket_id}`}>
+          <span>Open ticket #{email.ticket_id}</span>
+          <span className="inbox-action-hint">See the case and reply</span>
+        </Link>
+      )}
+      {email.can_split && (
+        <button
+          type="button"
+          className="inbox-action"
+          disabled={busy}
+          onClick={() => {
+            if (window.confirm(`Give this email its own ticket instead of #${email.ticket_id}? Its message stays on #${email.ticket_id}, with a note saying where it went.`)) run("split");
+          }}
+        >
+          <span>Wrong ticket? Make it separate</span>
+          <span className="inbox-action-hint">Opens a new ticket for this email</span>
+        </button>
+      )}
+      {email.can_join && !joining && (
+        <button type="button" className="inbox-action" disabled={busy} onClick={() => setJoining(true)}>
+          <span>Belongs with another ticket?</span>
+          <span className="inbox-action-hint">Join #{email.ticket_id} to it as one case</span>
+        </button>
+      )}
+      {joining && (
+        <form
+          className="inbox-join"
+          onSubmit={(ev: FormEvent) => {
+            ev.preventDefault();
+            run("join", { ticket_id: Number(target.replace("#", "")) });
+          }}
+        >
+          <label htmlFor={`join-${email.id}`}>Join #{email.ticket_id} to ticket</label>
+          <input
+            id={`join-${email.id}`}
+            value={target}
+            onChange={(ev) => setTarget(ev.target.value)}
+            inputMode="numeric"
+            pattern="#?[0-9]+"
+            placeholder="#1002"
+            required
+            autoFocus
+          />
+          <button className="btn btn-primary" disabled={busy || !target.trim()}>
+            Join
+          </button>
+          <button type="button" className="btn btn-ghost" onClick={() => setJoining(false)}>
+            Cancel
+          </button>
+        </form>
+      )}
+      {email.status === "unmatched" && <Convert email={email} onDone={onDone} />}
+      {error && <div className="form-error">{error}</div>}
+    </div>
+  );
+}
+
 function Convert({ email, onDone }: { email: InboxEmail; onDone: () => void }) {
   const agencies = useApi<{ id: number; name: string }[]>("/agencies");
   const [agency, setAgency] = useState("");
@@ -192,118 +350,141 @@ function Convert({ email, onDone }: { email: InboxEmail; onDone: () => void }) {
     }
   };
   return (
-    <div className="row">
-      <select value={agency} onChange={(e) => setAgency(e.target.value)} aria-label="Agency">
-        <option value="">Place with agency…</option>
-        {agencies.data?.map((a) => (
-          <option key={a.id} value={a.id}>
-            {a.name}
-          </option>
-        ))}
-      </select>
-      <button className="btn btn-small" disabled={!agency} onClick={go}>
-        Create ticket
-      </button>
-      {error && <span className="form-error small">{error}</span>}
+    <div className="inbox-convert">
+      <label htmlFor={`agency-${email.id}`}>Which agency sent this? Intake never guesses.</label>
+      <div className="row">
+        <select id={`agency-${email.id}`} value={agency} onChange={(e) => setAgency(e.target.value)}>
+          <option value="">Choose an agency…</option>
+          {agencies.data?.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.name}
+            </option>
+          ))}
+        </select>
+        <button className="btn btn-primary" disabled={!agency} onClick={go}>
+          Create ticket
+        </button>
+      </div>
+      {error && <div className="form-error">{error}</div>}
     </div>
   );
 }
+
+const wide = () => typeof window !== "undefined" && window.matchMedia("(min-width: 900px)").matches;
 
 export default function InboxPage() {
   const meta = useApi<Meta>("/meta");
   const data = useApi<{ intake_enabled: boolean; counts: Record<string, number>; emails: InboxEmail[] }>("/inbox");
   const [result, setResult] = useState<InboxResult | null>(null);
-  const [open, setOpen] = useState<Set<number>>(new Set());
-  const toggle = (id: number) =>
-    setOpen((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  const [testing, setTesting] = useState(false);
+  const [filter, setFilter] = useState<Filter>("all");
+  const [selected, setSelected] = useState<number | null>(null);
   const now = useNow();
   useLiveReload(data.reload, (ev) => ev.type === "inbox" || ev.type === "automations");
 
   const d = data.data;
+  // Unknown senders first (they are the only emails waiting on a person), then newest first.
+  const emails = useMemo(
+    () => (d ? [...d.emails].sort((a, b) => Number(b.status === "unmatched") - Number(a.status === "unmatched")) : []),
+    [d],
+  );
+  const today = useMemo(() => {
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    return emails.filter((e) => new Date(e.received_at) >= start);
+  }, [emails]);
+  const count = (f: Filter) => emails.filter(FILTERS.find((x) => x.key === f)!.match).length;
+  const shown = emails.filter(FILTERS.find((x) => x.key === filter)!.match);
+  const current = shown.find((e) => e.id === selected) ?? null;
+
+  // On a wide screen, always show something on the right.
+  useEffect(() => {
+    if (!current && shown.length && wide()) setSelected(shown[0].id);
+  }, [current, shown]);
+
+  const n = (f: Filter) => today.filter(FILTERS.find((x) => x.key === f)!.match).length;
+
   return (
-    <div className="page">
+    <div className="page inbox-page">
       <header className="page-head">
         <div>
           <h1>Inbox</h1>
           <p className="muted">
-            Emails to the support mailbox become tickets, or replies on the right ticket. The same email delivered
-            twice is recorded once (Message-ID). Unknown senders wait here; intake never guesses an agency.
+            {today.length === 0
+              ? "No emails today yet."
+              : `Today: ${today.length} email${today.length === 1 ? "" : "s"}. ${n("added")} added to cases, ${n("new")} new tickets${n("agency") ? `, ${n("agency")} need${n("agency") === 1 ? "s" : ""} an agency` : ""}.`}{" "}
+            OpsDesk files every email by itself; fix any it got wrong here.
           </p>
         </div>
+        {meta.data?.demo_mode && (
+          <button type="button" className="btn" aria-expanded={testing} onClick={() => setTesting(!testing)}>
+            {testing ? "Close test email" : "Send a test email"}
+          </button>
+        )}
       </header>
       {d && !d.intake_enabled && (
         <div className="paused-banner">❚❚ Email intake is paused. New emails are held and processed when it resumes (Automations).</div>
       )}
-      {d && meta.data?.demo_mode && <Simulator inbox={d.emails} onDone={(r) => { setResult(r); setOpen((prev) => new Set(prev).add(r.id)); data.reload(); }} />}
+      {d && testing && (
+        <Simulator
+          inbox={d.emails}
+          onDone={(r) => {
+            setResult(r);
+            setFilter("all");
+            setSelected(r.id);
+            setTesting(false);
+            data.reload();
+          }}
+        />
+      )}
       {result && (
         <div className="state">
-          <strong>{result.duplicate ? "Duplicate delivery ignored." : STATUS[result.status].label + "."}</strong>{" "}
-          {result.note}
-          {result.ticket_id && (
-            <Link to={`/tickets/${result.ticket_id}`} className="btn btn-small">
-              Open #{result.ticket_id}
-            </Link>
-          )}
+          <strong>{result.duplicate ? "Duplicate delivery ignored." : STATUS[result.status].label + "."}</strong> {result.note}
+          <button type="button" className="btn btn-small btn-ghost" onClick={() => setResult(null)}>
+            Dismiss
+          </button>
         </div>
       )}
       {data.loading && !d && <Loading />}
       {data.error && <ErrorBox message={data.error} onRetry={data.reload} />}
-      {d && d.emails.length === 0 && <Empty title="No emails yet" />}
-      {d && d.emails.length > 0 && (
-        <table className="queue">
-          <thead>
-            <tr>
-              <th>Received</th>
-              <th>From</th>
-              <th>Subject</th>
-              <th>Result</th>
-              <th>Ticket</th>
-            </tr>
-          </thead>
-          <tbody>
-            {d.emails.map((e) => {
-              const shown = open.has(e.id);
-              const hasFlow = e.trace.length > 0 || e.status === "reading";
-              const detailId = `email-${e.id}-detail`;
-              return (
-                <Fragment key={e.id}>
-                  <tr>
-                    <td className="small">{ago(e.received_at, now)}</td>
-                    <td>
-                      {e.from_name || e.from_email}
-                      <div className="muted small">{e.from_email}</div>
-                      {e.agency && <div className="muted small">{e.agency}</div>}
-                    </td>
-                    <td>
-                      {e.subject || <span className="muted">(no subject)</span>}
-                      <div className="muted small">{e.body.slice(0, 90)}</div>
-                    </td>
-                    <td>
+      {d && emails.length === 0 && <Empty title="No emails yet" />}
+      {d && emails.length > 0 && (
+        <>
+          <div className="inbox-filters" role="group" aria-label="Show">
+            {FILTERS.map((f) => (
+              <button key={f.key} type="button" aria-pressed={filter === f.key} className={`chip${filter === f.key ? " on" : ""}`} onClick={() => setFilter(f.key)}>
+                {f.label} · {count(f.key)}
+              </button>
+            ))}
+          </div>
+          <div className={`inbox-panes${current ? " has-sel" : ""}`}>
+            <ul className="inbox-list" aria-label="Emails">
+              {shown.length === 0 && <li className="muted inbox-none">Nothing here.</li>}
+              {shown.map((e) => (
+                <li key={e.id}>
+                  <button type="button" className={`inbox-item${e.id === current?.id ? " sel" : ""}`} aria-current={e.id === current?.id} onClick={() => setSelected(e.id)}>
+                    <span className="inbox-item-top">
+                      <span className="inbox-from">{e.from_name || e.from_email}</span>
+                      <span className="muted small">{ago(e.received_at, now)}</span>
+                    </span>
+                    <span className="inbox-subject">{e.subject || "(no subject)"}</span>
+                    <span className="inbox-snippet">{e.body.replace(/\s+/g, " ").slice(0, 120)}</span>
+                    <span className="inbox-item-foot">
                       <span className={`pill pill-${STATUS[e.status].kind}`}>{STATUS[e.status].label}</span>
-                      {hasFlow ? (
-                        <div>
-                          <button type="button" className="row-toggle" aria-expanded={shown} aria-controls={detailId} onClick={() => toggle(e.id)}>
-                            {shown ? "Hide" : "How it was handled"}
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="muted small">{e.note}</div>
-                      )}
-                      {e.status === "unmatched" && <Convert email={e} onDone={data.reload} />}
-                    </td>
-                    <td>{e.ticket_id ? <Link to={`/tickets/${e.ticket_id}`}>#{e.ticket_id}</Link> : "—"}</td>
-                  </tr>
-                  {shown && hasFlow && <EmailDetail email={e} id={detailId} />}
-                </Fragment>
-              );
-            })}
-          </tbody>
-        </table>
+                      {e.ticket_id && <span className="muted small">#{e.ticket_id}</span>}
+                      {e.reading?.urgent && <span className="pill pill-p1">Urgent</span>}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {current ? (
+              <Detail email={current} onDone={data.reload} onBack={() => setSelected(null)} />
+            ) : (
+              <div className="inbox-detail inbox-detail-empty muted">Choose an email to see what OpsDesk read.</div>
+            )}
+          </div>
+        </>
       )}
     </div>
   );

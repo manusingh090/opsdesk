@@ -48,7 +48,7 @@ from sqlalchemy.orm import Session
 from app.ai.intent_data import INTENTS
 from app.ai.triage import URGENT_RE, Triage, classifier_only
 from app.ai.triage import read as read_email
-from app.db.models import ACTIVE_STATUSES, Agency, Booking, Comment, InboundEmail, OutboundEmail, Ticket, User
+from app.db.models import ACTIVE_STATUSES, Agency, Booking, Comment, InboundEmail, OutboundEmail, Ticket, TicketLink, User
 from app.db.session import SYSTEM, session_for, utcnow
 from app.platform import alerts, automations
 from app.tickets import bookings, linkage, pipeline
@@ -440,5 +440,80 @@ def convert(email_id: int, agency_id: int, actor_label: str) -> dict[str, Any]:
             _booking_step(owned, f"No {agency.name} booking in the email"),
             _step("result", "ok", "Result", f"New ticket #{t.id}", f"{t.priority}, {INTENTS.get(t.intent or '', 'intent to set')}"),
         ]
+        db.commit()
+        return _out(row)
+
+
+# --- Corrections after the fact (Inbox). Intake never waits for a person; staff fix its call later. ---
+
+
+def _merged_by_issue(row: InboundEmail) -> bool:
+    """True when intake joined this email to an open ticket because of same booking and issue."""
+    return row.status == "appended" and any(s.get("key") == "match" and s.get("state") == "ok" for s in row.trace or [])
+
+
+def split(email_id: int, actor_label: str, actor_id: int | None) -> dict[str, Any]:
+    """An email was merged into an open ticket it does not belong to: give it its own ticket.
+
+    The email's message stays on the first ticket (the agency has seen it there); both
+    tickets get an internal timeline entry saying where it went. Uses the stored reading,
+    so the AI is not called again.
+    """
+    with session_for(SYSTEM) as db:
+        row = db.scalar(select(InboundEmail).where(InboundEmail.id == email_id).with_for_update())
+        if row is None:
+            raise LookupError("Email not found")
+        if not _merged_by_issue(row) or row.ticket_id is None or row.agency_id is None:
+            raise ValueError("Only an email that intake added to an open ticket as the same issue can be split off")
+        old = db.get(Ticket, row.ticket_id)
+        agency = db.get(Agency, row.agency_id)
+        _, requester, _ = _sender(db, row.from_email)
+        who = requester.name if requester else (row.from_name or row.from_email)
+        tri = Triage.from_json(row.triage) or classifier_only(f"{row.subject}\n{row.body}", "not_read")
+        t = _create(db, row, agency, who, requester, tri, _bookings_for(db, row, agency, tri))
+        if old is not None:
+            add_event(db, old, "note", f"{actor_label} moved the email \"{clean_subject(row.subject)[:80]}\" to its own ticket #{t.id}",
+                      actor_label=actor_label, actor_id=actor_id)
+        add_event(db, t, "note", f"Split off by {actor_label}: intake had added this email to #{row.ticket_id if old is None else old.id}",
+                  actor_label=actor_label, actor_id=actor_id)
+        row.status = "converted"
+        row.note = f"Split off #{old.id if old else '?'} by {actor_label}; ticket #{t.id}"
+        row.trace = [*(row.trace or []), _step("fix", "warn", "Corrected", f"New ticket #{t.id}", f"Split off by {actor_label}")]
+        db.commit()
+        return _out(row)
+
+
+def join(email_id: int, target_id: int, actor_label: str, actor_id: int | None) -> dict[str, Any]:
+    """An email opened a new ticket that belongs with an existing one: link them as one case.
+
+    Nothing is deleted or moved; the new ticket stays, confirmed-linked to the target, so
+    both show up together under Linked case.
+    """
+    with session_for(SYSTEM) as db:
+        row = db.scalar(select(InboundEmail).where(InboundEmail.id == email_id).with_for_update())
+        if row is None:
+            raise LookupError("Email not found")
+        if row.status not in ("ticket_created", "converted") or row.ticket_id is None:
+            raise ValueError("Only an email that opened its own ticket can be joined to another")
+        mine = db.get(Ticket, row.ticket_id)
+        target = db.get(Ticket, target_id)
+        if target is None or mine is None:
+            raise LookupError("Ticket not found")
+        if target.id == mine.id:
+            raise ValueError("That is the email's own ticket")
+        if target.agency_id != mine.agency_id:
+            raise ValueError("That ticket belongs to another agency")
+        existing = db.scalar(
+            select(TicketLink).where(TicketLink.a_id == min(mine.id, target.id), TicketLink.b_id == max(mine.id, target.id))
+        )
+        reason = f"Joined from the Inbox by {actor_label}"
+        if existing is None:
+            linkage.add_link(db, target, mine, "manual", "confirmed", reason)
+        else:
+            existing.status, existing.reason = "confirmed", reason
+        for a, b in ((mine, target), (target, mine)):
+            add_event(db, a, "note", f"{actor_label} joined #{b.id} to this case from the Inbox", actor_label=actor_label, actor_id=actor_id)
+        row.note = f"{row.note}; joined to #{target.id} by {actor_label}"[:300]
+        row.trace = [*(row.trace or []), _step("fix", "warn", "Corrected", f"Joined to #{target.id}", f"By {actor_label}")]
         db.commit()
         return _out(row)
