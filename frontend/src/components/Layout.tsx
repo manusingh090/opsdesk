@@ -4,6 +4,7 @@ import { useApi } from "../api/client";
 import { useAuth } from "../app/auth";
 import { useLive, useLiveReload, usePollMs } from "../app/live";
 import PageErrorBoundary from "./PageErrorBoundary";
+import { initials } from "./ui";
 import { BrandMark, Icon, type IconName } from "./icons";
 import type { Automations, Role } from "../api/types";
 
@@ -94,13 +95,6 @@ function pageTitle(path: string, role: Role, agency: string | null): string {
   return fixed[path] ?? "OpsDesk";
 }
 
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .map((w) => w[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
 
 /** Opens a case by its number. Cmd+K (Ctrl+K) puts the cursor here from anywhere. */
 function JumpToCase() {

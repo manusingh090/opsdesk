@@ -836,6 +836,44 @@ rolled-back change never announces itself.
   ticket, or batch them per second.
 - Send a "resync" to everyone after the listener reconnects.
 
+### Who else is on this ticket (presence)
+
+**What it does.** On a ticket, staff see a line such as "Also here: Aisha Khan
+is typing an internal note". If someone else is typing in the same kind of box
+as you (agency reply, internal note or supplier message), a short warning shows
+above your send button. Agencies never see it.
+
+**How it works.** The ticket page (`frontend/src/app/presence.tsx`) sends small
+messages up the existing socket: `viewing` when it opens and every 20 seconds,
+`typing` with the box at most every 3 seconds while keys are pressed, and
+`left` when it closes. The server (`presence_message` in
+`backend/app/platform/live.py`) ignores anything from agency users and bad
+input, takes the user id and name from the session, and allows at most 10
+messages per 5 seconds per socket. A socket views one ticket at a time, so
+opening another ticket leaves the first one.
+
+Each message goes out as a `NOTIFY` on `opsdesk_presence`, so every API process
+hears it. Each process keeps a list per ticket in memory. Viewing expires after
+45 seconds without a heartbeat and typing after 6 seconds; a closed socket is
+removed at once. When a ticket's list changes, the process sends
+`{"type":"presence","ticket_id":…,"people":[…]}` to its own staff sockets on
+that ticket. Several tabs of one person count once. Nothing is stored.
+
+**Weak spots.**
+
+- **It is advisory, not a lock** (read). Two people can still both send a reply.
+  The warning only makes it less likely.
+- **Messages can be lost** (read). If the listener is reconnecting, presence
+  messages in that gap are gone. Heartbeats repair the list within 20 seconds;
+  typing during the gap is not shown.
+- **"Supplier message" covers every side thread** (read). Typing in one supplier
+  thread shows the warning in all of that ticket's supplier threads.
+- **The ticket id is not checked against the database** (read). Staff can see
+  every ticket, so a made-up id only creates a list nobody else looks at.
+- **A missed list after a "resync"** (read). If a browser falls 500 events
+  behind, its queue is cleared and the current list is only sent again when it
+  next changes.
+
 ---
 
 ## 14. Safety features: duplicate protection and kill switches

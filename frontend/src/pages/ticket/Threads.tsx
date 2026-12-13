@@ -3,6 +3,8 @@ import { newKey } from "../../api/client";
 import type { EmailDelivery, TicketDetail } from "../../api/types";
 import { ago } from "../../components/ui";
 import TemplatePicker, { stillMissing } from "../../components/TemplatePicker";
+import { usePresence } from "../../app/presence";
+import { TypingWarning } from "./Presence";
 import type { Act } from "./shared";
 import SideThreads from "./SideThreads";
 
@@ -73,6 +75,8 @@ function Messages({
   templatesFor: number | null; // ticket id: offer reply templates (staff, agency tab)
 }) {
   const [body, setBody] = useState("");
+  const { typing } = usePresence();
+  const box = internal ? "internal" : "agency";
   const [missing, setMissing] = useState<string[]>([]);
   const toFill = stillMissing(body, missing);
   const [key, setKey] = useState(newKey); // one key per draft: retries and double-clicks post once
@@ -108,7 +112,10 @@ function Messages({
         <form onSubmit={submit} className="composer">
           <textarea
             value={body}
-            onChange={(e) => setBody(e.target.value)}
+            onChange={(e) => {
+              setBody(e.target.value);
+              typing(box);
+            }}
             rows={Math.min(12, Math.max(3, body.split("\n").length + 1))}
             placeholder={placeholder}
             className={internal ? "internal" : ""}
@@ -119,6 +126,7 @@ function Messages({
               Fill in before sending: {toFill.map((f) => `[${f}]`).join(", ")}
             </p>
           )}
+          <TypingWarning box={box} />
           <div className="composer-foot">
             {templatesFor !== null && (
               <TemplatePicker
@@ -126,6 +134,7 @@ function Messages({
                 channel="agency"
                 onInsert={(text, miss) => {
                   setBody((b) => (b.trim() ? `${b.trimEnd()}\n\n${text}` : text));
+                  typing(box);
                   setMissing((m) => [...new Set([...m, ...miss])]);
                 }}
               />

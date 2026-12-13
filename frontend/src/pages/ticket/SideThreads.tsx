@@ -2,6 +2,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { newKey, useApi } from "../../api/client";
 import type { ContactSuggestion, Recipient, RecipientKind, SideThread, TicketDetail } from "../../api/types";
 import { ago } from "../../components/ui";
+import { usePresence } from "../../app/presence";
+import { TypingWarning } from "./Presence";
 import type { Act } from "./shared";
 import TemplatePicker, { stillMissing } from "../../components/TemplatePicker";
 
@@ -109,6 +111,7 @@ function NewThread({ ticketId, busy, act, onDone }: { ticketId: number; busy: bo
   const [body, setBody] = useState("");
   const [missing, setMissing] = useState<string[]>([]);
   const [recipients, setRecipients] = useState<Recipient[]>([]);
+  const { typing } = usePresence();
   const [key, setKey] = useState(newKey);
   useEffect(() => setKey(newKey()), [subject, body, recipients]);
 
@@ -127,9 +130,18 @@ function NewThread({ ticketId, busy, act, onDone }: { ticketId: number; busy: bo
       <RecipientPicker ticketId={ticketId} value={recipients} onChange={setRecipients} />
       <label>
         Message
-        <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={3} required />
+        <textarea
+          value={body}
+          onChange={(e) => {
+            setBody(e.target.value);
+            typing("supplier");
+          }}
+          rows={3}
+          required
+        />
       </label>
       <FillHint body={body} missing={missing} />
+      <TypingWarning box="supplier" />
       <div className="row">
         <TemplatePicker ticketId={ticketId} channel="supplier" onInsert={(text, miss) => insert(setBody, setMissing, text, miss)} />
         <button className="btn btn-primary" disabled={busy || recipients.length === 0}>
@@ -150,6 +162,7 @@ function Thread({ ticketId, th, busy, act, now }: { ticketId: number; th: SideTh
   const [body, setBody] = useState("");
   const [missing, setMissing] = useState<string[]>([]);
   const [from, setFrom] = useState<number | "">("");
+  const { typing } = usePresence();
   const [key, setKey] = useState(newKey);
   useEffect(() => setKey(newKey()), [body, mode, from]);
   const base = `/threads/${th.id}`;
@@ -252,8 +265,18 @@ function Thread({ ticketId, th, busy, act, now }: { ticketId: number; th: SideTh
             ))}
           </select>
         )}
-        <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={2} required placeholder={mode === "send" ? "Message" : "What did they say?"} />
+        <textarea
+          value={body}
+          onChange={(e) => {
+            setBody(e.target.value);
+            if (mode === "send") typing("supplier");
+          }}
+          rows={2}
+          required
+          placeholder={mode === "send" ? "Message" : "What did they say?"}
+        />
         {mode === "send" && <FillHint body={body} missing={missing} />}
+        {mode === "send" && <TypingWarning box="supplier" />}
         <div className="row">
           {mode === "send" && (
             <TemplatePicker ticketId={ticketId} channel="supplier" onInsert={(text, miss) => insert(setBody, setMissing, text, miss)} />

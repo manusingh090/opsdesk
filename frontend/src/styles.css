@@ -279,6 +279,12 @@ table.queue { width: 100%; border-collapse: separate; border-spacing: 0; backgro
 .composer-foot { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
 .composer-foot .tpl { margin-right: auto; }
 .fill-hint { margin: 6px 0 0; color: #92400e; }
+.typing-warning { margin: 6px 0 0; color: var(--blue); }
+.presence { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: -4px 0 12px; font-size: 13px; }
+.presence-label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; font-weight: 600; }
+.presence-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 3px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); }
+.presence-chip.typing { border-color: var(--teal-line); background: var(--teal-soft); }
+.avatar.avatar-sm { width: 22px; height: 22px; font-size: 10px; }
 .composer-foot, .row:has(> .tpl.open) { flex-wrap: wrap; }
 .tpl { display: inline-block; }
 /* Opens in the page flow (not floating): the ticket's cards clip anything that overflows them. */

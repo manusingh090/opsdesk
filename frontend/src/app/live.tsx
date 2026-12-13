@@ -2,10 +2,18 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { tokenStore } from "../api/client";
 import { useAuth } from "./auth";
 
+export type PresenceBox = "agency" | "internal" | "supplier";
+export interface Present {
+  user_id: number;
+  name: string;
+  typing: PresenceBox | null;
+}
+
 export interface LiveEvent {
-  type: "ticket" | "agents" | "inbox" | "automations" | "resync" | "hello";
+  type: "ticket" | "agents" | "inbox" | "automations" | "resync" | "hello" | "presence";
   ticket_id?: number | null;
   agency_id?: number | null;
+  people?: Present[]; // presence events only (staff)
 }
 
 type Listener = (ev: LiveEvent) => void;
@@ -13,15 +21,18 @@ type Listener = (ev: LiveEvent) => void;
 interface LiveState {
   connected: boolean;
   subscribe: (fn: Listener) => () => void;
+  /** Send a small JSON message up the socket (presence); dropped while disconnected. */
+  send: (msg: object) => void;
 }
 
-const LiveContext = createContext<LiveState>({ connected: false, subscribe: () => () => {} });
+const LiveContext = createContext<LiveState>({ connected: false, subscribe: () => () => {}, send: () => {} });
 
 /** One WebSocket per signed-in tab. Events carry ids only; pages refetch over REST. */
 export function LiveProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const [connected, setConnected] = useState(false);
   const listeners = useRef(new Set<Listener>());
+  const socket = useRef<WebSocket | null>(null);
 
   useEffect(() => {
     if (!user) return;
@@ -34,6 +45,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     const connect = () => {
       const proto = window.location.protocol === "https:" ? "wss" : "ws";
       ws = new WebSocket(`${proto}://${window.location.host}/api/ws`);
+      socket.current = ws;
       ws.onopen = () => ws?.send(JSON.stringify({ token: tokenStore.get() })); // token never goes in the URL
       ws.onmessage = (e) => {
         let ev: LiveEvent;
@@ -67,6 +79,11 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     };
   }, [user?.id]);
 
+  const send = useCallback((msg: object) => {
+    const ws = socket.current;
+    if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
+  }, []);
+
   const subscribe = useCallback((fn: Listener) => {
     listeners.current.add(fn);
     return () => {
@@ -74,7 +91,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  return <LiveContext.Provider value={{ connected, subscribe }}>{children}</LiveContext.Provider>;
+  return <LiveContext.Provider value={{ connected, subscribe, send }}>{children}</LiveContext.Provider>;
 }
 
 export function useLive(): LiveState {
