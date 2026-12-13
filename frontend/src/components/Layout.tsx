@@ -33,6 +33,7 @@ const NAV: Record<Role, NavItem[]> = {
     { to: "/inbox", label: "Inbox", icon: "mail", stat: "inbox", onlyWhenCounted: true, section: "queues" },
   ],
   em: [
+    { to: "/briefing", label: "Briefing", icon: "bell", section: "queues" },
     { to: "/queue/escalations", label: "Escalations", icon: "alert", stat: "escalations", section: "queues" },
     { to: "/queue/at_risk", label: "SLA at risk", icon: "clock", stat: "at_risk", section: "queues" },
     { to: "/queue/open", label: "All open", icon: "list", stat: "open", section: "queues" },
@@ -47,6 +48,7 @@ const NAV: Record<Role, NavItem[]> = {
     { to: "/agents", label: "Team", icon: "users", section: "admin" },
   ],
   lead: [
+    { to: "/briefing", label: "Briefing", icon: "bell", section: "queues" },
     { to: "/queue/open", label: "All open", icon: "list", stat: "open", section: "queues" },
     { to: "/queue/triage", label: "Triage", icon: "inbox", stat: "triage", section: "queues" },
     { to: "/queue/at_risk", label: "SLA at risk", icon: "clock", stat: "at_risk", section: "queues" },

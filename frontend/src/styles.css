@@ -671,3 +671,24 @@ mark.mention { background: var(--teal-soft); color: var(--teal-2); font-weight: 
 .read-line { margin-top: 4px; }
 .inbox-fix { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
 .inbox-fix .row { margin-top: 0; align-items: center; }
+
+/* Morning briefing (pages/BriefingPage.tsx) */
+.briefing { display: flex; flex-direction: column; gap: 20px; max-width: 1200px; }
+.briefing header h1 { margin: 2px 0 6px; font-size: 26px; }
+.briefing header p { margin: 0; }
+.briefing-lead { font-size: 15px; color: var(--ink-2); }
+.briefing-body { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
+.briefing-cards { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.briefing-card { display: flex; flex-direction: column; gap: 8px; }
+.briefing-card p { margin: 0; color: var(--ink-2); line-height: 1.5; }
+.briefing-card-head { margin-top: 0; align-items: center; }
+.briefing-card-head h2 { margin: 0; font-size: 16px; }
+.briefing-tickets { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.briefing-tickets li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+.briefing-done { color: var(--green) !important; font-weight: 600; }
+.briefing-side { flex: 1 1 300px; max-width: 380px; display: flex; flex-direction: column; gap: 12px; }
+.briefing-side h2 { margin: 0; font-size: 16px; }
+.briefing-side h3 { margin: 0 0 8px; }
+.briefing-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.briefing-agency { display: flex; flex-direction: column; gap: 2px; padding: 6px 0; border-top: 1px solid var(--line-2); }
+.briefing-agency:first-of-type { border-top: 0; }

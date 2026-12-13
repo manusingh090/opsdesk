@@ -1,3 +1,4 @@
+import BriefingPage from "./pages/BriefingPage";
 import FocusPage from "./pages/FocusPage";
 import BoardPage from "./pages/BoardPage";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
@@ -43,6 +44,7 @@ function AppRoutes() {
         <Route path="/queue/:view" element={<QueuePage />} />
         <Route path="/board" element={<BoardPage />} />
         <Route path="/focus" element={<FocusPage />} />
+        <Route path="/briefing" element={<BriefingPage />} />
         <Route path="/tickets/:id" element={<TicketPage />} />
         <Route path="/new" element={<NewTicketPage />} />
         <Route path="/agents" element={<AgentsPage />} />

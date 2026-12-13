@@ -1257,6 +1257,48 @@ existing endpoints:
 - **Not shown to EMs or leads** (read). Their own-queue tickets are mostly
   escalations, which focus mode leaves out.
 
+### Morning briefing
+
+**What it does.** `/briefing` (ops leads and EMs, first under Queues) opens with
+the last 24 hours in numbers and the few things that need a decision, most
+pressing first.
+
+**How it works.** `backend/app/reports/briefing.py`, `GET /api/briefing` (lead
+and EM only), and `frontend/src/pages/BriefingPage.tsx`.
+
+- **Numbers (last 24 hours):** tickets resolved, compared with the same 24
+  hours a week earlier; the share of those that met SLA; the median time to the
+  first staff reply on tickets opened; tickets past SLA right now; tickets
+  opened.
+- **Cards,** each built only from data OpsDesk holds:
+  - **Past SLA:** workable tickets past their deadline, and how many have no
+    owner. Action: open the urgency board.
+  - **Repeat hotel:** up to three hotels with 3 or more tickets in 7 days, with
+    the issues and agencies. Urgent when one of them is an open P1.
+  - **Load:** the fullest on-shift agent at or over capacity while another
+    on-shift agent is at half or less. Action: move up to three of the busy
+    agent's least urgent tickets (lowest priority, latest deadline, never P1 or
+    escalated) through the normal assign API.
+  - **Old refunds:** open refund tickets older than 7 days.
+- **Agencies to watch:** at least 3 tickets in 7 days and at least 1.5 times the
+  week before, with their most common issue.
+- **Dismiss for today:** kept in this browser only (`localStorage`), and back
+  the next day.
+
+**Not built yet: shift cover.** A card like "nobody on shift from 2 to 3 pm" needs
+agent scheduling (rotas, leave, swaps). OpsDesk only stores each agent's daily
+shift hours, so such a card would be a guess. Planned as part of a future
+scheduling feature.
+
+**Weak spots.**
+
+- **Thresholds are fixed guesses** (read): 3 tickets per hotel, half capacity,
+  7 days for refunds, 1.5 times for agencies. None is configurable yet.
+- **Hotels only** (read). Repeat problems with one supplier across hotels are
+  not detected.
+- **"Last 24 hours", not "overnight"** (read). There is no shift calendar to
+  say when the night shift started.
+
 ### Keyboard shortcuts
 
 **What it does.** `?` opens a list of the keys that work on the current page.
