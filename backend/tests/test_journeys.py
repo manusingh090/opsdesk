@@ -1027,3 +1027,26 @@ def test_sla_calendar_holidays_move_p3_deadlines():
         assert apac["preview"]["P3"]["added_hours"] > 0 and "Test holiday" in apac["preview"]["P3"]["basis"]
     finally:
         lead.delete(f"/api/calendar/{added.json()['id']}")
+
+
+def test_shift_handover_brief_and_note():
+    lead, rohan = client("lead@opsdesk.demo"), client("agent03@opsdesk.demo")
+    mine = rohan.get("/api/handover").json()
+    assert mine["user"]["name"].startswith("Rohan") and mine["items"] and mine["headline"].endswith(".")
+    assert {i["group"] for i in mine["items"]} <= {"act", "waiting", "watch"}
+    clara_id = next(a["id"] for a in lead.get("/api/agents").json() if a["name"].startswith("Clara"))
+    assert rohan.get("/api/handover", params={"user_id": clara_id}).status_code == 403  # only leads/EMs for others
+    assert rohan.post("/api/handover/summary", json={}).status_code in (200, 503)
+    assert rohan.post("/api/handover", json={"reassign": True}).status_code == 422  # reassign to whom?
+
+    priya_id = next(a["id"] for a in lead.get("/api/agents").json() if a["name"].startswith("Priya"))
+    r = rohan.post("/api/handover", json={"to_user_id": priya_id, "note": "Supplier desk closes at 22:00."}).json()
+    assert r["tickets"] == len(mine["items"]) and r["reassigned"] == 0
+    first = mine["items"][0]["id"]
+    d = lead.get(f"/api/tickets/{first}").json()
+    note = [c for c in d["comments"] if c["visibility"] == "internal"][-1]
+    assert note["body"].startswith("Handover from Rohan") and "22:00" in note["body"]
+    assert d["assignee_name"].startswith("Rohan")  # not reassigned
+    priya = client("agent22@opsdesk.demo")
+    assert any(h["for_me"] for h in priya.get("/api/handover/history").json())
+    assert any(n["kind"] == "handover" for n in priya.get("/api/alerts").json()["items"])

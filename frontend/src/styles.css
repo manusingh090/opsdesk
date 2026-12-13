@@ -895,3 +895,17 @@ pre.code { background: #0f172a; color: #e2e8f0; padding: 12px 14px; border-radiu
 .holiday-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
 .holiday-list li { display: flex; gap: 10px; align-items: center; }
 .holiday-list li > span:first-child { min-width: 130px; color: var(--muted); }
+
+/* ---------- shift handover ---------- */
+.handover-group { margin-top: 12px; }
+.handover-group h4 { margin: 0 0 6px; }
+.handover-act h4 { color: var(--red); }
+.handover-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.handover-item { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; }
+.handover-act .handover-item { border-left: 3px solid var(--red); }
+.handover-waiting .handover-item { border-left: 3px solid #f59e0b; }
+.next-step { font-weight: 600; }
+.chip-flag { background: var(--amber-soft); border-color: #fcd9a0; color: #92400e; font-size: 11px; }
+.handover-history { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.handover-history li.for-me { background: var(--green-soft); border-radius: 8px; padding: 4px 6px; }
+.link-button { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; text-align: left; color: inherit; }

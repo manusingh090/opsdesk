@@ -412,7 +412,7 @@ export interface Triage {
   classifier_confidence: number | null;
 }
 
-export type AlertKind = "assigned" | "agency_reply" | "sla_at_risk" | "sla_breached" | "escalated" | "mention" | "reminder" | "supplier_reply" | "low_csat";
+export type AlertKind = "assigned" | "agency_reply" | "sla_at_risk" | "sla_breached" | "escalated" | "mention" | "reminder" | "supplier_reply" | "low_csat" | "handover";
 
 export interface AlertItem {
   id: number;

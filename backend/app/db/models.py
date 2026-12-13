@@ -500,6 +500,7 @@ class LlmCall(Base):
 
 ALERT_KINDS = (
     "assigned", "agency_reply", "sla_at_risk", "sla_breached", "escalated", "mention", "reminder", "supplier_reply", "low_csat",
+    "handover",
 )
 
 
@@ -513,7 +514,7 @@ class Notification(Base):
     __tablename__ = "notifications"
     __table_args__ = (
         CheckConstraint(
-            "kind in ('assigned','agency_reply','sla_at_risk','sla_breached','escalated','mention','reminder','supplier_reply','low_csat')",
+            "kind in ('assigned','agency_reply','sla_at_risk','sla_breached','escalated','mention','reminder','supplier_reply','low_csat','handover')",
             name="notifications_kind_ck",
         ),
         UniqueConstraint("user_id", "dedupe_key", name="notifications_user_dedupe_uq"),
@@ -730,6 +731,24 @@ class Holiday(Base):
     region: Mapped[str] = mapped_column(String(8), index=True)
     day: Mapped[date] = mapped_column(Date)
     name: Mapped[str] = mapped_column(String(100))
+
+
+
+class Handover(Base):
+    """One shift handover: who handed what to whom, and the brief as it was then. Staff only."""
+
+    __tablename__ = "handovers"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    from_user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    to_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
+    by_label: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+    brief: Mapped[dict] = mapped_column(JSONB)
+    summary: Mapped[str | None] = mapped_column(Text)  # the AI or edited summary, if any
+    note: Mapped[str | None] = mapped_column(Text)
+    tickets: Mapped[int] = mapped_column(Integer, default=0)
+    reassigned: Mapped[bool] = mapped_column(default=False)
 
 
 @event.listens_for(Ticket, "before_insert")

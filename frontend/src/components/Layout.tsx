@@ -30,6 +30,7 @@ const NAV: Record<Role, NavItem[]> = {
   agent: [
     { to: "/queue/mine", label: "My queue", icon: "user", stat: "mine", section: "queues" },
     { to: "/focus", label: "Focus mode", icon: "zap", section: "queues" },
+    { to: "/handover", label: "Shift handover", icon: "transfer", section: "queues" },
     { to: "/queue/triage", label: "Triage", icon: "inbox", stat: "triage", section: "queues" },
     { to: "/queue/at_risk", label: "SLA at risk", icon: "clock", stat: "at_risk", section: "queues" },
     { to: "/board", label: "Urgency board", icon: "gauge", section: "queues" },
@@ -40,6 +41,7 @@ const NAV: Record<Role, NavItem[]> = {
   ],
   em: [
     { to: "/briefing", label: "Briefing", icon: "bell", section: "queues" },
+    { to: "/handover", label: "Shift handover", icon: "transfer", section: "queues" },
     { to: "/queue/escalations", label: "Escalations", icon: "alert", stat: "escalations", section: "queues" },
     { to: "/queue/at_risk", label: "SLA at risk", icon: "clock", stat: "at_risk", section: "queues" },
     { to: "/queue/open", label: "All open", icon: "list", stat: "open", section: "queues" },
@@ -62,6 +64,7 @@ const NAV: Record<Role, NavItem[]> = {
   ],
   lead: [
     { to: "/briefing", label: "Briefing", icon: "bell", section: "queues" },
+    { to: "/handover", label: "Shift handover", icon: "transfer", section: "queues" },
     { to: "/queue/open", label: "All open", icon: "list", stat: "open", section: "queues" },
     { to: "/queue/triage", label: "Triage", icon: "inbox", stat: "triage", section: "queues" },
     { to: "/queue/at_risk", label: "SLA at risk", icon: "clock", stat: "at_risk", section: "queues" },
@@ -121,6 +124,7 @@ function pageTitle(path: string, role: Role, agency: string | null): string {
     "/developers": "Developers",
     "/satisfaction": "Satisfaction",
     "/calendar": "SLA calendar",
+    "/handover": "Shift handover",
     "/suppliers": "Suppliers and hotels",
     "/routing": "Routing",
     "/automations": "Automations",

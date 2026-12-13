@@ -62,6 +62,11 @@ SPECS: dict[str, Spec] = {
             "Nothing is sent to the LLM provider for translation. Languages are still detected and tickets still go to agents who speak them.",
         ),
         Spec(
+            "ai_handover", "AI handover summary (LLM)",
+            "Writes a short summary on top of the shift handover brief, from the same facts.",
+            "The handover brief is still built from OpsDesk's own data; there is just no AI summary. Nothing is sent to the LLM provider.",
+        ),
+        Spec(
             "email_intake", "Email intake",
             "Turns emails to the support mailbox into tickets and replies.",
             "Emails are kept in the Inbox as 'held' and processed when intake is switched back on.",

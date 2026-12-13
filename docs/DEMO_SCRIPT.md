@@ -130,6 +130,14 @@ With an AI provider configured (`OPSDESK_LLM_API_KEY` and `OPSDESK_LLM_MODEL`), 
 2. Signed in as `team@lotus.demo`, reply on it: it goes back to open, and the deadline moves out by the time it spent waiting (the timeline says *+2h pending*).
 3. As the lead, open **SLA calendar**: each region's holidays, and what a P3 or P4 raised now would get. Add a holiday for tomorrow: open P3/P4 tickets in that region move at once. (Remove it afterwards.)
 
+## Shift handover (Problem 2: nothing dropped between shifts), about 30 seconds
+
+**Say:** "Shift change is where tickets get lost: the next person doesn't know who is waiting on whom."
+
+1. As the lead, open **Shift handover** and pick Rohan. His Journey D ticket is under **Act first**: *No reply sent to the agency yet*, SLA at risk, check-in in 2h, and his last note.
+2. Choose Priya, tick **Reassign** and **Mark Rohan unavailable**, add a note, and **Hand over**. Every ticket gets an internal note, Priya owns them now, routing stops sending Rohan new work, and Priya gets one *Shift handover* alert.
+3. With an AI provider, **AI summary** writes 3 to 6 bullets from the same facts first; it can only name tickets that are in the brief.
+
 ## Disruption mode (Problem 4 at scale), about 60 seconds, after Journey D
 
 **Say:** "One hotel overbooks and three agencies write in within hours. Today three agents chase the same hotel and three agencies wait."
