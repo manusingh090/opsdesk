@@ -767,3 +767,14 @@ mark.mention { background: var(--teal-soft); color: var(--teal-2); font-weight: 
 /* ---------- proactive cases ---------- */
 .chip-proactive { background: var(--green-soft); border-color: #bfe5cd; color: #064e1a; font-weight: 600; }
 .proactive-mark { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 700; color: #064e1a; background: var(--green-soft); border-radius: 999px; padding: 1px 7px; }
+
+/* ---------- supplier scorecard ---------- */
+.score-meter { display: inline-flex; align-items: center; gap: 8px; }
+.score-track { display: inline-block; width: 80px; height: 6px; border-radius: 3px; background: #cce3fd; overflow: hidden; }
+.score-fill { display: block; height: 100%; background: #257de0; border-radius: 3px; }
+.points-lost { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-width: 520px; }
+.points-lost li { display: grid; grid-template-columns: 1fr 140px 70px; gap: 12px; font-size: 13px; }
+.points-lost .lost { color: #b91c1c; font-weight: 600; text-align: right; }
+.points-lost li > span:last-child { text-align: right; }
+.supplier-line { display: flex; flex-direction: column; gap: 3px; margin-bottom: 10px; }
+.tabular { font-variant-numeric: tabular-nums; }

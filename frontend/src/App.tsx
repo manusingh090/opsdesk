@@ -7,6 +7,7 @@ import { LiveProvider } from "./app/live";
 import Layout from "./components/Layout";
 import { Loading } from "./components/ui";
 import AgentsPage from "./pages/AgentsPage";
+import SuppliersPage from "./pages/SuppliersPage";
 import BookingFeedPage from "./pages/BookingFeedPage";
 import AutomationsPage from "./pages/AutomationsPage";
 import InboxPage from "./pages/InboxPage";
@@ -55,6 +56,7 @@ function AppRoutes() {
         <Route path="/pilot" element={<PilotPage />} />
         <Route path="/automations" element={<AutomationsPage />} />
         <Route path="/booking-feed" element={<BookingFeedPage />} />
+        <Route path="/suppliers" element={<SuppliersPage />} />
         <Route path="/inbox" element={<InboxPage />} />
         <Route path="/templates" element={<TemplatesPage />} />
         <Route path="*" element={<Navigate to={HOME[user.role]} replace />} />

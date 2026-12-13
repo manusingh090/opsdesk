@@ -88,7 +88,8 @@ This needs the optional history (`--history 50000`, see the top). Without it, In
 3. **Send to product backlog**, then **Create backlog item**. The theme now shows **OPS-1**: the insight reaches the roadmap.
 4. Point at **Needs a theme**: about 50 low-confidence tickets that may be a new problem.
 5. Open **Data export**, then **Prepare export** with no filters: **about 50,000 rows ready**. **Download** streams the whole file in under two seconds. Today's tool stops at about 3,000 rows.
-6. Optional: choose **NDJSON** and set **Updated since** to show the incremental feed for near-realtime sync. Sign in as an agency and export: only that agency's rows.
+6. **Suppliers** (Workspace): *On watch: Meridian Supply Co, Marine Lights Hotel*. Click **Why** on Meridian: its "hotel can't find booking" rate is about twice the desk's, and the score shows exactly where the points went. "Leverage for the next supplier review, from data we already have." (Needs the history; without it only the demo tickets count.)
+7. Optional: choose **NDJSON** and set **Updated since** to show the incremental feed for near-realtime sync. Sign in as an agency and export: only that agency's rows.
 
 ## Optional extras (30 seconds each)
 

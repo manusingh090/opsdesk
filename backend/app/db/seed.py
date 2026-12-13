@@ -397,6 +397,8 @@ def seed(db: Session, now: datetime | None = None, history: int = 0) -> None:
             now,
             [(a.id, a.region) for a in agencies.values()],
             {r: ids or all_agents for r, ids in agent_ids.items()},
+            hotels_by_region={r: [h for h, _c, _tz in hs] for r, hs in HOTELS.items()},
+            suppliers=list(SUPPLIERS),
         )
     db.commit()
     log.info(

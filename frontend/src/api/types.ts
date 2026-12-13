@@ -479,3 +479,42 @@ export interface MoneyAtStake {
   at_risk: boolean;
   deadline: string | null;
 }
+
+export interface ScoreFactor {
+  key: "no_show" | "breach" | "reply" | "cancel";
+  label: string;
+  value: number | null;
+  points_lost: number;
+  max_points: number;
+}
+
+export interface ScoreRow {
+  name: string;
+  tickets: number;
+  no_show: number;
+  unconfirmed: number;
+  breached: number;
+  escalated: number;
+  open_value_usd: number;
+  score: number;
+  factors: ScoreFactor[];
+  no_show_rate: number | null;
+  unconfirmed_rate: number | null;
+  breach_rate: number | null;
+  escalation_rate: number | null;
+  no_show_vs_desk: number | null;
+  median_reply_hours: number | null;
+  replies_measured: number;
+  replies_waiting: number;
+  cancellations: number;
+  low_volume: boolean;
+  watch: boolean;
+}
+
+export interface Scorecard {
+  period: { days: number; start: string; end: string };
+  desk: { tickets: number; no_show_rate: number | null; unconfirmed_rate: number | null; breach_rate: number | null };
+  suppliers: ScoreRow[];
+  hotels: ScoreRow[];
+  formula: Record<string, string>;
+}

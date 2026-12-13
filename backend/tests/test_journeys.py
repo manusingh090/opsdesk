@@ -740,3 +740,15 @@ def test_proactive_watch_respects_its_kill_switch():
     resumed = lead.post("/api/booking-feed/7730881", json={"status": "on request"}).json()
     assert [o["rule"] for o in resumed["opened"]] == ["unconfirmed_near_checkin"]
     lead.post("/api/booking-feed/7730881", json={"status": "confirmed"})
+
+
+def test_supplier_scorecard():
+    agent = client("agent07@opsdesk.demo")
+    sc = agent.get("/api/suppliers", params={"days": 30}).json()
+    names = {s["name"]: s for s in sc["suppliers"]}
+    blue = names["BlueWave Beds"]  # Journey C: the supplier answered the side conversation in 45 minutes
+    assert blue["median_reply_hours"] is not None and blue["replies_measured"] >= 1
+    assert 0 <= blue["score"] <= 100 and len(blue["factors"]) == 4
+    assert round(100 - sum(f["points_lost"] for f in blue["factors"])) == blue["score"] or blue["score"] == 0
+    assert any(h["name"] == "Corniche Pearl Hotel" for h in sc["hotels"])
+    assert client("ops@skyline.demo").get("/api/suppliers").status_code == 403

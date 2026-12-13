@@ -44,8 +44,16 @@ CONTEXT = [
 _COLUMNS = (
     "agency_id", "title", "description", "tboh", "region", "priority", "intent", "intent_confidence",
     "intent_source", "themes", "status", "assignee_id", "sla_due_at", "sla_basis", "created_at",
-    "updated_at", "resolved_at", "first_assigned_at",
+    "updated_at", "resolved_at", "first_assigned_at", "hotel_name", "supplier_name",
 )
+
+# Supplier and hotel on each history ticket (for the supplier scorecard). Drawn from a separate
+# random stream, so the intents, dates and everything Insights shows are unchanged. One supplier
+# and one hotel are given a real problem for the scorecard to surface: they turn up in "hotel
+# can't find booking" and unconfirmed-booking tickets far more often than their share elsewhere.
+WEAK_SUPPLIER = "Meridian Supply Co"
+WEAK_HOTEL = "Marine Lights Hotel"
+SUPPLIER_PROBLEMS = ("supplier_no_show", "booking_confirmation")
 NO_TBOH_SHARE = 0.10  # agencies sometimes write in without a booking reference
 
 # Link every repeat contact to the previous ticket on the same booking, as the
@@ -85,8 +93,28 @@ def generate_history(
     agencies: list[tuple[int, str]],  # (agency_id, region)
     agents_by_region: dict[str, list[int]],
     seed: int = 7,
+    hotels_by_region: dict[str, list[str]] | None = None,
+    suppliers: list[str] | None = None,
 ) -> int:
     rng = random.Random(seed)
+    who = random.Random(seed + 1)  # supplier / hotel picks only: keeps `rng`'s sequence as it was
+    hotels_by_region = hotels_by_region or {}
+    suppliers = suppliers or []
+
+    def supplier_for(intent: str) -> str | None:
+        if not suppliers:
+            return None
+        if intent in SUPPLIER_PROBLEMS and WEAK_SUPPLIER in suppliers and who.random() < 0.5:
+            return WEAK_SUPPLIER
+        return who.choice(suppliers)
+
+    def hotel_for(region: str, intent: str) -> str | None:
+        options = hotels_by_region.get(region) or []
+        if not options:
+            return None
+        if intent == "supplier_no_show" and WEAK_HOTEL in options and who.random() < 0.6:
+            return WEAK_HOTEL
+        return who.choice(options)
     intents = list(BASE_WEIGHTS)
     weights = {w: [BASE_WEIGHTS[i] * trend_multiplier(i, w) for i in intents] for w in range(SPAN_DAYS // 7 + 2)}
     tboh_pool: dict[int, list[str]] = {aid: [] for aid, _ in agencies}
@@ -145,6 +173,8 @@ def generate_history(
                     resolved,
                     resolved,
                     first_owner,
+                    hotel_for(region, intent),
+                    supplier_for(intent),
                 )
             )
     with raw_conn.cursor() as cur:

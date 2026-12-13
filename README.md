@@ -86,6 +86,7 @@ Demo script: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md). How the system works in
 | P3 | Every outbound message stores who it was delivered to; recipient edits are explicit and logged with added/removed | ✅ |
 | P3 | Recipient suggestions from the booking's supplier and hotel, the regional TBO desk and the agency; any address can be added | ✅ |
 | P3 | Supplier replies logged against a recipient; threads close and reopen | ✅ (replies logged by agents; inbound email parsing next) |
+| P3 | Supplier and hotel scorecard (Workspace → Suppliers): per supplier and hotel over 30 or 90 days, the hotel-can't-find and not-confirmed rates (against the desk rate), SLA breaches, supplier cancellations caught by the proactive watch, median side-conversation reply time and replies still waiting, and open money at stake. A 0–100 reliability score shows the points lost per factor; under 70 on 20+ tickets is flagged *Watch*. Each ticket shows its supplier's and hotel's record | ✅ |
 | P2 | Transfer to a named agent (shows region, load, availability) | ✅ |
 | P2 | Routing and Escalation Manager picks lock the staff rows before counting load, so two tickets routed at once cannot both take an agent's last slot | ✅ |
 | **P4 / MVP-4** | Travel clock: `due = min(created + target[priority], check-in − 2h, LCD − 2h)` | ✅ |
