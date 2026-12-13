@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { newKey } from "../../api/client";
-import type { TicketDetail } from "../../api/types";
+import type { EmailDelivery, TicketDetail } from "../../api/types";
 import { ago } from "../../components/ui";
 import type { Act } from "./shared";
 import SideThreads from "./SideThreads";
@@ -92,6 +92,7 @@ function Messages({
                 <span className="muted small push-right">{ago(c.at, now)}</span>
               </div>
               <p className="pre">{c.body}</p>
+              {c.email && <EmailLine e={c.email} />}
             </li>
           ))}
         </ul>
@@ -114,5 +115,24 @@ function Messages({
         </form>
       )}
     </>
+  );
+}
+
+/** One line under a staff reply: was it emailed to the agency, and if not, why. */
+function EmailLine({ e }: { e: EmailDelivery }) {
+  const redirected = e.sent_to && e.sent_to !== e.to_email;
+  const text = {
+    sent: redirected ? `Emailed to ${e.sent_to} (test redirect for ${e.to_email})` : `Emailed to ${e.to_email}`,
+    queued: e.attempts > 0 ? `Email to ${e.to_email} failed ${e.attempts} of 5 tries, retrying` : `Email to ${e.to_email} waiting to send`,
+    sending: `Sending email to ${e.to_email}`,
+    failed: `Email to ${e.to_email} failed after ${e.attempts} tries`,
+    off: `Not emailed to ${e.to_email}`,
+  }[e.status];
+  const why = e.status === "sent" ? "" : e.last_error;
+  return (
+    <p className={`email-line email-${e.status}`}>
+      {text}
+      {why && <span className="muted">: {why}</span>}
+    </p>
   );
 }

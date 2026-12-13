@@ -113,6 +113,7 @@ Demo script: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md). How the system works in
 | Intake | Provider webhook `POST /api/inbound/email` (shared secret) plus an Inbox page; its test email sender shows only in demo mode (`OPSDESK_DEMO_MODE`), and its endpoint is switched off outside it | ✅ |
 | Intake | IMAP poller reads a real support mailbox (Gmail, Outlook, any IMAP) every 30s: MIME parsing (encoded headers, HTML-only mail, attachments listed), out-of-office/bounce/bulk mail skipped, marked read only after intake commits, failing messages flagged after 3 tries | ✅ (set `OPSDESK_IMAP_*` in `.env`) |
 | Intake | LLM reads each fresh email (intent, booking numbers, urgency, summary) outside any transaction, and each portal ticket in the background after it is routed (attaching a booking named in the text when the agency gave none, and noting any further bookings), with the classifier as fallback; each call logged with cost, daily budget, kill switch; contact details masked first; the Inbox shows each email's handling as a step-by-step path and the ticket page a "What the agency needs" card for staff | ✅ (set `OPSDESK_LLM_*` in `.env`; without it the classifier is used) |
+| Replies | Staff replies on a ticket the agency emailed about are emailed back over SMTP from an outbox (queued with the reply, sent by a background job, retried 5 times), threaded with `[OpsDesk #id]` and In-Reply-To so the answer lands on the same ticket; staff see each reply's delivery status. Modes: off (default), redirect (all mail to one test address), live | ✅ (set `OPSDESK_SMTP_*` and `OPSDESK_MAIL_SEND_MODE` in `.env`) |
 | Safety | Kill switch per automation (auto-routing, auto-linking, SLA auto-escalation, intent auto-classification, AI reading, email intake): lead pauses with a reason, work waits for a person, each skipped step is noted on the ticket, every change is logged | ✅ |
 | **MVP-7** | Roles: requester, agent, Escalation Manager, lead | ✅ |
 | MVP-7 | Strict agency isolation in Postgres row-level security (FORCE RLS), not just app code | ✅ |
@@ -121,7 +122,7 @@ Demo script: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md). How the system works in
 
 ![OpsDesk system sketch: users, the React app, the FastAPI container, Postgres and OpenRouter](docs/system-sketch.svg)
 
-Colours in the sketch: blue runs in the browser, green is the API container (Python), yellow is the AI reading path, grey is data and outside services. Everything in the green box is one FastAPI process; the background jobs (SLA monitor, reading monitors, IMAP poller) run inside it. Only masked complaint text goes to OpenRouter, with `data_collection: deny`.
+Colours in the sketch: blue runs in the browser, green is the API container (Python), yellow is the AI reading path, grey is data and outside services. Everything in the green box is one FastAPI process; the background jobs (SLA monitor, reading monitors, IMAP poller, email outbox) run inside it. Only masked complaint text goes to OpenRouter, with `data_collection: deny`.
 
 - **Least privilege.** The API connects as `opsdesk_app` (no superuser, no BYPASSRLS). At the start of every transaction it sets `app.role` and `app.agency_id`; policies on every table (18) read them. With no context, the role sees nothing. The owner account is only used for schema setup and seeding.
 - **Agency-visible vs internal.** Agencies see only public timeline events and external replies, enforced by the same policies. Routing reasons are internal.
@@ -152,7 +153,7 @@ Colours in the sketch: blue runs in the browser, green is the API container (Pyt
 - Email: the sender address is trusted as given. Production would verify the provider's signature and DKIM/SPF before matching a sender to an agency.
 - Pilot baseline: the Zendesk breach rate (21%) is illustrative until it is measured in pilot week 1; the lead can edit it. Repeat-contact linking is 100% by design for tickets that carry a TBOH; the page reports tickets without one separately.
 - The SLA clock keeps running while a ticket is Pending (no pause rules yet).
-- Side conversations use a mock outbox: messages are recorded with their recipients but no email leaves the system. Supplier replies are logged by an agent. Side conversations are internal to TBO; agencies don't see them in the portal.
+- Side conversations use a mock outbox: messages are recorded with their recipients but no email leaves the system (replies to agencies do go out by email; see Replies above). Supplier replies are logged by an agent. Side conversations are internal to TBO; agencies don't see them in the portal.
 - Retention (proposed): Postgres is the system of record; closed cases stay hot for 12 months, then move to object storage and stay exportable. The archiving job is not built.
 - Export links carry a signed token in the URL (valid 2 minutes, export-only, refused as a session). Production would also make them single-use.
 
@@ -170,7 +171,7 @@ Colours in the sketch: blue runs in the browser, green is the API container (Pyt
 cd backend; .venv\Scripts\python -m pytest -q tests
 ```
 
-Unit tests cover the travel clock, routing score, intent classifier, recipient validation, phrase mining, export-token scoping, the LLM client and triage (with a fake LLM, no network). Tests that need Postgres use their own database, `opsdesk_test` on the compose server, created and seeded on first run (`tests/conftest.py`), so running them never adds tickets to the data you use. `tests/test_intake_llm.py` checks there that the LLM is never called inside a transaction and that two workers never decide one email twice. `tests/test_journeys.py` drives Journeys A, C, D and E, agency isolation (including exports), and hiding internal notes and side conversations from agencies, over HTTP. Set `OPSDESK_TEST_API` to a freshly seeded API, for example `http://localhost:8080`; these go through that API, so they write to whatever database it uses.
+Unit tests cover the travel clock, routing score, intent classifier, recipient validation, phrase mining, export-token scoping, the LLM client and triage (with a fake LLM, no network). Tests that need Postgres use their own database, `opsdesk_test` on the compose server, created and seeded on first run (`tests/conftest.py`), so running them never adds tickets to the data you use. `tests/test_intake_llm.py` checks there that the LLM is never called inside a transaction and that two workers never decide one email twice. `tests/test_outbox.py` checks outbound email with a fake SMTP server: threading headers, redirect mode, retries, and that two workers never send one email twice. `tests/test_journeys.py` drives Journeys A, C, D and E, agency isolation (including exports), and hiding internal notes and side conversations from agencies, over HTTP. Set `OPSDESK_TEST_API` to a freshly seeded API, for example `http://localhost:8080`; these go through that API, so they write to whatever database it uses.
 
 ### CI
 
@@ -197,14 +198,14 @@ Then open http://localhost:5173. (`UV_LINK_MODE=copy` is needed when the repo is
 ```
 backend/app/
   main.py            FastAPI app and startup (database setup, seed, background workers)
-  workers.py         background jobs: SLA monitor, reading monitors, IMAP poller
+  workers.py         background jobs: SLA monitor, reading monitors, IMAP poller, email outbox
   config.py          settings from OPSDESK_* environment variables
   auth.py            demo login, JWT, role guards, RLS-scoped DB session
   api/               HTTP layer: routes/ (one file per area), request and response schemas, serializers
   db/                session, ORM models, setup (tables, app role, grants, RLS, migrations), seed
   tickets/           ticket lifecycle: factory, pipeline, bookings, priority rules, linkage, routing, travel clock (sla),
                      escalation, timeline, side threads, idempotency
-  mail/              email intake, IMAP poller, MIME parsing
+  mail/              email intake, IMAP poller, MIME parsing, outbox (replies emailed to agencies)
   ai/                LLM client, triage (reading a complaint), background ticket reading, PII masking,
                      intent classifier and its training data
   reports/           insights (weekly themes) and pilot go/hold gates

@@ -9,7 +9,7 @@ the Inbox simulator). For each email:
    email domain. Unknown senders are kept as "unmatched" for an agent to place;
    intake never guesses an agency.
 3. Threading: a reply ("[OpsDesk #1234]" in the subject, or In-Reply-To an email
-   we already took in) is added to that ticket as an agency reply, but only if the
+   we already took in or sent, see mail/outbox.py) is added to that ticket as an agency reply, but only if the
    ticket belongs to the sender's agency.
 4. Same booking, same issue: a fresh email (not a reply) that names one of the
    agency's bookings and is classified with the same intent as a ticket still open
@@ -48,7 +48,7 @@ from sqlalchemy.orm import Session
 from app.ai.intent_data import INTENTS
 from app.ai.triage import URGENT_RE, Triage, classifier_only
 from app.ai.triage import read as read_email
-from app.db.models import ACTIVE_STATUSES, Agency, Booking, Comment, InboundEmail, Ticket, User
+from app.db.models import ACTIVE_STATUSES, Agency, Booking, Comment, InboundEmail, OutboundEmail, Ticket, User
 from app.db.session import SYSTEM, session_for, utcnow
 from app.platform import automations
 from app.tickets import bookings, linkage, pipeline
@@ -157,6 +157,8 @@ def _thread_target(db: Session, row: InboundEmail, agency: Agency) -> Ticket | N
     if tid is None and row.in_reply_to:
         earlier = db.scalar(select(InboundEmail).where(InboundEmail.message_id == row.in_reply_to))
         tid = earlier.ticket_id if earlier else None
+        if tid is None:  # a reply to an email the desk sent
+            tid = db.scalar(select(OutboundEmail.ticket_id).where(OutboundEmail.message_id == row.in_reply_to))
     if tid is None:
         return None
     t = db.get(Ticket, tid)

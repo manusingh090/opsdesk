@@ -620,6 +620,51 @@ The provider webhook checks a shared secret with a constant-time comparison.
 - Put an unguessable token in the reply address instead of relying on the
   ticket number in the subject.
 
+### Email replies to the agency (outbox)
+
+**What it does.** When staff post an external reply on a ticket the agency
+emailed about, the reply is emailed to them, and their answer threads back onto
+the same ticket.
+
+**How it works.** `backend/app/mail/outbox.py`:
+
+- **Queue.** The comment route calls `queue_reply`, which adds an
+  `outbound_emails` row in the same transaction as the reply. It goes to the
+  address that last emailed in on that ticket. Portal-only tickets, internal
+  notes and agency replies are never emailed, and the desk never emails its own
+  addresses.
+- **Threading.** The subject is `Re: [OpsDesk #id] <title>` (line breaks removed,
+  so a title cannot add headers), and `In-Reply-To` and `References` point at the
+  agency's last email. Intake threads an answer by the ticket number, by an
+  earlier inbound email, or by the Message-ID of an email the desk sent.
+- **Send.** The outbox job (`workers.py`, every `OPSDESK_OUTBOX_POLL_SECONDS`)
+  claims due rows with `FOR UPDATE SKIP LOCKED` in a short transaction, sends
+  them over one SMTP connection (SSL or STARTTLS, never plain) with no
+  transaction open, then records each result. A failure waits 1, 5, 15 and then
+  60 minutes before the next try; after 5 tries the email is marked failed.
+  Sends and final failures go on the ticket's internal timeline.
+- **Modes** (`OPSDESK_MAIL_SEND_MODE`): `off` (the default; replies are marked
+  "not emailed"), `redirect` (every email goes to `OPSDESK_MAIL_REDIRECT_TO`,
+  with the real recipient named in the body and an `X-OpsDesk-Original-To`
+  header) and `live`. Switching to off marks waiting emails "not emailed", so
+  they never go out by surprise later. With SMTP settings missing, emails wait
+  and say why.
+- **What staff see.** A line under each emailed reply: sent (and to whom),
+  waiting, retrying with the last error, failed, or not emailed. Only staff can
+  read `outbound_emails` (row-level security); agencies see the reply itself.
+- **No loops.** The IMAP poller skips mail from the SMTP from-address as well
+  as the support addresses, so a redirect to the support mailbox is not read
+  back in as a new ticket.
+
+**Weak spots.**
+
+- **At least once, not exactly once** (read). If the process dies after the
+  SMTP server accepted an email but before the result is saved, the row is
+  claimed again after 15 minutes and sent a second time.
+- **One recipient, plain text** (read). No CC, no HTML, no attachments.
+- **No bounce handling** (read). A bounce that arrives later is skipped by the
+  poller as an auto-reply; the email still shows as sent.
+
 ---
 
 ## 11. The intent model and Insights

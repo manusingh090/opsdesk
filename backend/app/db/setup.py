@@ -50,6 +50,8 @@ _POLICIES: dict[str, str] = {
     "automation_changes": "app_is_staff()",
     "inbound_emails": "app_is_staff()",
     "llm_calls": "app_is_staff()",
+    # Recipients and delivery errors are internal; agencies see the reply itself in the portal.
+    "outbound_emails": "app_is_staff()",
 }
 
 # Additive, idempotent changes for databases created before a column existed.
@@ -76,6 +78,7 @@ _MIGRATIONS = [
     "ALTER TABLE inbound_emails DROP CONSTRAINT IF EXISTS inbound_emails_status_ck",
     "ALTER TABLE inbound_emails ADD CONSTRAINT inbound_emails_status_ck CHECK (status in "
     "('ticket_created','appended','duplicate','unmatched','held','reading','converted'))",
+    "CREATE INDEX IF NOT EXISTS outbound_emails_due_idx ON outbound_emails (next_attempt_at) WHERE status = 'queued'",
 ]
 
 

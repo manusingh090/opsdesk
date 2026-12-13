@@ -67,13 +67,23 @@ export interface TicketDetail extends TicketSummary {
   related: LinkedTicket[]; // confirmed as the same kind of issue on another booking
   suggested_links: { link_id: number; ticket: LinkedTicket; reason: string }[];
   timeline: { id: number; at: string; kind: string; summary: string; actor_label: string; public: boolean }[];
-  comments: { id: number; at: string; author_label: string; visibility: "external" | "internal"; body: string }[];
+  comments: { id: number; at: string; author_label: string; visibility: "external" | "internal"; body: string; email?: EmailDelivery | null }[];
   allowed_transitions: string[];
   can_escalate: boolean;
   can_deescalate: boolean;
   side_threads: SideThread[];
   triage?: Triage | null; // staff only
   reading?: boolean; // staff only: background reading not finished
+}
+
+/** How a staff reply was emailed to the agency (staff only). */
+export interface EmailDelivery {
+  status: "queued" | "sending" | "sent" | "failed" | "off";
+  to_email: string;
+  sent_to: string | null;
+  attempts: number;
+  last_error: string;
+  sent_at: string | null;
 }
 
 export type RecipientKind = "supplier" | "hotel" | "agency" | "internal";

@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.ai.intent_data import INTENTS
 from app.api.schemas import (
     CommentOut,
+    EmailDeliveryOut,
     EventOut,
     LinkedTicket,
     SlaOut,
@@ -19,7 +20,7 @@ from app.api.schemas import (
     TicketSummary,
 )
 from app.auth import Principal
-from app.db.models import ACTIVE_STATUSES, Comment, Ticket, TicketLink, TimelineEvent
+from app.db.models import ACTIVE_STATUSES, Comment, OutboundEmail, Ticket, TicketLink, TimelineEvent
 from app.tickets import linkage, side_threads, sla
 
 # Status changes available from the status buttons. Escalation has its own action.
@@ -182,6 +183,7 @@ def detail(db: Session, p: Principal, t: Ticket, now: datetime) -> TicketDetail:
         can_deescalate=p.role in ("em", "lead") and t.status == "escalated",
     )
     if p.is_staff:
+        _add_deliveries(db, out.comments)
         out.side_threads = [thread_out(th) for th in side_threads.threads_for(db, t.id)]
         out.routing_score = t.routing_score
         out.routing_reason = t.routing_reason
@@ -190,3 +192,18 @@ def detail(db: Session, p: Principal, t: Ticket, now: datetime) -> TicketDetail:
         out.triage = t.triage
         out.reading = t.reading_since is not None
     return out
+
+
+def _add_deliveries(db: Session, comments: list[CommentOut]) -> None:
+    ids = [c.id for c in comments if c.visibility == "external"]
+    if not ids:
+        return
+    rows = db.scalars(select(OutboundEmail).where(OutboundEmail.comment_id.in_(ids))).all()
+    by_comment = {r.comment_id: r for r in rows}
+    for c in comments:
+        r = by_comment.get(c.id)
+        if r is not None:
+            c.email = EmailDeliveryOut(
+                status=r.status, to_email=r.to_email, sent_to=r.sent_to, attempts=r.attempts,
+                last_error=r.last_error, sent_at=r.sent_at,
+            )
