@@ -10,6 +10,7 @@ import json
 import os
 import time
 import uuid
+from datetime import UTC, datetime, timedelta
 from concurrent.futures import ThreadPoolExecutor
 
 import httpx
@@ -992,3 +993,37 @@ def test_journey_a_low_score_is_on_the_resolved_ticket():
     first = min(items, key=lambda i: i["id"])
     s = lead.get(f"/api/tickets/{first['id']}").json()["survey"]
     assert s["state"] == "answered" and s["csat"] == 2 and "day 4" in s["comment"]
+
+
+def test_pending_pauses_the_sla_and_the_pause_is_added_back():
+    lead, lot = client("lead@opsdesk.demo"), client("team@lotus.demo")
+    seeded = next(i for i in lead.get("/api/tickets", params={"view": "all", "tboh": "7731900"}).json()["items"])
+    assert seeded["sla"]["state"] == "paused"
+    assert all(i["id"] != seeded["id"] for i in lead.get("/api/tickets", params={"view": "at_risk"}).json()["items"])
+
+    t = lot.post("/api/tickets", json={"title": "Extra bed for a child", "description": "Please add an extra bed for a 6 year old to our booking.", "priority": "P3"}).json()
+    read_ticket(lead, t["id"])
+    before = lead.get(f"/api/tickets/{t['id']}").json()["sla"]["due_at"]
+    p = lead.patch(f"/api/tickets/{t['id']}", json={"status": "pending"}).json()
+    assert p["sla"]["state"] == "paused" and p["sla"]["paused_since"]
+    time.sleep(2)
+    lot.post(f"/api/tickets/{t['id']}/comments", json={"body": "The child is 6; one extra bed please."})
+    after = lead.get(f"/api/tickets/{t['id']}").json()
+    assert after["status"] == "open" and after["sla"]["state"] != "paused" and after["sla"]["due_at"] > before
+
+
+def test_sla_calendar_holidays_move_p3_deadlines():
+    lead = client("lead@opsdesk.demo")
+    cal = lead.get("/api/calendar").json()
+    apac = next(r for r in cal["regions"] if r["code"] == "APAC")
+    assert any(h["name"] == "Christmas Day" for h in apac["holidays"])
+    tomorrow = (datetime.now(UTC) + timedelta(days=1)).date().isoformat()
+    assert client("team@lotus.demo").post("/api/calendar", json={"region": "APAC", "day": tomorrow, "name": "x"}).status_code == 403
+    added = lead.post("/api/calendar", json={"region": "APAC", "day": tomorrow, "name": "Test holiday"})
+    assert added.status_code == 201
+    try:
+        assert lead.post("/api/calendar", json={"region": "APAC", "day": tomorrow, "name": "again"}).status_code == 409
+        apac = next(r for r in lead.get("/api/calendar").json()["regions"] if r["code"] == "APAC")
+        assert apac["preview"]["P3"]["added_hours"] > 0 and "Test holiday" in apac["preview"]["P3"]["basis"]
+    finally:
+        lead.delete(f"/api/calendar/{added.json()['id']}")

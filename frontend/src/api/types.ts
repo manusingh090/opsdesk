@@ -12,9 +12,10 @@ export interface User {
 export interface Sla {
   due_at: string | null;
   basis: string | null;
-  state: "on_track" | "at_risk" | "breached" | "met" | "missed" | "none";
+  state: "on_track" | "at_risk" | "breached" | "met" | "missed" | "none" | "paused";
   remaining_seconds: number | null;
   elapsed_fraction: number | null;
+  paused_since?: string | null; // pending on the agency: the clock stopped here
 }
 
 export interface TicketSummary {

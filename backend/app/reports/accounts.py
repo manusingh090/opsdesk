@@ -38,7 +38,7 @@ def compute(db: Session, days: int = 30, now: datetime | None = None) -> dict[st
     stats = {r[0]: r[1:] for r in rows}
     open_rows = db.execute(
         select(Ticket.agency_id, Ticket.created_at, Ticket.sla_due_at, Ticket.status)
-        .where(Ticket.status.in_(("new", "open", "pending")), Ticket.sla_due_at.is_not(None))
+        .where(Ticket.status.in_(("new", "open", "pending")), Ticket.sla_due_at.is_not(None), Ticket.sla_paused.is_(False))
     ).all()
     risk: dict[int, list[int]] = {}
     for aid, created, due, status in open_rows:

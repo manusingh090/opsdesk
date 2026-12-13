@@ -1,7 +1,8 @@
-from datetime import datetime
+from datetime import UTC, date, datetime
 from typing import Any
 
 from sqlalchemy import (
+    Date,
     ARRAY,
     CheckConstraint,
     DateTime,
@@ -16,6 +17,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy import event
+from sqlalchemy.orm.base import NEVER_SET, NO_VALUE
 
 from app.ai.language import detect as detect_language
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -144,6 +146,10 @@ class Ticket(Base):
 
     sla_due_at: Mapped[datetime | None] = mapped_column(TS, index=True)
     sla_basis: Mapped[str | None] = mapped_column(String(120))
+    # Pending pauses the priority clock (never the travel anchors).
+    sla_paused_at: Mapped[datetime | None] = mapped_column(TS)  # set while pending
+    sla_paused_seconds: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # earlier pauses
+    sla_paused: Mapped[bool] = mapped_column(default=False, server_default="false")  # clock stopped right now
     escalated_at: Mapped[datetime | None] = mapped_column(TS)
     escalation_reason: Mapped[str | None] = mapped_column(Text)
     escalated_from_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
@@ -713,6 +719,19 @@ class Survey(Base):
     answered_at: Mapped[datetime | None] = mapped_column(TS, index=True)
 
 
+
+class Holiday(Base):
+    """A public holiday for one region: P3 and P4 targets skip it."""
+
+    __tablename__ = "holidays"
+    __table_args__ = (UniqueConstraint("region", "day", name="holidays_region_day_uq"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    region: Mapped[str] = mapped_column(String(8), index=True)
+    day: Mapped[date] = mapped_column(Date)
+    name: Mapped[str] = mapped_column(String(100))
+
+
 @event.listens_for(Ticket, "before_insert")
 def _ticket_language(_mapper: Any, _conn: Any, t: Ticket) -> None:
     if t.language is None:
@@ -723,3 +742,23 @@ def _ticket_language(_mapper: Any, _conn: Any, t: Ticket) -> None:
 def _comment_language(_mapper: Any, _conn: Any, c: Comment) -> None:
     if c.language is None:
         c.language = detect_language(c.body)
+
+
+@event.listens_for(Ticket.status, "set")
+def _pending_pauses_the_clock(t: Ticket, value: str, old: Any, _initiator: Any) -> None:
+    """Entering or leaving Pending starts or ends a pause; the deadline is redone before the flush."""
+    if old in (None, NO_VALUE, NEVER_SET) or old == value:
+        return
+    now = utcnow_for_events()
+    if value == "pending":
+        t.sla_paused_at = now
+    elif old == "pending" and t.sla_paused_at is not None:
+        t.sla_paused_seconds = (t.sla_paused_seconds or 0) + int((now - t.sla_paused_at).total_seconds())
+        t.sla_paused_at = None
+    else:
+        return
+    t.__dict__["_sla_recalc"] = True
+
+
+def utcnow_for_events() -> datetime:
+    return datetime.now(UTC)

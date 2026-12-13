@@ -70,7 +70,7 @@ def numbers(db: Session, now: datetime) -> dict[str, Any]:
     )
     created = db.scalar(select(func.count()).where(Ticket.created_at >= since, Ticket.created_at < now)) or 0
     past_sla = db.scalar(
-        select(func.count()).where(Ticket.status.in_(WORKABLE_STATUSES), Ticket.sla_due_at < now)
+        select(func.count()).where(Ticket.status.in_(WORKABLE_STATUSES), Ticket.sla_paused.is_(False), Ticket.sla_due_at < now)
     ) or 0
     return {
         "created": created,
@@ -181,7 +181,8 @@ def _old_refunds(db: Session, now: datetime) -> list[dict[str, Any]]:
 
 def _past_sla(db: Session, now: datetime) -> list[dict[str, Any]]:
     ts = db.scalars(
-        select(Ticket).where(Ticket.status.in_(WORKABLE_STATUSES), Ticket.sla_due_at < now).order_by(Ticket.sla_due_at)
+        select(Ticket).where(Ticket.status.in_(WORKABLE_STATUSES), Ticket.sla_paused.is_(False), Ticket.sla_due_at < now)
+        .order_by(Ticket.sla_due_at)
     ).all()
     if not ts:
         return []

@@ -48,6 +48,12 @@ def allowed_transitions(p: Principal, t: Ticket) -> list[str]:
 def sla_out(t: Ticket, now: datetime) -> SlaOut:
     if t.sla_due_at is None:
         return SlaOut(due_at=None, basis=None, state="none", remaining_seconds=None, elapsed_fraction=None)
+    if t.sla_paused and t.sla_paused_at is not None:  # waiting on the agency: frozen where it stopped
+        return SlaOut(
+            due_at=t.sla_due_at, basis=t.sla_basis, state="paused",
+            remaining_seconds=int((t.sla_due_at - t.sla_paused_at).total_seconds()), elapsed_fraction=None,
+            paused_since=t.sla_paused_at,
+        )
     st = sla.status_at(t.created_at, t.sla_due_at, now, t.status, t.resolved_at)
     return SlaOut(
         due_at=t.sla_due_at,

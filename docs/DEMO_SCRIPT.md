@@ -122,6 +122,14 @@ With an AI provider configured (`OPSDESK_LLM_API_KEY` and `OPSDESK_LLM_MODEL`), 
 3. Raise a ticket (in the portal, or with the curl in **Quick start** and the key). A `ticket.created` event arrives. Replies, status changes and proactive cases arrive the same way.
 4. Point out that the key acts as Lotus: the API returns only Lotus's tickets, and it cannot create keys.
 
+## SLA pause and holidays (Problem 4: a fair clock), about 30 seconds
+
+**Say:** "A clock that keeps running while we wait for the agency, or over Christmas, punishes agents for things they can't control. But a guest's arrival waits for nobody."
+
+1. In **All open**, Lotus's late check-in request (TBOH 7731900) shows **Paused · 21h left**: Wei asked for the flight number and it is pending on Lotus. It never shows as at risk while it waits.
+2. Signed in as `team@lotus.demo`, reply on it: it goes back to open, and the deadline moves out by the time it spent waiting (the timeline says *+2h pending*).
+3. As the lead, open **SLA calendar**: each region's holidays, and what a P3 or P4 raised now would get. Add a holiday for tomorrow: open P3/P4 tickets in that region move at once. (Remove it afterwards.)
+
 ## Disruption mode (Problem 4 at scale), about 60 seconds, after Journey D
 
 **Say:** "One hotel overbooks and three agencies write in within hours. Today three agents chase the same hotel and three agencies wait."

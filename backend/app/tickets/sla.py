@@ -5,6 +5,15 @@
 The tier factor comes from the agency's account tier (tickets/tiers.py): 1 for silver,
 0.75 for gold, 0.5 for platinum.
 
+Two things stretch the priority target, never the travel anchors (a guest's arrival
+waits for nobody):
+
+* Pending: while a ticket waits on the agency, its priority clock is paused; the time
+  spent pending is added to the target. If check-in or the LCD is what makes it due,
+  it is not paused at all.
+* Holidays: P3 and P4 targets skip the public holidays of the agency's region
+  (tickets/calendar.py). P1 and P2 are travel emergencies and run every day.
+
 Only travel anchors still in the future at creation count. The deadline never
 falls less than MIN_WINDOW after creation, so a ticket arriving an hour before
 check-in is due in 15 minutes rather than already breached.
@@ -30,10 +39,14 @@ AT_RISK_ELAPSED = 0.7
 AT_RISK_REMAINING = timedelta(hours=2)
 
 
+HOLIDAY_PRIORITIES = ("P3", "P4")
+
+
 @dataclass(frozen=True)
 class Deadline:
     due_at: datetime
     basis: str
+    travel_bound: bool = False  # check-in or the LCD decides it: pausing and holidays do not move it
 
 
 @dataclass(frozen=True)
@@ -49,21 +62,63 @@ def _hours(td: timedelta) -> str:
     return f"{h:g}h"
 
 
+def _hours_short(td: timedelta) -> str:
+    m = int(td.total_seconds() // 60)
+    return f"{m // 60}h {m % 60:02d}m" if m >= 60 else f"{m}m"
+
+
+def _overlap(a0: datetime, a1: datetime, b0: datetime, b1: datetime) -> timedelta:
+    return max(timedelta(0), min(a1, b1) - max(a0, b0))
+
+
+def holiday_extension(start: datetime, work: timedelta, holidays: list[tuple[datetime, datetime, str]]) -> tuple[timedelta, list[str]]:
+    """Extra time so that ``work`` hours of non-holiday time fit after ``start``. Pure."""
+    extra, used = timedelta(0), []
+    for _ in range(12):  # each pass may reach further holidays
+        end = start + work + extra
+        total, names = timedelta(0), []
+        for h0, h1, name in holidays:
+            o = _overlap(start, end, h0, h1)
+            if o > timedelta(0):
+                total += o
+                names.append(name)
+        if total == extra:
+            break
+        extra, used = total, names
+    return extra, used
+
+
 def compute_due(
-    created_at: datetime, priority: str, check_in: datetime | None, lcd: datetime | None, tier: str | None = None
+    created_at: datetime,
+    priority: str,
+    check_in: datetime | None,
+    lcd: datetime | None,
+    tier: str | None = None,
+    *,
+    paused: timedelta = timedelta(0),
+    holidays: list[tuple[datetime, datetime, str]] | None = None,
 ) -> Deadline:
     target = tiers.scaled(PRIORITY_TARGET[priority], tier)
     named = f"{tiers.label(tier)} " if tier and tiers.factor(tier) != 1.0 else ""
-    candidates: list[tuple[datetime, str]] = [(created_at + target, f"{named}{priority} target {_hours(target)}")]
+    label = f"{named}{priority} target {_hours(target)}"
+    extra = timedelta(0)
+    if holidays and priority in HOLIDAY_PRIORITIES:
+        extra, names = holiday_extension(created_at, target, holidays)
+        if names:
+            label += f" + {', '.join(dict.fromkeys(names))}"
+    if paused >= timedelta(minutes=1):
+        label += f" + {_hours_short(paused)} pending"
+    candidates: list[tuple[datetime, str]] = [(created_at + target + extra + paused, label[:120])]
     for label, anchor in (("check-in", check_in), ("LCD", lcd)):
         if anchor is not None and anchor > created_at:
             candidates.append((anchor - TRAVEL_BUFFER, f"{label} − {_hours(TRAVEL_BUFFER)}"))
     # On a tie the travel anchor is the better reason to give (it is why the time matters).
     due_at, basis = min(reversed(candidates), key=lambda c: c[0])
+    travel = basis.startswith(("check-in", "LCD"))
     floor = created_at + MIN_WINDOW
     if due_at < floor:
-        return Deadline(floor, f"{basis} (15 min floor)")
-    return Deadline(due_at, basis)
+        return Deadline(floor, f"{basis} (15 min floor)", travel)
+    return Deadline(due_at, basis, travel)
 
 
 def status_at(

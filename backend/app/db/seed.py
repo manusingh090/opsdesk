@@ -23,6 +23,7 @@ Journey B ticket plus Skyline 4473555 and Northwind 6610555), so Disruptions sug
 Tracker: Skyline's refund on 4471777 is with the supplier and on track (no ticket needed),
 4471905 was credited, and 4471882's refund (Journey A) is two days late.
 Multilingual: Northwind 6610808 is in Spanish, worked by Clara (no Spanish) through translations.
+SLA pause: Lotus 7731900 is pending on the agency's answer, so its P3 clock is paused.
 Proactive: Lotus Trails booking 7731204 is still on request 14h before check-in and nobody has
 written, so the proactive watch opens a case for it on its first run (within a minute of seeding).
 
@@ -54,10 +55,11 @@ from app.db.models import (
     Ticket,
     User,
     Survey,
+    Holiday,
 )
 from app.db.session import admin_session, utcnow
 from app.db.setup import setup_database
-from app.tickets import linkage, side_threads, sla, templates, tiers
+from app.tickets import calendar, linkage, side_threads, sla, templates, tiers
 from app.tickets.money import REGION_CURRENCY
 from app.tickets.routing import DEFAULT_WEIGHTS
 from app.tickets.timeline import add_event
@@ -481,6 +483,24 @@ def seed(db: Session, now: datetime | None = None, history: int = 0) -> None:
         "Marina Bay Lotus", "Singapore", "Asia/Singapore", "Atlas Room Exchange", "on request",
     )
     _booking(db, "6610777", nor, rng, now - 1 * D, now - 4 * D)
+
+    # SLA calendar: each region's public holidays (P3/P4 targets skip them).
+    for region, day, name in calendar.defaults(now.year):
+        db.add(Holiday(region=region, day=day, name=name))
+
+    # SLA pause: Lotus was asked for the guest's arrival time 2h ago and hasn't answered,
+    # so this P3's clock is paused (it resumes, with the 2h added, when Lotus replies).
+    b_w = _booking(db, "7731900", lot, random.Random(7731900), now + 12 * D, now + 9 * D)  # own rng: no shift
+    t_w = _ticket(
+        db, agency=lot, requester=requesters["APAC"], booking=b_w, intent="special_request", priority="P3",
+        title="Late check-in and airport pickup for a family of five",
+        description="Our guests land at 23:40 and need an airport pickup and a late check-in. Can the hotel arrange both?",
+        created_at=now - 5 * H, status="pending", assignee=staff["a15"],
+        routing_reason="Asia-Pacific region · P3 skill · load 0/8", routing_score=0.85,
+    )
+    _comment(db, t_w, staff["a15"].name, "Happy to arrange both. Please confirm the flight number and how many bags so we can book the right car.", now - 2 * H)
+    t_w.sla_paused_at, t_w.sla_paused = now - 2 * H, True
+    add_event(db, t_w, "status", "Status open → pending (waiting for the agency): SLA paused", actor_label=staff["a15"].name, public=True, at=now - 2 * H)
     _booking(db, "4473009", sky, rng, now + 6 * D, now + 3 * D)
 
     if history:
@@ -519,7 +539,7 @@ def reset() -> None:
     with admin_session() as db:
         db.execute(
             text(
-                "TRUNCATE surveys, webhook_receipts, webhook_deliveries, webhook_subscriptions, api_keys, tracker_lookups, incident_updates, incidents, proactive_signals, inbound_emails, automation_changes, automations, idempotency_keys, pilot_settings, routing_config, backlog_items, contacts, side_thread_messages, side_thread_participants, side_threads, comments, "
+                "TRUNCATE holidays, surveys, webhook_receipts, webhook_deliveries, webhook_subscriptions, api_keys, tracker_lookups, incident_updates, incidents, proactive_signals, inbound_emails, automation_changes, automations, idempotency_keys, pilot_settings, routing_config, backlog_items, contacts, side_thread_messages, side_thread_participants, side_threads, comments, "
                 "timeline_events, ticket_links, tickets, bookings, users, agencies RESTART IDENTITY CASCADE"
             )
         )

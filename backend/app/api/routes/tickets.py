@@ -114,6 +114,7 @@ def list_tickets(
     elif view == "at_risk":
         conds += [
             Ticket.status.in_(WORKABLE_STATUSES),
+            Ticket.sla_paused.is_(False),
             or_(
                 Ticket.sla_due_at < now + AT_RISK_REMAINING,
                 (now - Ticket.created_at) >= (Ticket.sla_due_at - Ticket.created_at) * AT_RISK_ELAPSED,

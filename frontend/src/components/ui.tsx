@@ -77,6 +77,10 @@ export function liveSla(sla: Sla, createdAt: string, status: string, now: number
   if (status === "resolved" || status === "closed") {
     return { state: sla.state, text: sla.state === "met" ? "SLA met" : "SLA missed" };
   }
+  if (sla.state === "paused") {
+    // Waiting on the agency: the clock is stopped, so show what will be left when it restarts.
+    return { state: "paused", text: `Paused · ${duration(sla.remaining_seconds ?? 0)} left` };
+  }
   const due = Date.parse(sla.due_at);
   const created = Date.parse(createdAt);
   const remaining = (due - now) / 1000;
@@ -90,7 +94,10 @@ export function SlaBadge({ sla, createdAt, status, now }: { sla: Sla; createdAt:
   const live = liveSla(sla, createdAt, status, now);
   const label = { on_track: "", at_risk: " · at risk", breached: "", met: "", missed: "", none: "" }[live.state] ?? "";
   return (
-    <span className={`sla sla-${live.state}`} title={sla.basis ?? undefined}>
+    <span
+      className={`sla sla-${live.state}`}
+      title={live.state === "paused" ? `Waiting for the agency: the SLA is paused (${sla.basis ?? ""})` : sla.basis ?? undefined}
+    >
       {live.text}
       {label}
     </span>

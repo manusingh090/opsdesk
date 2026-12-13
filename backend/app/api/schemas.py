@@ -157,6 +157,7 @@ class SlaOut(BaseModel):
     state: str
     remaining_seconds: int | None
     elapsed_fraction: float | None
+    paused_since: datetime | None = None  # pending: the clock stopped here
 
 
 class TicketSummary(BaseModel):

@@ -114,7 +114,7 @@ def sweep_breaches() -> int:
             return 0  # paused: breaches stay flagged in the queues, nobody is escalated automatically
         breached = db.scalars(
             select(Ticket)
-            .where(Ticket.status.in_(WORKABLE_STATUSES), Ticket.sla_due_at < now)
+            .where(Ticket.status.in_(WORKABLE_STATUSES), Ticket.sla_paused.is_(False), Ticket.sla_due_at < now)
             .order_by(Ticket.sla_due_at)
             .with_for_update(skip_locked=True)
         ).all()

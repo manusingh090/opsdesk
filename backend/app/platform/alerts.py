@@ -104,6 +104,7 @@ def at_risk_unalerted(now: datetime) -> Select[tuple[Ticket]]:
     return select(Ticket).where(
         Ticket.status.in_(WORKABLE_STATUSES),
         Ticket.assignee_id.is_not(None),
+        Ticket.sla_paused.is_(False),  # waiting on the agency: the clock is stopped
         Ticket.sla_due_at > now,
         text(
             "(tickets.sla_due_at < :soon OR "

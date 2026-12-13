@@ -30,7 +30,7 @@ from app.config import Settings
 from app.mail import intake, outbox
 from app.mail.imap_poller import ImapPoller
 from app.platform import alerts, reminders, webhooks
-from app.tickets import proactive, surveys
+from app.tickets import pipeline, proactive, surveys
 from app.tickets.escalation import sweep_breaches
 from app.tickets.idempotency import purge_expired as purge_expired_keys
 
@@ -58,11 +58,13 @@ async def every(stop: asyncio.Event, seconds: float, name: str, job: Callable[[]
 
 
 def sla_job() -> str | None:
+    resumed = pipeline.watch_paused()
     n = sweep_breaches()
     risky = alerts.sweep_at_risk()
     purge_expired_keys()
     alerts.purge_old()
     done = [f"auto-escalated {n} ticket(s)"] if n else []
+    done += [f"{resumed} paused ticket(s) now run on their travel anchor"] if resumed else []
     done += [f"alerted {risky} owner(s) of at-risk tickets"] if risky else []
     return "; ".join(done) or None
 

@@ -5,23 +5,85 @@ link suggestions) that agencies must not see. Every query filters on the ticket'
 own agency, so links never cross agencies.
 """
 
-from sqlalchemy.orm import Session
+from datetime import datetime, timedelta
+
+from sqlalchemy import event, select
+from sqlalchemy.orm import Session, object_session
 
 from app.ai.intent_data import INTENTS, THEMES
 from app.ai.triage import Triage, classifier_only
 from app.db.models import Ticket
-from app.db.session import utcnow
+from app.db.session import SYSTEM, session_for, utcnow
 from app.platform import automations
-from app.tickets import bookings, linkage, routing, sla
+from app.tickets import bookings, calendar, linkage, routing, sla
 from app.tickets.timeline import add_event
 
 
-def apply_deadline(ticket: Ticket) -> sla.Deadline:
+def paused_so_far(ticket: Ticket, now: datetime | None = None) -> timedelta:
+    """Time spent pending: earlier pauses, plus the current one up to ``now`` if ``now`` is given."""
+    total = timedelta(seconds=ticket.sla_paused_seconds or 0)
+    if now is not None and ticket.sla_paused_at is not None:
+        total += max(now - ticket.sla_paused_at, timedelta(0))
+    return total
+
+
+def apply_deadline(ticket: Ticket, now: datetime | None = None) -> sla.Deadline:
+    """Travel clock with the tier, the region's holidays and the time spent pending.
+
+    While a ticket is pending its stored deadline stays as it was at the pause (it is
+    shown as paused and skipped by the at-risk and breach checks); leaving Pending adds
+    the pause. A travel anchor (check-in, LCD) is never paused.
+    """
     tier = ticket.agency.tier if ticket.agency is not None else None
-    deadline = sla.compute_due(ticket.created_at, ticket.priority, ticket.check_in, ticket.lcd, tier)
+    db = object_session(ticket)
+    holidays: list = []
+    if db is not None and ticket.priority in sla.HOLIDAY_PRIORITIES and ticket.created_at is not None:
+        with db.no_autoflush:
+            holidays = calendar.windows(db, ticket.region, ticket.created_at)
+    deadline = sla.compute_due(
+        ticket.created_at, ticket.priority, ticket.check_in, ticket.lcd, tier, paused=paused_so_far(ticket), holidays=holidays,
+    )
+    pending = ticket.status == "pending" and ticket.sla_paused_at is not None
+    if pending and not deadline.travel_bound:
+        # Paused: would the deadline, pushed by the pause so far, now hit a travel anchor?
+        later = sla.compute_due(
+            ticket.created_at, ticket.priority, ticket.check_in, ticket.lcd, tier,
+            paused=paused_so_far(ticket, now or utcnow()), holidays=holidays,
+        )
+        if later.travel_bound:
+            deadline = later
     ticket.sla_due_at = deadline.due_at
     ticket.sla_basis = deadline.basis
+    ticket.sla_paused = pending and not deadline.travel_bound
     return deadline
+
+
+@event.listens_for(Session, "before_flush")
+def _redo_deadlines(session: Session, _ctx: object, _instances: object) -> None:
+    """Status moved in or out of Pending (models._pending_pauses_the_clock): redo the deadline."""
+    for obj in list(session.dirty):
+        if isinstance(obj, Ticket) and obj.__dict__.pop("_sla_recalc", False):
+            with session.no_autoflush:
+                apply_deadline(obj)
+
+
+def watch_paused(now: datetime | None = None) -> int:
+    """SLA monitor: a paused ticket whose check-in or LCD now decides its deadline starts ticking again."""
+    now = now or utcnow()
+    changed = 0
+    with session_for(SYSTEM) as db:
+        rows = db.scalars(
+            select(Ticket).where(Ticket.status == "pending", Ticket.sla_paused.is_(True)).with_for_update(skip_locked=True)
+        ).all()
+        for t in rows:
+            before = t.sla_paused
+            d = apply_deadline(t, now)
+            if before and not t.sla_paused:
+                add_event(db, t, "sla", f"No longer paused: {d.basis} decides the deadline (due {d.due_at:%d %b %H:%M} UTC)",
+                          actor_label="SLA monitor", public=True)
+                changed += 1
+        db.commit()
+    return changed
 
 
 def on_ticket_created(db: Session, ticket_id: int, triage: Triage | None = None) -> None:
