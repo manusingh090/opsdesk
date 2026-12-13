@@ -1198,6 +1198,38 @@ recomputed every 15 seconds in the browser.
 - **Drag and drop needs a mouse** (read). Touch screens and keyboards use the
   side panel instead.
 
+### Focus mode
+
+**What it does.** `/focus` (agents, under Queues) shows your own open tickets one
+at a time, most urgent travel deadline first: the request, the last three
+agency-visible replies, the booking facts and similar resolved tickets beside
+it, and a reply box with the suggested template, the template picker and
+Draft reply.
+
+**How it works.** `frontend/src/pages/FocusPage.tsx`, front end only, on
+existing endpoints:
+
+- **Send and go to next:** posts the reply (`POST /tickets/{id}/comments`, with
+  an idempotency key) and sets the ticket aside for the rest of this session.
+  Replying does not change a ticket's order, so without this it would come
+  straight back.
+- **Escalate to EM:** asks for a reason, then `POST /tickets/{id}/escalate`.
+  Escalated tickets leave focus mode because an EM owns them.
+- **Snooze 30 min:** sets a personal reminder (`POST /tickets/{id}/reminders`)
+  and hides the ticket from focus mode for 30 minutes. It never hides the
+  ticket elsewhere or pauses its SLA.
+- **Skip for now:** moves the ticket to the end of your focus list.
+- **Session only:** what is set aside, skipped or snoozed is kept in this tab's
+  `sessionStorage`. A new tab starts fresh. "Show the ones I replied to again"
+  clears it.
+
+**Weak spots.**
+
+- **A new agency message doesn't bring a replied ticket back** (read) during
+  the same session. The bell alert still fires, and the ticket is in My queue.
+- **Not shown to EMs or leads** (read). Their own-queue tickets are mostly
+  escalations, which focus mode leaves out.
+
 ### Keyboard shortcuts
 
 **What it does.** `?` opens a list of the keys that work on the current page.

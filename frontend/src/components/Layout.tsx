@@ -26,6 +26,7 @@ const NAV: Record<Role, NavItem[]> = {
   ],
   agent: [
     { to: "/queue/mine", label: "My queue", icon: "user", stat: "mine", section: "queues" },
+    { to: "/focus", label: "Focus mode", icon: "zap", section: "queues" },
     { to: "/queue/triage", label: "Triage", icon: "inbox", stat: "triage", section: "queues" },
     { to: "/queue/at_risk", label: "SLA at risk", icon: "clock", stat: "at_risk", section: "queues" },
     { to: "/board", label: "Urgency board", icon: "gauge", section: "queues" },
