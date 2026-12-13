@@ -95,6 +95,8 @@ export interface FilledTemplate {
   suggested: boolean;
   text: string;
   missing: string[];
+  uses: number; // times picked for tickets with this intent in the last 90 days
+  top: boolean; // the one suggestion shown above the reply box
 }
 
 /** A reply template as stored (GET /templates). */

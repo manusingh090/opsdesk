@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { newKey } from "../../api/client";
 import type { EmailDelivery, TicketDetail } from "../../api/types";
 import { ago } from "../../components/ui";
-import TemplatePicker, { stillMissing } from "../../components/TemplatePicker";
+import TemplatePicker, { stillMissing, TopTemplate } from "../../components/TemplatePicker";
 import { usePresence } from "../../app/presence";
 import { composerKeys, useShortcuts } from "../../app/shortcuts";
 import { useMentions, withMentions } from "./Mentions";
@@ -110,6 +110,12 @@ function Messages({
   const area = useRef<HTMLTextAreaElement>(null);
   const mention = useMentions(internal, body, setBody, area); // @name in internal notes only
 
+  const insertTemplate = (text: string, miss: string[]) => {
+    setBody((b) => (b.trim() ? `${b.trimEnd()}\n\n${text}` : text));
+    typing(box);
+    setMissing((m) => [...new Set([...m, ...miss])]);
+  };
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (await onSend(body, key, mention.ids())) {
@@ -139,6 +145,7 @@ function Messages({
       )}
       {!closed && (
         <form onSubmit={submit} className="composer">
+          {templatesFor !== null && !body.trim() && <TopTemplate ticketId={templatesFor} onInsert={insertTemplate} />}
           <textarea
             ref={area}
             value={body}
@@ -167,11 +174,7 @@ function Messages({
               <TemplatePicker
                 ticketId={templatesFor}
                 channel="agency"
-                onInsert={(text, miss) => {
-                  setBody((b) => (b.trim() ? `${b.trimEnd()}\n\n${text}` : text));
-                  typing(box);
-                  setMissing((m) => [...new Set([...m, ...miss])]);
-                }}
+                onInsert={insertTemplate}
               />
             )}
             <button className={`btn btn-small ${internal ? "btn-amber" : "btn-primary"}`} disabled={busy || !body.trim()}>

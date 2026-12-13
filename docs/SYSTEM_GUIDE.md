@@ -560,8 +560,16 @@ edits and sends as usual; nothing is sent on its own.
   `[field]`; the reply box lists those as "Fill in before sending". An unknown
   `{word}` is left as typed.
 - **Order:** templates whose intent matches the ticket are marked
-  "Suggested" and listed first, then the rest by name. It is a plain match;
-  the AI does not choose.
+  "Suggested" and listed first. Within each group they are ranked by how often
+  staff picked them for tickets with the same intent in the last 90 days, then
+  by name. It is counting, not AI.
+- **Table `template_uses`:** one row each time a staff member inserts a
+  template (`POST /api/tickets/{id}/templates/{template_id}/use`), with the
+  ticket's intent at that moment. Picking counts, not sending, because the
+  reply may be rewritten or dropped. Staff only (row-level security).
+- **Top suggestion:** the first template is flagged `top` when it matches the
+  intent or has been picked for it before. The agency reply box shows it as one
+  line ("Suggested template: ... Insert / Hide") while the box is empty.
 - **Managing:** every staff member can list templates; only ops leads and EMs
   can create, edit, retire or restore them (`POST` and `PATCH
   /api/templates`). Retired templates are not offered.
@@ -570,8 +578,10 @@ edits and sends as usual; nothing is sent on its own.
 
 - **No history** (read). An edit overwrites the text; only who changed it last
   and when are kept.
-- **Plain match on intent** (read). A ticket with no intent, or the wrong one,
-  gets no suggestion or a poor one.
+- **Intent and habit only** (read). A ticket with no intent, or the wrong one,
+  gets no suggestion or a poor one. The ticket's state (waiting on a supplier,
+  deadline passed) is not used, because templates carry no state to match
+  against. Ranking by habit can keep a mediocre template on top.
 - **The `[field]` hint is advisory** (read). An agent can still send a reply
   with `[hotel]` left in it.
 

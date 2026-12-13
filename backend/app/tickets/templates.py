@@ -3,19 +3,25 @@
 A template's body may use {fields}, filled from the ticket on the server, so only data
 the agent can already see is used. A known field with no value on this ticket is left
 as "[field]" so the agent notices and fills it in; an unknown {word} is left as typed.
-Templates for the ticket's intent are listed first as "suggested" (a plain match; no AI).
+Templates for the ticket's intent are listed first as "suggested" (a plain match; no AI), and
+within each group by how often staff picked them for tickets with this intent in the last 90
+days (template_uses). The first one is the "top" suggestion when it matches the intent or has
+been picked for it before.
 Nothing is ever sent automatically: the filled text goes into the reply box.
 """
 
 import re
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.db.models import Agency, ReplyTemplate, Ticket
+from app.db.models import Agency, ReplyTemplate, TemplateUse, Ticket
+from app.db.session import utcnow
+
+USE_WINDOW = timedelta(days=90)
 
 FIELD_RE = re.compile(r"\{([a-z_]+)\}")
 FIELDS: dict[str, str] = {
@@ -129,6 +135,7 @@ def for_ticket(db: Session, t: Ticket, channel: str, agent_name: str) -> list[di
         select(ReplyTemplate).where(ReplyTemplate.active.is_(True), ReplyTemplate.channel == channel)
     ).all()
     values = values_for(db, t, agent_name)
+    uses = use_counts(db, t.intent)
     out = []
     for r in rows:
         filled = render(r.body, values)
@@ -136,9 +143,27 @@ def for_ticket(db: Session, t: Ticket, channel: str, agent_name: str) -> list[di
             "id": r.id, "name": r.name, "intent": r.intent,
             "suggested": bool(r.intent and r.intent == t.intent),
             "text": filled.text, "missing": filled.missing,
+            "uses": uses.get(r.id, 0), "top": False,
         })
-    out.sort(key=lambda x: (not x["suggested"], x["name"].lower()))
+    out.sort(key=lambda x: (not x["suggested"], -x["uses"], x["name"].lower()))
+    if out and (out[0]["suggested"] or out[0]["uses"]):
+        out[0]["top"] = True
     return out
+
+
+def use_counts(db: Session, intent: str | None) -> dict[int, int]:
+    """template id -> times picked for tickets with this intent (None: tickets with no intent) lately."""
+    match = TemplateUse.intent.is_(None) if intent is None else TemplateUse.intent == intent
+    rows = db.execute(
+        select(TemplateUse.template_id, func.count())
+        .where(match, TemplateUse.at >= utcnow() - USE_WINDOW)
+        .group_by(TemplateUse.template_id)
+    ).all()
+    return {tid: n for tid, n in rows}
+
+
+def record_use(db: Session, t: Ticket, template_id: int, user_id: int | None) -> None:
+    db.add(TemplateUse(template_id=template_id, ticket_id=t.id, intent=t.intent, user_id=user_id))
 
 
 def ensure_starters(db: Session) -> int:

@@ -517,3 +517,19 @@ class Reminder(Base):
     status: Mapped[str] = mapped_column(String(10), default="pending")
     created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
     fired_at: Mapped[datetime | None] = mapped_column(TS)
+
+
+class TemplateUse(Base):
+    """One time a staff member inserted a template into a reply box. Ranks suggestions by habit.
+
+    Picking is the signal, not sending: the reply may be edited heavily or abandoned. Staff only.
+    """
+
+    __tablename__ = "template_uses"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    template_id: Mapped[int] = mapped_column(ForeignKey("reply_templates.id", ondelete="CASCADE"), index=True)
+    ticket_id: Mapped[int] = mapped_column(ForeignKey("tickets.id", ondelete="CASCADE"))
+    intent: Mapped[str | None] = mapped_column(String(40), index=True)  # the ticket's intent when it was used
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    at: Mapped[datetime] = mapped_column(TS, server_default=func.now(), index=True)
