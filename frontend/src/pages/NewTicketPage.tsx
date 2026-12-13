@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { ApiError, api, newKey, useApi } from "../api/client";
 import { isStaff, useAuth } from "../app/auth";
-import { fmt } from "../components/ui";
+import HotelTime from "../components/HotelTime";
 import type { Booking, Meta, TicketDetail } from "../api/types";
 
 interface Suggestion {
@@ -128,7 +128,8 @@ export default function NewTicketPage() {
           <div className="booking">
             <strong>{booking.hotel_name}</strong>, {booking.city} · {booking.supplier_name}
             <div className="muted small">
-              Check-in {fmt(booking.check_in)} · LCD {fmt(booking.lcd)} · {booking.hotel_tz} · booking {booking.status}
+              Check-in <HotelTime ts={booking.check_in} tz={booking.hotel_tz} compact /> · LCD{" "}
+              <HotelTime ts={booking.lcd} tz={booking.hotel_tz} compact /> · booking {booking.status}
             </div>
           </div>
         )}

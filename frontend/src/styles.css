@@ -578,3 +578,5 @@ details.more > summary { cursor: pointer; }
 .bell-when { font-size: 11px; color: var(--faint); white-space: nowrap; }
 .bell-ticket { grid-column: 1 / -1; font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bell-text { grid-column: 1 / -1; font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+.hotel-time { display: inline-flex; flex-direction: column; gap: 1px; }
+.clock-due { display: inline-flex; gap: 6px; align-items: baseline; }

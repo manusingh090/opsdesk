@@ -1,6 +1,7 @@
 import type { TicketDetail } from "../../api/types";
+import HotelTime from "../../components/HotelTime";
 import { Icon } from "../../components/icons";
-import { SlaBadge, fmt, liveSla } from "../../components/ui";
+import { SlaBadge, liveSla } from "../../components/ui";
 
 /** The deadline, how much of it is used, and the travel dates it comes from. */
 export default function TravelClock({ t, now }: { t: TicketDetail; now: number }) {
@@ -16,7 +17,9 @@ export default function TravelClock({ t, now }: { t: TicketDetail; now: number }
         <Icon name="timer" size={16} className="teal" /> Travel clock
       </h3>
       <div className="clock-row">
-        <span className="muted small">Due {fmt(t.sla.due_at)}</span>
+        <span className="small clock-due">
+          <span className="muted">Due</span> <HotelTime ts={t.sla.due_at} tz={t.hotel_tz} />
+        </span>
         <SlaBadge sla={t.sla} createdAt={t.created_at} status={t.status} now={now} />
       </div>
       {used !== null && running && (
@@ -26,9 +29,13 @@ export default function TravelClock({ t, now }: { t: TicketDetail; now: number }
       )}
       <dl className="facts">
         <dt>Check-in</dt>
-        <dd>{fmt(t.check_in)}</dd>
+        <dd>
+          <HotelTime ts={t.check_in} tz={t.hotel_tz} />
+        </dd>
         <dt>LCD</dt>
-        <dd>{fmt(t.lcd)}</dd>
+        <dd>
+          <HotelTime ts={t.lcd} tz={t.hotel_tz} />
+        </dd>
         {t.hotel_name && (
           <>
             <dt>Hotel</dt>

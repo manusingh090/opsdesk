@@ -411,16 +411,24 @@ New in this branch (`backend/app/tickets/priority.py`): the booking's dates
 always win over dates the agency types in. Agencies choose P2 to P4, and a
 ticket within 24 hours of check-in or LCD becomes P1 automatically.
 
+**Hotel time on screen.** The travel clock card shows the due time, check-in
+and LCD in the hotel's own time zone with yours beside it, for example
+"14 Dec, 06:16 Dubai" and "07:46 yours" (`frontend/src/components/HotelTime.tsx`,
+using the browser's built-in time zone data). The ticket header and the booking
+preview on the New ticket page show hotel time, with yours in the tooltip. If
+`hotel_tz` is missing or the browser doesn't know it, they fall back to your
+local time alone, as before.
+
 **Weak spots.**
 
 - **The clock never pauses** (read, also in the README). A ticket waiting on the
   agency (status Pending) still counts down and can breach, then gets
   escalated, which is unfair to the agent.
 - **No business hours or holidays** (read). Shifts and deadlines are UTC wall
-  clock. `hotel_tz` is stored but nothing uses it.
-- **Nobody is told before a breach** (read). "At risk" is only a colour in the
-  queue. There are no email, Slack or Teams notifications, although the deck
-  lists them.
+  clock. `hotel_tz` is only used for display (below).
+- **Only in-app warnings before a breach** (read). The owner gets an "at risk"
+  alert in the bell (section 13), but there are no email, Slack or Teams
+  notifications, although the deck lists them.
 - **Deadlines are fixed at creation** (read). If the booking's check-in changes
   later (for example an amendment), the ticket keeps the old deadline. It is
   only recalculated when an agent changes priority.
@@ -431,7 +439,8 @@ ticket within 24 hours of check-in or LCD becomes P1 automatically.
 
 - Pause the clock in Pending, storing paused time and adding it back.
 - Optional business-hours calendars per region.
-- Notifications at "at risk", sent to the owner first and then the EM.
+- Send "at risk" further than the bell: email or chat, and to the EM if the
+  owner doesn't act.
 - Recalculate the deadline when booking dates change (this needs booking
   change events from the real TBO API).
 - Give EMs shift windows like agents.
