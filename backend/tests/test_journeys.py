@@ -752,3 +752,33 @@ def test_supplier_scorecard():
     assert round(100 - sum(f["points_lost"] for f in blue["factors"])) == blue["score"] or blue["score"] == 0
     assert any(h["name"] == "Corniche Pearl Hotel" for h in sc["hotels"])
     assert client("ops@skyline.demo").get("/api/suppliers").status_code == 403
+
+
+def test_zz_disruption_mode_incident_lifecycle():
+    """Runs last in this file: resolving the incident resolves Journey B's ticket."""
+    lead = client("lead@opsdesk.demo")
+    ov = lead.get("/api/incidents").json()
+    sug = next(s for s in ov["suggestions"] if s["kind"] == "hotel" and s["key"] == "Marine Lights Hotel")
+    assert sug["tickets"] >= 3 and sug["agencies"] >= 3
+    assert client("ops@skyline.demo").post("/api/incidents", json={"kind": "hotel", "key": "Marine Lights Hotel"}).status_code == 403
+
+    inc = lead.post("/api/incidents", json={"kind": "hotel", "key": "Marine Lights Hotel"}).json()
+    assert inc["status"] == "open" and inc["owner"] and len(inc["members"]) >= 3 and inc["agencies"] >= 3
+    assert lead.post("/api/incidents", json={"kind": "hotel", "key": "Marine Lights Hotel"}).status_code == 409
+    assert all(s["key"] != "Marine Lights Hotel" for s in lead.get("/api/incidents").json()["suggestions"])
+
+    sky = client("ops@skyline.demo")
+    mine = next(m for m in inc["members"] if m["agency_name"] == "Skyline Travels")
+    seen = sky.get(f"/api/tickets/{mine['id']}").json()
+    assert seen["incident"]["title"] == inc["title"] and seen["incident"]["owner"] is None  # agencies don't see who
+    assert any(e["kind"] == "incident_public" for e in seen["timeline"])
+
+    upd = lead.post(f"/api/incidents/{inc['id']}/updates", json={"body": "We have moved every affected guest to the Sea Breeze, 5 minutes away, at TBO's cost."}).json()
+    assert upd["updates"][-1]["tickets"] == len(inc["members"])
+    assert any("Sea Breeze" in c["body"] for c in sky.get(f"/api/tickets/{mine['id']}").json()["comments"])
+
+    joined = sky.post("/api/tickets", json={"title": "Another guest refused at Marine Lights", "description": "Same hotel, same problem.", "tboh": "4473555", "priority": "P2"}).json()
+    assert lead.get(f"/api/tickets/{joined['id']}").json()["incident"]["id"] == inc["id"]  # joined on arrival
+
+    done = lead.post(f"/api/incidents/{inc['id']}/resolve", json={"body": "All guests rehoused; the hotel has confirmed tonight's arrivals.", "resolve_tickets": True}).json()
+    assert done["status"] == "resolved" and done["open_tickets"] == 0

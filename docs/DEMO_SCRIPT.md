@@ -75,6 +75,15 @@ Reseed (or set Priya back to available) before running Journey A again.
    - **Change guest name before the last cancellation date** (Northwind), **auto-escalated by the SLA monitor**: its LCD − 2h deadline passed. Open it and show the timeline line *Auto-escalated … SLA breached*.
 5. Optional: on the Globetrek ticket, **Return to agent queue** with a note. Ownership goes back to Rohan.
 
+## Disruption mode (Problem 4 at scale), about 60 seconds, after Journey D
+
+**Say:** "One hotel overbooks and three agencies write in within hours. Today three agents chase the same hotel and three agencies wait."
+
+1. As the lead, open **Disruptions**: *Possible disruption: Problems at Marine Lights Hotel: 4 tickets from 3 agencies* (Globetrek twice, Skyline, Northwind).
+2. **Declare incident**. An Escalation Manager owns it; every ticket joins, and each agency's case now says TBO is handling a wider disruption.
+3. Write one update ("We are moving every affected guest to the Sea Breeze, 5 minutes away, at TBO's cost") and **Send to 3 agencies**. Open the Skyline ticket: the update is there, from the desk.
+4. Optional, last: **Resolve incident** with a closing message and *Resolve every open ticket*. (This also resolves Journey D's Globetrek ticket, which is at the same hotel, so do it at the end.)
+
 ## Journey E: insights and data (Problems 5 and 6), about 60 seconds
 
 **Say:** "Agencies tell us what's broken every day. Today those signals are trapped in tickets, AI help costs extra, and exports stop at about 3,000 rows."

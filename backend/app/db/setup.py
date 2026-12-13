@@ -61,6 +61,9 @@ _POLICIES: dict[str, str] = {
     "inbound_emails": "app_is_staff()",
     "llm_calls": "app_is_staff()",
     "proactive_signals": "app_is_staff()",
+    # An agency may read an incident only through its own tickets in it (to show its title).
+    "incidents": "app_is_staff() OR EXISTS (SELECT 1 FROM tickets t WHERE t.incident_id = incidents.id AND t.agency_id = app_agency())",
+    "incident_updates": "app_is_staff()",
     # Recipients and delivery errors are internal; agencies see the reply itself in the portal.
     "outbound_emails": "app_is_staff()",
     "reply_templates": "app_is_staff()",
@@ -81,6 +84,8 @@ _PERSONAL_POLICIES: dict[str, tuple[str, str]] = {
 # Additive, idempotent changes for databases created before a column existed.
 # (create_all only creates missing tables, never missing columns.)
 _MIGRATIONS = [
+    "ALTER TABLE tickets ADD COLUMN IF NOT EXISTS incident_id integer REFERENCES incidents(id) ON DELETE SET NULL",
+    "CREATE INDEX IF NOT EXISTS ix_tickets_incident_id ON tickets (incident_id)",
     "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS amount double precision",
     "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS currency varchar(3)",
     "ALTER TABLE tickets ADD COLUMN IF NOT EXISTS booking_amount double precision",

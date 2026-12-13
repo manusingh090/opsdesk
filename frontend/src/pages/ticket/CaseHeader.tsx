@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { useApi } from "../../api/client";
 import type { Agent, Meta, TicketDetail } from "../../api/types";
 import HotelTime from "../../components/HotelTime";
@@ -99,6 +100,18 @@ export default function CaseHeader({ t, staff, busy, act, now }: { t: TicketDeta
               <span className="chip">
                 <Icon name="mail" size={12} /> via email
               </span>
+            )}
+            {t.incident && (
+              staff ? (
+                <Link to={`/disruptions?i=${t.incident.id}`} className="chip chip-incident" title={t.incident.owner ? `Owner: ${t.incident.owner}` : undefined}>
+                  <Icon name="alert" size={12} /> Incident #{t.incident.id}: {t.incident.title}
+                  {t.incident.status === "resolved" ? " (resolved)" : ""}
+                </Link>
+              ) : (
+                <span className="chip chip-incident">
+                  <Icon name="alert" size={12} /> Part of a wider disruption TBO is handling
+                </span>
+              )
             )}
             {t.channel === "proactive" && (
               <span className="chip chip-proactive" title="OpsDesk spotted this problem and opened the case before the agency got in touch">

@@ -52,6 +52,7 @@ export interface LinkedTicket {
 }
 
 export interface TicketDetail extends TicketSummary {
+  incident?: { id: number; title: string; status: string; owner: string | null } | null;
   description: string;
   hotel_name: string | null;
   supplier_name: string | null;
@@ -517,4 +518,37 @@ export interface Scorecard {
   suppliers: ScoreRow[];
   hotels: ScoreRow[];
   formula: Record<string, string>;
+}
+
+export interface IncidentSuggestion {
+  kind: "hotel" | "supplier";
+  key: string;
+  ticket_ids: number[];
+  tickets: number;
+  agencies: number;
+  first_at: string;
+  last_at: string;
+  title: string;
+}
+
+export interface IncidentSummary {
+  id: number;
+  title: string;
+  kind: "hotel" | "supplier";
+  key: string;
+  status: "open" | "resolved";
+  owner_id: number | null;
+  owner: string | null;
+  region: string | null;
+  created_at: string;
+  created_by: string;
+  resolved_at: string | null;
+  tickets: number;
+  open_tickets: number;
+  agencies: number;
+}
+
+export interface IncidentDetail extends IncidentSummary {
+  updates: { at: string; body: string; actor: string; tickets: number }[];
+  members: TicketSummary[];
 }

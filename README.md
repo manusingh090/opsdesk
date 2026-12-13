@@ -93,6 +93,7 @@ Demo script: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md). How the system works in
 | P4 | At-risk (70% elapsed or < 2h left) and breached flags in every queue, live countdown | ✅ |
 | P4 | One-click escalate to an Escalation Manager (region-matched, least loaded); EM queue; return to agent | ✅ |
 | P4 | SLA monitor auto-escalates breaches every 30s | ✅ |
+| P4 | Disruption mode: open supplier-side problem tickets from the last 48h are grouped by hotel (3+ tickets, 2+ agencies) and supplier (4+); each group is suggested as an incident. A lead or Escalation Manager declares it: an Escalation Manager owns it, every ticket joins (and later ones on arrival), each agency is told TBO is handling a wider disruption, one update reaches every affected agency (emailed to those who wrote in by email), and resolving can resolve every member ticket. Agents keep their tickets | ✅ |
 | **P5 / MVP-5** | Theme on every ticket (from intent; re-tagged when an agent corrects the intent) | ✅ |
 | P5 | Insights view: top themes this week or 30 days, change vs the previous period, 8-period trend, share, repeat-contact rate, SLA-missed rate, median resolve time, agencies affected | ✅ |
 | P5 | "Rising" flag (≥ 20 tickets and ≥ +25%); phrases mined from ticket text per theme (class-based TF-IDF, no LLM); sample tickets | ✅ |

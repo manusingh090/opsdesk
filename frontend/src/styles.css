@@ -778,3 +778,14 @@ mark.mention { background: var(--teal-soft); color: var(--teal-2); font-weight: 
 .points-lost li > span:last-child { text-align: right; }
 .supplier-line { display: flex; flex-direction: column; gap: 3px; margin-bottom: 10px; }
 .tabular { font-variant-numeric: tabular-nums; }
+
+/* ---------- disruptions ---------- */
+.suggestion { margin-bottom: 12px; border-color: #fcd9a0; background: #fffdf7; }
+.suggestion-head { display: flex; gap: 10px; align-items: center; margin-bottom: 6px; }
+.incident-panel { margin-top: 16px; }
+.incident-panel table.queue { margin: 8px 0 12px; }
+.resolve-form { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.form label.check { flex-direction: row; align-items: center; gap: 8px; font-weight: 400; }
+.form label.check input { width: auto; }
+.chip-incident { background: var(--red-soft); border-color: #f8c9c9; color: #7f1d1d; font-weight: 600; }
+a.chip-incident:hover { text-decoration: none; filter: brightness(0.98); }

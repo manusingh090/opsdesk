@@ -113,6 +113,7 @@ class Ticket(Base):
     hotel_tz: Mapped[str | None] = mapped_column(String(64))
     booking_amount: Mapped[float | None] = mapped_column(Float)  # copied from the booking at creation
     booking_currency: Mapped[str | None] = mapped_column(String(3))
+    incident_id: Mapped[int | None] = mapped_column(ForeignKey("incidents.id", ondelete="SET NULL"), index=True)
     region: Mapped[str] = mapped_column(String(8))
 
     priority: Mapped[str] = mapped_column(String(2), default="P3")
@@ -551,3 +552,37 @@ class ProactiveSignal(Base):
     agency_id: Mapped[int] = mapped_column(ForeignKey("agencies.id"), index=True)
     ticket_id: Mapped[int | None] = mapped_column(ForeignKey("tickets.id", ondelete="SET NULL"))
     detected_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+
+
+class Incident(Base):
+    """A disruption that hits several agencies at once (one hotel or supplier), owned by one Escalation Manager."""
+
+    __tablename__ = "incidents"
+    __table_args__ = (CheckConstraint("status in ('open','resolved')", name="incidents_status_ck"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str] = mapped_column(String(200))
+    kind: Mapped[str] = mapped_column(String(10))  # hotel | supplier
+    key: Mapped[str] = mapped_column(String(200), index=True)
+    status: Mapped[str] = mapped_column(String(10), default="open")
+    owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    region: Mapped[str | None] = mapped_column(String(8))
+    created_by_label: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+    resolved_at: Mapped[datetime | None] = mapped_column(TS)
+    resolution: Mapped[str | None] = mapped_column(Text)
+
+    owner: Mapped["User | None"] = relationship(foreign_keys=[owner_id])
+
+
+class IncidentUpdate(Base):
+    """One message sent to every agency affected by an incident."""
+
+    __tablename__ = "incident_updates"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    incident_id: Mapped[int] = mapped_column(ForeignKey("incidents.id", ondelete="CASCADE"), index=True)
+    body: Mapped[str] = mapped_column(Text)
+    actor_label: Mapped[str] = mapped_column(String(200))
+    tickets: Mapped[int] = mapped_column(Integer, default=0)
+    at: Mapped[datetime] = mapped_column(TS, server_default=func.now())

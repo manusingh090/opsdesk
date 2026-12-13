@@ -127,7 +127,14 @@ def _link(db: Session, t: Ticket) -> None:
     if suggested:
         ids = ", ".join(f"#{o.id}" for o in suggested)
         add_event(db, t, "link_suggested", f"Suggested links {ids}: same agency and intent", data={"ids": [o.id for o in suggested]})
+    _join_incident(db, t)
     db.flush()
+
+
+def _join_incident(db: Session, t: Ticket) -> None:
+    from app.tickets import incidents  # local: incidents imports escalation, which imports routing
+
+    incidents.maybe_join(db, t)
 
 
 def _decide(db: Session, t: Ticket) -> None:

@@ -257,6 +257,7 @@ class ThreadOut(BaseModel):
 
 
 class TicketDetail(TicketSummary):
+    incident: dict | None = None  # the wider disruption this ticket is part of, if any
     description: str
     hotel_name: str | None
     supplier_name: str | None

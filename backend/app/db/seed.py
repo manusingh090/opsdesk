@@ -1,7 +1,7 @@
 """Synthetic seed data, built around the brief's demo journeys.
 
 All times are relative to "now", so the SLA clocks are live whenever you seed.
-Kept minimal on purpose: the agencies, staff, eleven bookings and six demo tickets,
+Kept minimal on purpose: the agencies, staff, a dozen bookings and eight demo tickets,
 one or two per journey, so everything else on screen is what you create yourself.
 
     python -m app.db.seed            # seed if empty
@@ -18,6 +18,8 @@ The six tickets:
              monitor auto-escalates it on startup (that fills the Escalation Manager queue).
 Bookings with no ticket (4471950, 4472301, 4473009, 5520999, 6610777, 7730881) are there
 for raising your own tickets and emails. One email from an unknown sender waits in the Inbox.
+Disruption: Marine Lights Hotel has three open tickets from three agencies tonight (Globetrek's
+Journey B ticket plus Skyline 4473555 and Northwind 6610555), so Disruptions suggests an incident.
 Proactive: Lotus Trails booking 7731204 is still on request 14h before check-in and nobody has
 written, so the proactive watch opens a case for it on its first run (within a minute of seeding).
 
@@ -332,6 +334,24 @@ def seed(db: Session, now: datetime | None = None, history: int = 0) -> None:
         created_at=now - 10 * timedelta(minutes=1), status="new", assignee=None,
     )
 
+    # Disruption mode: two more agencies report the same hotel tonight, so OpsDesk suggests
+    # one incident for all three (Marine Lights Hotel, via Meridian Supply Co).
+    for tboh, agency, region, title, description, minutes_ago in (
+        ("4473555", sky, "ME", "Hotel overbooked: guests being sent to another property",
+         "Marine Lights Hotel says it is overbooked tonight and wants to move our guests 40 minutes away.", 120),
+        ("6610555", nor, "EU", "No record of our reservation at Marine Lights tonight",
+         "Guest arriving this evening; the hotel has no record of the booking and says it is full.", 60),
+    ):
+        b_x = _booking(db, tboh, agency, rng, now + 6 * H, now - 1 * D)
+        b_x.hotel_name, b_x.city, b_x.hotel_tz, b_x.supplier_name = (
+            "Marine Lights Hotel", "Mumbai", "Asia/Kolkata", "Meridian Supply Co",
+        )
+        _ticket(
+            db, agency=agency, requester=requesters[region], booking=b_x, intent="supplier_no_show", priority="P1",
+            title=title, description=description,
+            created_at=now - minutes_ago * timedelta(minutes=1), status="new", assignee=None,
+        )
+
     # ---------------- Journey C: supplier thread survives a transfer ----------------
     contacts = _contacts(db)
     b_c = _booking(db, "4472610", sky, rng, now + 20 * H, now + 8 * H)
@@ -420,7 +440,7 @@ def reset() -> None:
     with admin_session() as db:
         db.execute(
             text(
-                "TRUNCATE proactive_signals, inbound_emails, automation_changes, automations, idempotency_keys, pilot_settings, routing_config, backlog_items, contacts, side_thread_messages, side_thread_participants, side_threads, comments, "
+                "TRUNCATE incident_updates, incidents, proactive_signals, inbound_emails, automation_changes, automations, idempotency_keys, pilot_settings, routing_config, backlog_items, contacts, side_thread_messages, side_thread_participants, side_threads, comments, "
                 "timeline_events, ticket_links, tickets, bookings, users, agencies RESTART IDENTITY CASCADE"
             )
         )
