@@ -3,6 +3,7 @@ import { useApi } from "../api/client";
 import { useAuth } from "../app/auth";
 import { ErrorBox, Loading } from "../components/ui";
 import { BrandMark } from "../components/icons";
+import type { Meta } from "../api/types";
 
 interface DemoAccount {
   email: string;
@@ -20,7 +21,10 @@ const ROLE_LABEL: Record<string, string> = {
 
 export default function LoginPage() {
   const { login } = useAuth();
-  const accounts = useApi<DemoAccount[]>("/auth/demo-accounts");
+  // The demo-account list exists only in demo mode; outside it the page is a plain sign-in.
+  const meta = useApi<Meta>("/meta");
+  const demo = !!meta.data?.demo_mode;
+  const accounts = useApi<DemoAccount[]>(demo ? "/auth/demo-accounts" : null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -69,23 +73,25 @@ export default function LoginPage() {
         </form>
       </div>
 
-      <div className="login-accounts">
-        <h3>Demo accounts</h3>
-        <p className="muted small">Click to fill the email. The password is in the README.</p>
-        {accounts.loading && <Loading />}
-        {accounts.error && <ErrorBox message={accounts.error} onRetry={accounts.reload} />}
-        <ul>
-          {accounts.data?.map((a) => (
-            <li key={a.email}>
-              <button className={`account ${email === a.email ? "selected" : ""}`} onClick={() => setEmail(a.email)}>
-                <span className="account-role">{ROLE_LABEL[a.role]}</span>
-                <span className="account-name">{a.name}</span>
-                <span className="account-email">{a.email}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </div>
+      {demo && (
+        <div className="login-accounts">
+          <h3>Demo accounts</h3>
+          <p className="muted small">Click to fill the email. The password is in the README.</p>
+          {accounts.loading && <Loading />}
+          {accounts.error && <ErrorBox message={accounts.error} onRetry={accounts.reload} />}
+          <ul>
+            {accounts.data?.map((a) => (
+              <li key={a.email}>
+                <button className={`account ${email === a.email ? "selected" : ""}`} onClick={() => setEmail(a.email)}>
+                  <span className="account-role">{ROLE_LABEL[a.role]}</span>
+                  <span className="account-name">{a.name}</span>
+                  <span className="account-email">{a.email}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }

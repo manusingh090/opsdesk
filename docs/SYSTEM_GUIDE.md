@@ -1438,11 +1438,11 @@ Ranked by how much they matter to a real pilot, most important first.
 | # | What | Why | Size |
 |---|---|---|---|
 | 1 | Pipeline outbox and retry | Half-done tickets can sit unseen (section 5) | Medium |
-| 2 | CSV formula escaping | A ticket title can run a formula on a lead's computer (section 12) | Small |
+| 2 | ~~CSV formula escaping~~ **Done:** cells starting with `= + - @`, tab or CR get a leading apostrophe | A ticket title can run a formula on a lead's computer (section 12) | Small |
 | 3 | Safer email sender matching | A Gmail stranger can post into an agency's tickets (section 10) | Small to medium |
 | 4 | Correct incremental sync | Sync can silently miss rows (section 12) | Medium |
-| 5 | `demo_mode` off by default, no owner password in the API | Staff list exposed; database owner exposed (sections 3, 4) | Small |
-| 6 | Separate test database | Tests pollute the demo data (section 16) | Small |
+| 5 | `demo_mode` off by default (**done**), no owner password in the API (open) | Staff list exposed; database owner exposed (sections 3, 4) | Small |
+| 6 | ~~Separate test database~~ **Done** (`opsdesk_test`) | Tests pollute the demo data (section 16) | Small |
 
 ### Makes the core idea real (product)
 
@@ -1459,7 +1459,7 @@ Ranked by how much they matter to a real pilot, most important first.
 
 | # | What | Size |
 |---|---|---|
-| 13 | CI running tests and type checks on every pull request | Small |
+| 13 | ~~CI running tests and type checks on every pull request~~ **Done** (`.github/workflows/ci.yml`) | Small |
 | 14 | Alembic migrations run as a separate step | Medium |
 | 15 | Generated frontend types and a few UI tests | Medium |
 | 16 | Security headers, cookie sessions, token revocation, login rate limit | Medium |

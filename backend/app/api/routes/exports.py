@@ -104,6 +104,18 @@ def _outcome(due: datetime | None, resolved: datetime | None, now: datetime) -> 
     return "breached" if now > due else "open"
 
 
+# A cell starting with one of these is run as a formula by Excel, LibreOffice and Google Sheets
+# (e.g. a ticket titled =HYPERLINK(...) or =cmd|...). Prefixing an apostrophe makes it plain text.
+FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
+
+
+def csv_safe(value: Any) -> Any:
+    """Neutralise spreadsheet formula injection in one CSV cell; non-text values pass through."""
+    if isinstance(value, str) and value.startswith(FORMULA_START):
+        return "'" + value
+    return value
+
+
 def _stream(rls: RlsContext, f: ExportFilters, who: str) -> Iterator[bytes]:
     owner = aliased(User)
     stmt = (
@@ -133,7 +145,7 @@ def _stream(rls: RlsContext, f: ExportFilters, who: str) -> Iterator[bytes]:
                 r[11], r[12], (r[13] or [""])[0], r[14], r[15], _iso(r[16]), _outcome(r[16], r[3], now), _iso(r[17]), r[18],
             ]
             if f.format == "csv":
-                writer.writerow(row)
+                writer.writerow([csv_safe(v) for v in row])
             else:
                 buf.write(json.dumps(dict(zip(COLUMNS, row, strict=True)), ensure_ascii=False) + "\n")
             n += 1

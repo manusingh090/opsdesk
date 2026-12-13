@@ -4,6 +4,8 @@ Needs a running, freshly seeded API:
     OPSDESK_TEST_API=http://localhost:8000 pytest tests/test_journeys.py
 """
 
+import csv
+import io
 import json
 import os
 import time
@@ -653,3 +655,15 @@ def test_related_links_never_chain_two_bookings_into_one_case():
         assert b["id"] not in [c["id"] for c in a_side["case"]]
     finally:
         _resolve(a["id"], a_again["id"], b["id"])
+
+
+def test_csv_export_neutralises_formula_titles():
+    sky = client("ops@skyline.demo")
+    title = '=HYPERLINK("http://evil.example","refund")'
+    t = sky.post("/api/tickets", json={"title": title, "description": "formula injection check", "priority": "P3"}).json()
+    lead = client("lead@opsdesk.demo")
+    _, body = _download(lead, {"format": "csv"})
+    row = next(r for r in csv.reader(io.StringIO(body.lstrip("\ufeff"))) if r and r[0] == str(t["id"]))
+    assert row[-1] == "'" + title  # plain text in a spreadsheet, not a live formula
+    _, nd = _download(lead, {"format": "ndjson"})
+    assert next(json.loads(x) for x in nd.splitlines() if json.loads(x)["id"] == t["id"])["title"] == title

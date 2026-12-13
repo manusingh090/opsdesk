@@ -25,7 +25,9 @@ class Settings(BaseSettings):
     jwt_secret: str = Field(min_length=32)
     jwt_ttl_minutes: int = 720
 
-    demo_mode: bool = True
+    # Demo-only helpers: the demo-account list on the login page and the Inbox test-email sender.
+    # Off unless switched on, so a deployed instance never exposes them by accident.
+    demo_mode: bool = False
     demo_password: str = Field(min_length=6)
     seed_on_start: bool = True
     # Resolved history tickets for the Insights / export / pilot demo (0 = only the six demo tickets).

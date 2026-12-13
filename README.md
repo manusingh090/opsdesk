@@ -36,7 +36,7 @@ docker compose exec api python -m app.db.seed --reset --history 50000
 
 ## Demo accounts
 
-Every account uses the password in `OPSDESK_DEMO_PASSWORD` (default in `.env.example`: `opsdesk-demo`). The login page lists them.
+Every account uses the password in `OPSDESK_DEMO_PASSWORD` (default in `.env.example`: `opsdesk-demo`). The login page lists them when demo mode is on (`OPSDESK_DEMO_MODE=true`, as in `.env.example`).
 
 | Role | Email | Notes |
 |---|---|---|
@@ -179,6 +179,9 @@ Colours in the sketch: blue runs in the browser, green is the API container (Pyt
 - Passwords hashed with PBKDF2-SHA256 (210k iterations); constant-time comparison; same work for unknown emails.
 - Role checks on every write endpoint, plus database-level isolation.
 - API container runs as a non-root user.
+- Demo helpers are off unless switched on: the demo-account list on the login page and the Inbox test-email sender need `OPSDESK_DEMO_MODE=true`. `.env.example` turns it on for a local demo; leave it unset or `false` on anything other people can reach.
+- CSV exports neutralise spreadsheet formulas: a cell starting with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading apostrophe, so a ticket titled `=HYPERLINK(…)` can't run as a formula on the lead's computer. NDJSON exports keep values exactly as stored.
+- Still open (see `docs/SYSTEM_GUIDE.md`, section 18): the API container also holds the database owner password, used for schema setup and seeding.
 
 ## Tests
 
