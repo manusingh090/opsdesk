@@ -131,7 +131,7 @@ function pageTitle(path: string, role: Role, agency: string | null): string {
     "/insights": "Insights",
     "/pilot": "Pilot gate",
     "/disruptions": "Disruptions",
-    "/track": "Tracker",
+    "/track": role === "requester" ? "Track a booking" : "Booking tracker",
     "/accounts": "Accounts",
     "/developers": "Developers",
     "/satisfaction": "Satisfaction",

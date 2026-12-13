@@ -88,7 +88,7 @@ export function TrackerCard({ v, compact = false, share = true }: { v: TrackView
             </span>
           </div>
         </div>
-        <span className={`pill ${v.status === "confirmed" ? "pill-status-resolved" : v.status.includes("cancel") ? "pill-status-closed" : "pill-p2"}`}>
+        <span className={`pill ${v.status === "confirmed" ? "pill-status-resolved" : v.status.includes("cancel") ? "pill-status-pending" : "pill-p2"}`}>
           {v.status_label}
         </span>
       </div>

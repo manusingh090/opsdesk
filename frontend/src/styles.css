@@ -218,7 +218,7 @@ table.queue { width: 100%; border-collapse: separate; border-spacing: 0; backgro
 /* ---------- ticket ---------- */
 .ticket-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
 .col-main, .col-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; box-shadow: var(--shadow); }
 .card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .crumbs { margin-bottom: 4px; }
 .icon.teal { color: var(--teal); }
@@ -646,9 +646,9 @@ mark.mention { background: var(--teal-soft); color: var(--teal-2); font-weight: 
 .board-head h1 { margin: 0; font-size: 22px; }
 .board-head p { margin: 4px 0 0; }
 .board-filters { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
-.chip { height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); font: inherit; font-size: 13px; font-weight: 500; color: var(--ink-2); cursor: pointer; }
-.chip:hover { border-color: var(--faint); }
-.chip.on { background: var(--teal); border-color: var(--teal); color: #fff; }
+button.chip { height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); font: inherit; font-size: 13px; font-weight: 500; color: var(--ink-2); cursor: pointer; }
+button.chip:hover { border-color: var(--faint); }
+button.chip.on { background: var(--teal); border-color: var(--teal); color: #fff; }
 .board-hint { margin: 0 0 8px; }
 .board-team { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(180px, 1fr); gap: 10px; overflow-x: auto; padding-bottom: 4px; }
 .person { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 10px; background: var(--card); }
@@ -979,11 +979,12 @@ pre.code { background: #0f172a; color: #e2e8f0; padding: 12px 14px; border-radiu
 .page-head { align-items: flex-start; margin-bottom: 20px; }
 .page-head > :first-child { min-width: 0; }
 .page-head p { margin: 0; max-width: 760px; line-height: 1.55; }
+.page-head p + p { margin-top: 8px; }
 .page-head > :not(:first-child) { flex: none; display: flex; gap: 8px; align-items: center; }
 .page-head > select, .page-head > .btn { display: inline-flex; }
 
 /* Cards: one header style, one inner spacing. */
-.card { padding: 16px 18px; }
+/* Card padding lives on the base .card rule, so variants such as .threads can still set their own. */
 .card-head { align-items: center; margin-bottom: 12px; flex-wrap: wrap; row-gap: 4px; }
 .card-head h3 { margin: 0; font-size: 14px; }
 .card-head > .muted { text-align: right; }
@@ -999,6 +1000,7 @@ pre.code { background: #0f172a; color: #e2e8f0; padding: 12px 14px; border-radiu
 
 /* Rows of controls. ".flush" drops the top margin a form row carries. */
 .row.flush { margin-top: 0; }
+.form .row > label:not(.grow) { min-width: 140px; }
 .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 
 /* Tags: one shape for every small label (themes, languages, flags, tiers, risk). Pills stay round for status and priority. */
