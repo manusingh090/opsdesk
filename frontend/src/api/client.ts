@@ -2,10 +2,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 const TOKEN_KEY = "opsdesk.token";
 
+/**
+ * The session token lives in sessionStorage, so each tab has its own sign-in.
+ * With localStorage every tab shared one token: signing in as someone else in one tab
+ * made the others act as that person while still showing the old name.
+ */
 export const tokenStore = {
-  get: () => localStorage.getItem(TOKEN_KEY),
-  set: (t: string) => localStorage.setItem(TOKEN_KEY, t),
-  clear: () => localStorage.removeItem(TOKEN_KEY),
+  get: () => sessionStorage.getItem(TOKEN_KEY),
+  set: (t: string) => sessionStorage.setItem(TOKEN_KEY, t),
+  clear: () => sessionStorage.removeItem(TOKEN_KEY),
 };
 
 export class ApiError extends Error {
@@ -48,7 +53,8 @@ export async function api<T>(
     },
     body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
   });
-  if (res.status === 401 && token) {
+  if (res.status === 401 && path !== "/auth/login") {
+    // Expired, revoked or missing token: show the sign-in page instead of an error.
     tokenStore.clear();
     window.dispatchEvent(new Event("opsdesk:signed-out"));
   }
