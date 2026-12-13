@@ -537,3 +537,17 @@ class TemplateUse(Base):
     intent: Mapped[str | None] = mapped_column(String(40), index=True)  # the ticket's intent when it was used
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     at: Mapped[datetime] = mapped_column(TS, server_default=func.now(), index=True)
+
+
+class ProactiveSignal(Base):
+    """A booking problem OpsDesk spotted itself, and the case it opened (one per booking and rule)."""
+
+    __tablename__ = "proactive_signals"
+    __table_args__ = (UniqueConstraint("tboh", "rule", name="proactive_signals_tboh_rule_uq"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tboh: Mapped[str] = mapped_column(String(20))
+    rule: Mapped[str] = mapped_column(String(40))
+    agency_id: Mapped[int] = mapped_column(ForeignKey("agencies.id"), index=True)
+    ticket_id: Mapped[int | None] = mapped_column(ForeignKey("tickets.id", ondelete="SET NULL"))
+    detected_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())

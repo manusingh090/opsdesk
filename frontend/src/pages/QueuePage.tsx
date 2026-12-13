@@ -143,6 +143,11 @@ export default function QueuePage() {
                 <Icon name="mail" size={12} />
               </span>
             )}
+            {t.channel === "proactive" && (
+              <span className="proactive-mark" title="Opened by OpsDesk before the agency got in touch">
+                <Icon name="zap" size={12} /> Proactive
+              </span>
+            )}
             {t.my_reminder_at && (
               <span title={`Your reminder: ${fmt(t.my_reminder_at)}`} aria-label={`Your reminder at ${fmt(t.my_reminder_at)}`}>
                 <Icon name="bell" size={12} className="teal" />

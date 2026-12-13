@@ -18,6 +18,8 @@ The six tickets:
              monitor auto-escalates it on startup (that fills the Escalation Manager queue).
 Bookings with no ticket (4471950, 4472301, 4473009, 5520999, 6610777, 7730881) are there
 for raising your own tickets and emails. One email from an unknown sender waits in the Inbox.
+Proactive: Lotus Trails booking 7731204 is still on request 14h before check-in and nobody has
+written, so the proactive watch opens a case for it on its first run (within a minute of seeding).
 
 Optional: --history N (or OPSDESK_SEED_HISTORY_TICKETS=N) also loads N resolved tickets over
 the last 180 days, so Insights has trends to find, the export runs past a 3K-row cap and the
@@ -376,6 +378,12 @@ def seed(db: Session, now: datetime | None = None, history: int = 0) -> None:
 
     # More bookings with no ticket yet (the escalation queue fills when the SLA monitor
     # auto-escalates the name-change ticket above, or when you escalate one yourself).
+    # Proactive cases: still on request 14h before check-in and nobody has written yet, so the
+    # proactive watch opens a case for Lotus Trails on its first run after seeding.
+    b_p = _booking(db, "7731204", lot, rng, now + 14 * H, now - 2 * D)
+    b_p.hotel_name, b_p.city, b_p.hotel_tz, b_p.supplier_name, b_p.status = (
+        "Marina Bay Lotus", "Singapore", "Asia/Singapore", "Atlas Room Exchange", "on request",
+    )
     _booking(db, "6610777", nor, rng, now - 1 * D, now - 4 * D)
     _booking(db, "4473009", sky, rng, now + 6 * D, now + 3 * D)
 
@@ -410,7 +418,7 @@ def reset() -> None:
     with admin_session() as db:
         db.execute(
             text(
-                "TRUNCATE inbound_emails, automation_changes, automations, idempotency_keys, pilot_settings, routing_config, backlog_items, contacts, side_thread_messages, side_thread_participants, side_threads, comments, "
+                "TRUNCATE proactive_signals, inbound_emails, automation_changes, automations, idempotency_keys, pilot_settings, routing_config, backlog_items, contacts, side_thread_messages, side_thread_participants, side_threads, comments, "
                 "timeline_events, ticket_links, tickets, bookings, users, agencies RESTART IDENTITY CASCADE"
             )
         )

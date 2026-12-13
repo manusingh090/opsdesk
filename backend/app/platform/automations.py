@@ -52,6 +52,11 @@ SPECS: dict[str, Spec] = {
             "The built-in classifier reads complaints instead, as before. Nothing is sent to the LLM provider.",
         ),
         Spec(
+            "proactive_cases", "Proactive cases",
+            "Watches bookings and opens a case before the agency writes: still unconfirmed within 24h of check-in, or cancelled by the supplier.",
+            "No cases are opened by OpsDesk itself; problems surface only when an agency gets in touch.",
+        ),
+        Spec(
             "email_intake", "Email intake",
             "Turns emails to the support mailbox into tickets and replies.",
             "Emails are kept in the Inbox as 'held' and processed when intake is switched back on.",

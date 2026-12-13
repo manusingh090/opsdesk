@@ -14,6 +14,9 @@ logged and retried on the next tick; it never stops the loop.
   entries (platform/reminders.py). Safe on every API instance (SKIP LOCKED).
 - Embeddings: every 60s, embeds new tickets for "similar tickets" (ai/similar.py), only
   when the LLM is configured. Safe on every API instance (SKIP LOCKED).
+- Proactive watch: every 60s, opens a case for a booking still unconfirmed within 24h of
+  check-in or cancelled by the supplier, before the agency writes (tickets/proactive.py).
+  Safe on every API instance (one case per booking and rule, claimed by a unique row).
 - Outbox: emails staff replies to agencies (mail/outbox.py). Runs in every send mode,
   so with sending off it marks waiting emails "not sent" instead of leaving them queued.
 """
@@ -27,6 +30,7 @@ from app.config import Settings
 from app.mail import intake, outbox
 from app.mail.imap_poller import ImapPoller
 from app.platform import alerts, reminders
+from app.tickets import proactive
 from app.tickets.escalation import sweep_breaches
 from app.tickets.idempotency import purge_expired as purge_expired_keys
 
@@ -34,6 +38,7 @@ log = logging.getLogger(__name__)
 
 READING_SWEEP_SECONDS = 60
 REMINDER_SECONDS = 30
+PROACTIVE_SECONDS = 60
 
 
 async def every(stop: asyncio.Event, seconds: float, name: str, job: Callable[[], str | None]) -> None:
@@ -59,6 +64,11 @@ def sla_job() -> str | None:
     done = [f"auto-escalated {n} ticket(s)"] if n else []
     done += [f"alerted {risky} owner(s) of at-risk tickets"] if risky else []
     return "; ".join(done) or None
+
+
+def proactive_job() -> str | None:
+    opened = proactive.sweep()
+    return f"opened {len(opened)} proactive case(s)" if opened else None
 
 
 def email_reading_job() -> str | None:
@@ -102,6 +112,7 @@ def start(stop: asyncio.Event, settings: Settings) -> list[asyncio.Task[None]]:
         asyncio.create_task(every(stop, settings.outbox_poll_seconds, "Outbox", outbox_job)),
         asyncio.create_task(every(stop, REMINDER_SECONDS, "Reminders", reminder_job)),
         asyncio.create_task(every(stop, READING_SWEEP_SECONDS, "Embeddings", embedding_job)),
+        asyncio.create_task(every(stop, PROACTIVE_SECONDS, "Proactive watch", proactive_job)),
     ]
     if settings.mail_send_mode != "off":
         log.info("Outbox sending in %s mode%s", settings.mail_send_mode,

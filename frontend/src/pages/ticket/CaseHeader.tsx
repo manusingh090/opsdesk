@@ -100,6 +100,11 @@ export default function CaseHeader({ t, staff, busy, act, now }: { t: TicketDeta
                 <Icon name="mail" size={12} /> via email
               </span>
             )}
+            {t.channel === "proactive" && (
+              <span className="chip chip-proactive" title="OpsDesk spotted this problem and opened the case before the agency got in touch">
+                <Icon name="zap" size={12} /> Opened by OpsDesk
+              </span>
+            )}
           </div>
         </div>
 

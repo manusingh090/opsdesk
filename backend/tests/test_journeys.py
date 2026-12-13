@@ -699,3 +699,44 @@ def test_money_at_stake_on_tickets_queues_and_insights():
     globetrek = client("desk@globetrek.demo")  # the agency sees its own booking's value too
     mine = next(i for i in globetrek.get("/api/tickets").json()["items"] if i["tboh"] == "5520417")
     assert mine["money"]["amount"] == 184000
+
+
+def test_proactive_case_for_a_booking_nobody_has_written_about():
+    lead = client("lead@opsdesk.demo")
+    lead.post("/api/proactive/run")  # the watch also runs every minute; this makes it now
+    t = next(i for i in lead.get("/api/tickets", params={"view": "all", "tboh": "7731204"}).json()["items"])
+    assert t["channel"] == "proactive" and t["priority"] == "P1"  # check-in within 24h
+    d = lead.get(f"/api/tickets/{t['id']}").json()
+    assert any(e["kind"] == "proactive" for e in d["timeline"])
+    lotus = client("team@lotus.demo")  # the agency hears it from TBO first
+    seen = lotus.get(f"/api/tickets/{t['id']}").json()
+    assert any(c["author_label"] == "TBO Ops Desk" and c["visibility"] == "external" for c in seen["comments"])
+    rerun = lead.post("/api/proactive/run").json()["opened"]
+    assert all(o["tboh"] != "7731204" for o in rerun)  # never a second case for the same booking and rule
+
+
+def test_booking_feed_supplier_cancellation_opens_one_case():
+    lead = client("lead@opsdesk.demo")
+    try:
+        r = lead.post("/api/booking-feed/5520999", json={"status": "supplier_cancelled"}).json()
+        assert [o["rule"] for o in r["opened"]] == ["supplier_cancelled"]
+        again = lead.post("/api/booking-feed/5520999", json={"status": "supplier_cancelled"}).json()
+        assert again["opened"] == []  # one case per booking and rule
+        feed = {b["tboh"]: b for b in lead.get("/api/booking-feed").json()}
+        assert feed["5520999"]["proactive"][0]["ticket_id"] == r["opened"][0]["ticket_id"]
+    finally:
+        lead.post("/api/booking-feed/5520999", json={"status": "confirmed"})
+    assert client("desk@globetrek.demo").post("/api/booking-feed/5520999", json={"status": "confirmed"}).status_code == 403
+
+
+def test_proactive_watch_respects_its_kill_switch():
+    lead = client("lead@opsdesk.demo")
+    try:
+        _switch(lead, "proactive_cases", False, "Booking feed migration")
+        paused = lead.post("/api/booking-feed/7730881", json={"status": "on request"}).json()
+        assert paused["opened"] == []
+    finally:
+        _switch(lead, "proactive_cases", True, "Back on after test")
+    resumed = lead.post("/api/booking-feed/7730881", json={"status": "on request"}).json()
+    assert [o["rule"] for o in resumed["opened"]] == ["unconfirmed_near_checkin"]
+    lead.post("/api/booking-feed/7730881", json={"status": "confirmed"})

@@ -8,7 +8,7 @@ import AlertBell from "./AlertBell";
 import PageErrorBoundary from "./PageErrorBoundary";
 import { initials } from "./ui";
 import { BrandMark, Icon, type IconName } from "./icons";
-import type { Automations, Role } from "../api/types";
+import type { Automations, Meta, Role } from "../api/types";
 
 interface NavItem {
   to: string;
@@ -17,6 +17,7 @@ interface NavItem {
   stat?: string;
   onlyWhenCounted?: boolean; // hidden while its count is zero
   section: "queues" | "workspace" | "admin";
+  demoOnly?: boolean; // shown only when the server runs in demo mode
 }
 
 const NAV: Record<Role, NavItem[]> = {
@@ -44,6 +45,7 @@ const NAV: Record<Role, NavItem[]> = {
     { to: "/export", label: "Data export", icon: "download", section: "admin" },
     { to: "/routing", label: "Routing", icon: "branch", section: "admin" },
     { to: "/automations", label: "Automations", icon: "zap", section: "admin" },
+    { to: "/booking-feed", label: "Booking feed (demo)", icon: "list", section: "admin", demoOnly: true },
     { to: "/templates", label: "Templates", icon: "template", section: "admin" },
     { to: "/agents", label: "Team", icon: "users", section: "admin" },
   ],
@@ -60,6 +62,7 @@ const NAV: Record<Role, NavItem[]> = {
     { to: "/export", label: "Data export", icon: "download", section: "admin" },
     { to: "/routing", label: "Routing", icon: "branch", section: "admin" },
     { to: "/automations", label: "Automations", icon: "zap", section: "admin" },
+    { to: "/booking-feed", label: "Booking feed (demo)", icon: "list", section: "admin", demoOnly: true },
     { to: "/templates", label: "Templates", icon: "template", section: "admin" },
     { to: "/agents", label: "Team", icon: "users", section: "admin" },
   ],
@@ -97,6 +100,7 @@ function pageTitle(path: string, role: Role, agency: string | null): string {
     "/pilot": "Pilot gate",
     "/routing": "Routing",
     "/automations": "Automations",
+    "/booking-feed": "Booking feed",
     "/templates": "Reply templates",
     "/agents": "Team",
   };
@@ -199,12 +203,13 @@ function AppShell({ home }: { home: string }) {
   useLiveReload(stats.reload, (ev) => ev.type === "ticket" || ev.type === "inbox");
   const staff = !!user && user.role !== "requester";
   const autos = useApi<Automations>(staff ? "/automations" : null, 120_000);
+  const meta = useApi<Meta>("/meta");
   useLiveReload(autos.reload, (ev) => ev.type === "automations");
   const paused = (autos.data?.automations ?? []).filter((a) => !a.enabled);
   if (!user) return null;
 
   const visible = NAV[user.role].filter(
-    (item) => !item.onlyWhenCounted || (item.stat && stats.data?.[item.stat]) || location.pathname === item.to,
+    (item) => (!item.demoOnly || !!meta.data?.demo_mode) && (!item.onlyWhenCounted || (item.stat && stats.data?.[item.stat]) || location.pathname === item.to),
   );
   const section = (key: NavItem["section"]) => visible.filter((item) => item.section === key);
   const admin = section("admin");

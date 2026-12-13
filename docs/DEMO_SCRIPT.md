@@ -10,6 +10,14 @@ Wait 30 seconds after reseeding so the SLA monitor has auto-escalated the breach
 
 ---
 
+## Opener: we spotted it before they wrote (proactive cases), about 45 seconds
+
+**Say:** "Today's tool waits for the agency to complain. OpsDesk watches the bookings."
+
+1. Sign in as **Sara Kapoor (Ops Lead)**. In **All open**, the case marked **Proactive**: *Booking 7731204 still unconfirmed 14h before check-in* (Lotus Trails). The watch opened it within a minute of seeding.
+2. Open it: **Opened by OpsDesk**, P1 from the travel clock, the desk's message to the agency already in the Agency tab, and **Money at stake: SGD 770, guest's stay at risk**.
+3. **Admin → Booking feed (demo)**: on booking **5520999** click **Supplier cancels**. A *Supplier cancelled booking 5520999: rebooking needed* case opens straight away, before Globetrek knows. "The agency hears it from us first."
+
 ## Journey A: one refund, three contacts (Problem 1, plus routing from Problem 2), about 90 seconds
 
 **Say:** "Skyline Travels in Dubai cancelled a booking. They asked for the refund four days ago; the ticket was closed too early. They followed up this morning. Now they're writing a third time."

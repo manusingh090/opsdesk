@@ -19,6 +19,7 @@ from app.api.routes import (
     insights,
     live,
     pilot,
+    proactive,
     reference,
     reminders,
     routing,
@@ -86,6 +87,7 @@ app.include_router(reminders.router)
 app.include_router(similar.router)
 app.include_router(drafts.router)
 app.include_router(briefing.router)
+app.include_router(proactive.router)
 
 
 @app.get("/api/health")

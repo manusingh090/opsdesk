@@ -60,6 +60,7 @@ _POLICIES: dict[str, str] = {
     "automation_changes": "app_is_staff()",
     "inbound_emails": "app_is_staff()",
     "llm_calls": "app_is_staff()",
+    "proactive_signals": "app_is_staff()",
     # Recipients and delivery errors are internal; agencies see the reply itself in the portal.
     "outbound_emails": "app_is_staff()",
     "reply_templates": "app_is_staff()",
