@@ -29,6 +29,7 @@ from app.api.routes import (
     playbooks,
     promises,
     arrivals,
+    planb,
     tracker,
     proactive,
     suppliers,
@@ -111,6 +112,7 @@ app.include_router(handover.router)
 app.include_router(playbooks.router)
 app.include_router(promises.router)
 app.include_router(arrivals.router)
+app.include_router(planb.router)
 app.include_router(tracker.router)
 
 

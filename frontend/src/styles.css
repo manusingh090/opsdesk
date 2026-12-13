@@ -952,3 +952,14 @@ pre.code { background: #0f172a; color: #e2e8f0; padding: 12px 14px; border-radiu
 .rec-problem, .rec-no_answer { color: var(--red); }
 .rec-requested { color: #92400e; }
 .radar td { vertical-align: top; }
+
+/* ---------- plan B ---------- */
+.planb { border-color: #c7dbfb; }
+.planb-options { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.planb-options li { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.planb-options .chip { margin-left: 6px; }
+.stars { color: #d97706; letter-spacing: 1px; }
+.planb-active { border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; }
+.planb-held { background: var(--amber-soft); border: 1px solid #fcd9a0; }
+.planb-confirmed { background: var(--green-soft); border: 1px solid #a7f3d0; }
+.rehouse { margin: 8px 0 12px; padding: 8px 10px; border: 1px dashed var(--line); border-radius: 8px; }

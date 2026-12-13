@@ -48,6 +48,7 @@ _POLICIES: dict[str, str] = {
     "handovers": "app_is_staff()",
     "promises": "app_is_staff()",
     "reconfirmations": "app_is_staff()",
+    "rebookings": "app_is_staff()",
     "playbooks": "app_is_staff()",
     "playbook_steps": "app_is_staff()",
     "ticket_playbook_steps": "app_is_staff()",
@@ -96,6 +97,7 @@ _PERSONAL_POLICIES: dict[str, tuple[str, str]] = {
 # Additive, idempotent changes for databases created before a column existed.
 # (create_all only creates missing tables, never missing columns.)
 _MIGRATIONS = [
+    "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS nights integer",
     "ALTER TABLE tickets ADD COLUMN IF NOT EXISTS sla_paused_at timestamptz",
     "ALTER TABLE tickets ADD COLUMN IF NOT EXISTS sla_paused_seconds integer NOT NULL DEFAULT 0",
     "ALTER TABLE tickets ADD COLUMN IF NOT EXISTS sla_paused boolean NOT NULL DEFAULT false",

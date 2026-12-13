@@ -57,6 +57,60 @@ function Suggestion({ s, canManage, onDeclared }: { s: IncidentSuggestion; canMa
   );
 }
 
+/** Plan B for everyone in the incident: hold the best free room for each booking, then confirm them all. */
+function Rehouse({ id, onDone }: { id: number; onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [held, setHeld] = useState<{ ticket_id: number; hotel_name: string; distance_km: number }[] | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const run = async (path: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      if (path === "rehouse") {
+        const r = await api<{ held: { ticket_id: number; hotel_name: string; distance_km: number }[] }>(`/incidents/${id}/rehouse`, { method: "POST" });
+        setHeld(r.held);
+        setMsg(r.held.length ? `Held ${r.held.length} room(s) for 2 hours.` : "Every booking already has a room held or rebooked, or none is free.");
+      } else {
+        const r = await api<{ confirmed: { ticket_id: number; new_tboh: string; hotel_name: string }[] }>(`/incidents/${id}/confirm-rooms`, { method: "POST" });
+        setHeld(null);
+        setMsg(`Rebooked ${r.confirmed.length} guest(s); each agency has the new booking in its case.`);
+      }
+      onDone();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="rehouse">
+      <div className="row" style={{ marginTop: 0 }}>
+        <button className="btn btn-small" disabled={busy} onClick={() => run("rehouse")}>
+          Find rooms for everyone
+        </button>
+        {held && held.length > 0 && (
+          <button className="btn btn-primary btn-small" disabled={busy} onClick={() => run("confirm")}>
+            Confirm all {held.length} and tell the agencies
+          </button>
+        )}
+        <span className="muted small">Plan B: the nearest equivalent free room for every affected booking, same dates.</span>
+      </div>
+      {held && held.length > 0 && (
+        <ul className="links small">
+          {held.map((h) => (
+            <li key={h.ticket_id}>
+              #{h.ticket_id} → {h.hotel_name} ({h.distance_km} km)
+            </li>
+          ))}
+        </ul>
+      )}
+      {msg && <p className="small">{msg}</p>}
+      {error && <div className="form-error">{error}</div>}
+    </div>
+  );
+}
+
 function Panel({ id, canManage, onChanged }: { id: number; canManage: boolean; onChanged: () => void }) {
   const data = useApi<IncidentDetail>(`/incidents/${id}`);
   useLiveReload(data.reload, (ev) => ev.type === "ticket");
@@ -140,6 +194,8 @@ function Panel({ id, canManage, onChanged }: { id: number; canManage: boolean; o
           ))}
         </tbody>
       </table>
+
+      {open && canManage && <Rehouse id={d.id} onDone={() => { data.reload(); onChanged(); }} />}
 
       <h4>Updates to every affected agency</h4>
       {d.updates.length === 0 && <p className="muted small">None yet.</p>}

@@ -62,6 +62,7 @@ from app.db.models import (
     Playbook,
     PlaybookStep,
     TicketPlaybookStep,
+    InventoryHotel,
 )
 from app.db.session import admin_session, utcnow
 from app.db.setup import setup_database
@@ -113,6 +114,44 @@ HOTELS = {
     "APAC": [("Marina Bay Lotus", "Singapore", "Asia/Singapore"), ("Old Quarter Lanterns", "Hanoi", "Asia/Ho_Chi_Minh")],
 }
 SUPPLIERS = ["Desert Rose Hotels", "BlueWave Beds", "Meridian Supply Co", "Atlas Room Exchange"]
+
+# Plan B availability (mock of TBO's inventory API): the booked hotels plus nearby
+# alternatives per city. name, stars, lat, lon, supplier, nightly rate, currency, rooms left.
+INVENTORY: dict[str, list[tuple[str, int, float, float, str, float, str, int]]] = {
+    "Dubai": [("Palm Crescent Resort", 5, 25.112, 55.139, "Desert Rose Hotels", 1450, "AED", 4),
+              ("Marina Sands Hotel", 5, 25.080, 55.140, "Atlas Room Exchange", 1380, "AED", 3),
+              ("Creekside Grand", 4, 25.258, 55.300, "BlueWave Beds", 690, "AED", 5),
+              ("Jumeirah Palms Suites", 5, 25.130, 55.180, "Desert Rose Hotels", 1600, "AED", 2)],
+    "Abu Dhabi": [("Corniche Pearl Hotel", 4, 24.476, 54.336, "BlueWave Beds", 720, "AED", 3),
+                  ("Saadiyat Shore Hotel", 5, 24.546, 54.437, "Atlas Room Exchange", 1100, "AED", 2),
+                  ("Al Bateen Residences", 4, 24.452, 54.338, "Desert Rose Hotels", 650, "AED", 4),
+                  ("Yas Gate Hotel", 4, 24.488, 54.607, "BlueWave Beds", 580, "AED", 6)],
+    "Mumbai": [("Marine Lights Hotel", 4, 18.943, 72.823, "Meridian Supply Co", 9800, "INR", 0),
+               ("Sea Breeze Residency", 4, 18.940, 72.826, "Atlas Room Exchange", 9200, "INR", 4),
+               ("Colaba Harbour Inn", 3, 18.910, 72.817, "BlueWave Beds", 6100, "INR", 5),
+               ("Bandra Bay Suites", 5, 19.060, 72.830, "Desert Rose Hotels", 16500, "INR", 3),
+               ("Gateway Grand", 5, 18.922, 72.834, "Atlas Room Exchange", 14200, "INR", 2)],
+    "Jaipur": [("Pink City Palace Inn", 4, 26.924, 75.824, "Meridian Supply Co", 7600, "INR", 3),
+               ("Amber View Haveli", 4, 26.940, 75.840, "BlueWave Beds", 7900, "INR", 3),
+               ("Hawa Mahal Residency", 3, 26.923, 75.827, "Atlas Room Exchange", 5200, "INR", 5),
+               ("Rambagh Gardens Hotel", 5, 26.898, 75.808, "Desert Rose Hotels", 15800, "INR", 2)],
+    "London": [("Thames Quay Hotel", 4, 51.505, -0.090, "Meridian Supply Co", 210, "GBP", 3),
+               ("Southbank Lantern Hotel", 4, 51.503, -0.111, "Atlas Room Exchange", 225, "GBP", 3),
+               ("Tower Bridge Lodge", 3, 51.504, -0.075, "BlueWave Beds", 150, "GBP", 6),
+               ("Covent Row Hotel", 5, 51.512, -0.122, "Desert Rose Hotels", 340, "GBP", 2)],
+    "Barcelona": [("Rambla Garden Suites", 4, 41.380, 2.173, "BlueWave Beds", 190, "EUR", 3),
+                  ("Gothic Quarter Hotel", 4, 41.383, 2.177, "Atlas Room Exchange", 205, "EUR", 4),
+                  ("Eixample Light Hotel", 3, 41.392, 2.164, "Meridian Supply Co", 130, "EUR", 5),
+                  ("Barceloneta Sea Hotel", 5, 41.378, 2.192, "Desert Rose Hotels", 320, "EUR", 2)],
+    "Singapore": [("Marina Bay Lotus", 5, 1.283, 103.859, "Atlas Room Exchange", 420, "SGD", 3),
+                  ("Raffles Quay Hotel", 5, 1.281, 103.852, "BlueWave Beds", 450, "SGD", 3),
+                  ("Chinatown Lantern Hotel", 4, 1.282, 103.844, "Desert Rose Hotels", 260, "SGD", 5),
+                  ("Bugis Garden Hotel", 4, 1.300, 103.855, "Meridian Supply Co", 240, "SGD", 4)],
+    "Hanoi": [("Old Quarter Lanterns", 4, 21.034, 105.850, "BlueWave Beds", 95, "USD", 3),
+              ("Hoan Kiem Lake Hotel", 4, 21.028, 105.852, "Atlas Room Exchange", 105, "USD", 4),
+              ("French Quarter Residence", 5, 21.024, 105.856, "Desert Rose Hotels", 180, "USD", 2),
+              ("Long Bien Inn", 3, 21.040, 105.849, "Meridian Supply Co", 60, "USD", 5)],
+}
 
 REGION_DESKS = {
     "ME": "TBO ops desk, Middle East",
@@ -169,6 +208,7 @@ def _booking(db: Session, tboh: str, agency: Agency, rng: random.Random, check_i
     b = Booking(
         tboh=tboh, agency_id=agency.id, hotel_name=hotel, city=city, supplier_name=rng.choice(SUPPLIERS),
         check_in=check_in, lcd=lcd, hotel_tz=tz, amount=amount, currency=currency,
+        nights=1 + int(tboh) % 4,  # from the number, so no random pick shifts
     )
     db.add(b)
     return b
@@ -514,6 +554,12 @@ def seed(db: Session, now: datetime | None = None, history: int = 0) -> None:
     for tboh, agency, hours in (("4471300", sky, 9), ("5520300", glo, 11), ("6610300", nor, 16), ("7731300", lot, 20)):
         _booking(db, tboh, agency, random.Random(int(tboh)), now + hours * H, now - 1 * D)
 
+    # Plan B availability: the booked hotels and nearby alternatives per city.
+    for city, hotels in INVENTORY.items():
+        for name, stars, lat, lon, supplier, rate, cur, rooms in hotels:
+            db.add(InventoryHotel(city=city, name=name, stars=stars, lat=lat, lon=lon, supplier_name=supplier,
+                                  nightly_rate=rate, currency=cur, rooms_left=rooms))
+
     # SLA calendar: each region's public holidays (P3/P4 targets skip them).
     for region, day, name in calendar.defaults(now.year):
         db.add(Holiday(region=region, day=day, name=name))
@@ -577,7 +623,7 @@ def reset(attempts: int = 5) -> None:
                 db.execute(text("SET LOCAL lock_timeout = '10s'"))
                 db.execute(
                     text(
-                        "TRUNCATE reconfirmations, promises, handovers, holidays, surveys, webhook_receipts, webhook_deliveries, webhook_subscriptions, api_keys, tracker_lookups, incident_updates, incidents, proactive_signals, inbound_emails, automation_changes, automations, idempotency_keys, pilot_settings, routing_config, backlog_items, contacts, side_thread_messages, side_thread_participants, side_threads, comments, "
+                        "TRUNCATE rebookings, inventory_hotels, reconfirmations, promises, handovers, holidays, surveys, webhook_receipts, webhook_deliveries, webhook_subscriptions, api_keys, tracker_lookups, incident_updates, incidents, proactive_signals, inbound_emails, automation_changes, automations, idempotency_keys, pilot_settings, routing_config, backlog_items, contacts, side_thread_messages, side_thread_participants, side_threads, comments, "
                         "timeline_events, ticket_links, tickets, bookings, users, agencies RESTART IDENTITY CASCADE"
                     )
                 )

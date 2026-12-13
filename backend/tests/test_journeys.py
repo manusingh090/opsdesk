@@ -1146,3 +1146,35 @@ def test_arrival_radar_and_hotel_reconfirmation():
     case = next(i for i in lead.get("/api/tickets", params={"view": "all", "tboh": "6610300"}).json()["items"])
     assert case["channel"] == "proactive"
     lead.post("/api/booking-feed/4472610", json={"status": "on request"})  # leave Journey C as seeded
+
+
+def test_plan_b_rebooks_the_guest_nearby():
+    lead, glo = client("lead@opsdesk.demo"), client("desk@globetrek.demo")
+    t = glo.post("/api/tickets", json={"title": "Guest refused at Marine Lights tonight", "description": "The hotel says it is overbooked and refuses check-in.", "tboh": "5520300", "priority": "P2", "intent": "supplier_no_show"}).json()
+    read_ticket(lead, t["id"])
+    assert glo.get(f"/api/tickets/{t['id']}/planb").status_code == 403
+    pb = lead.get(f"/api/tickets/{t['id']}/planb").json()
+    assert pb["liability"] == "supplier" and pb["options"][0]["hotel_name"] == "Sea Breeze Residency"
+    assert all(o["stars"] >= 4 for o in pb["options"])  # never a downgrade while equivalent rooms exist
+    rooms = pb["options"][0]["rooms_left"]
+
+    held = lead.post(f"/api/tickets/{t['id']}/planb/hold", json={"inventory_id": pb["options"][0]["inventory_id"]}).json()
+    (r,) = held["rebookings"]
+    assert r["status"] == "held" and held["options"][0]["rooms_left"] == rooms - 1
+    assert lead.post(f"/api/tickets/{t['id']}/planb/hold", json={"inventory_id": pb["options"][1]["inventory_id"]}).status_code == 409
+
+    done = lead.post(f"/api/rebookings/{r['id']}/confirm").json()
+    new = done["rebookings"][0]["new_tboh"]
+    assert done["rebookings"][0]["status"] == "confirmed" and new.startswith("8") and done["booking"]["status"] == "rebooked"
+    seen = glo.get(f"/api/tickets/{t['id']}").json()
+    assert any("Sea Breeze Residency" in c["body"] and new in c["body"] for c in seen["comments"])  # the agency is told
+
+    # Release puts the room back.
+    t2 = glo.post("/api/tickets", json={"title": "Upgrade request", "description": "Can we move the guest to a better room?", "tboh": "5520417", "priority": "P3"}).json()
+    read_ticket(lead, t2["id"])
+    opts = lead.get(f"/api/tickets/{t2['id']}/planb").json()["options"]
+    before = opts[0]["rooms_left"]
+    h = lead.post(f"/api/tickets/{t2['id']}/planb/hold", json={"inventory_id": opts[0]["inventory_id"]}).json()
+    after = lead.post(f"/api/rebookings/{h['rebookings'][0]['id']}/release").json()
+    assert after["rebookings"][0]["status"] == "released"
+    assert next(o for o in after["options"] if o["inventory_id"] == opts[0]["inventory_id"])["rooms_left"] == before

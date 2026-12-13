@@ -30,7 +30,7 @@ from app.config import Settings
 from app.mail import intake, outbox
 from app.mail.imap_poller import ImapPoller
 from app.platform import alerts, reminders, webhooks
-from app.tickets import arrivals, pipeline, proactive, promises, surveys
+from app.tickets import arrivals, pipeline, planb, proactive, promises, surveys
 from app.tickets.escalation import sweep_breaches
 from app.tickets.idempotency import purge_expired as purge_expired_keys
 
@@ -82,6 +82,7 @@ def webhook_job() -> str | None:
 
 def arrival_job() -> str | None:
     c = arrivals.sweep()
+    c["holds released"] = planb.expire()
     done = [f"{v} {k}" for k, v in c.items() if v]
     return f"arrival radar: {', '.join(done)}" if done else None
 

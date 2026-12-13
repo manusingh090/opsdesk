@@ -1,4 +1,5 @@
 import { useContext, useState } from "react";
+import PlanBCard from "./PlanBCard";
 import PromisesCard from "./PromisesCard";
 import PlaybookCard from "./PlaybookCard";
 import { SurveyForm, SurveyResult } from "../../components/Survey";
@@ -108,6 +109,7 @@ function TicketBody({ id }: { id: number }) {
               </div>
             )}
             {staff && <PromisesCard t={t} onChanged={ticket.reload} now={now} />}
+            {staff && <PlanBCard t={t} onChanged={ticket.reload} now={now} />}
             {staff && <PlaybookCard t={t} onChanged={ticket.reload} now={now} />}
             <div className="card">
               <div className="card-head">

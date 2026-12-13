@@ -94,6 +94,7 @@ class Booking(Base):
     status: Mapped[str] = mapped_column(String(20), default="confirmed")
     amount: Mapped[float | None] = mapped_column(Float)  # booking value (money at stake)
     currency: Mapped[str | None] = mapped_column(String(3))
+    nights: Mapped[int | None] = mapped_column(Integer)
     # Refund after a cancellation, as the booking system reports it (self-service tracker).
     refund_status: Mapped[str | None] = mapped_column(String(20))  # requested | with_supplier | approved | credited
     refund_amount: Mapped[float | None] = mapped_column(Float)
@@ -835,6 +836,52 @@ class Reconfirmation(Base):
     answered_at: Mapped[datetime | None] = mapped_column(TS)
     confirmation_number: Mapped[str | None] = mapped_column(String(60))
     note: Mapped[str | None] = mapped_column(Text)
+
+
+
+class InventoryHotel(Base):
+    """Mock of TBO's availability: hotels per city with stars, position, rate and rooms left."""
+
+    __tablename__ = "inventory_hotels"
+    __table_args__ = (UniqueConstraint("city", "name", name="inventory_hotels_city_name_uq"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    city: Mapped[str] = mapped_column(String(100), index=True)
+    name: Mapped[str] = mapped_column(String(200))
+    stars: Mapped[int] = mapped_column(Integer)
+    lat: Mapped[float] = mapped_column(Float)
+    lon: Mapped[float] = mapped_column(Float)
+    supplier_name: Mapped[str] = mapped_column(String(200))
+    nightly_rate: Mapped[float] = mapped_column(Float)
+    currency: Mapped[str] = mapped_column(String(3))
+    rooms_left: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class Rebooking(Base):
+    """A Plan B room: held, confirmed (a new booking) or released. Staff only."""
+
+    __tablename__ = "rebookings"
+    __table_args__ = (CheckConstraint("status in ('held','confirmed','released')", name="rebookings_status_ck"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ticket_id: Mapped[int] = mapped_column(ForeignKey("tickets.id", ondelete="CASCADE"), index=True)
+    agency_id: Mapped[int] = mapped_column(ForeignKey("agencies.id"), index=True)
+    original_tboh: Mapped[str] = mapped_column(String(20))
+    inventory_hotel_id: Mapped[int] = mapped_column(ForeignKey("inventory_hotels.id"))
+    hotel_name: Mapped[str] = mapped_column(String(200))
+    stars: Mapped[int] = mapped_column(Integer)
+    distance_km: Mapped[float] = mapped_column(Float)
+    nights: Mapped[int] = mapped_column(Integer)
+    total_in_booking: Mapped[float] = mapped_column(Float)
+    difference: Mapped[float] = mapped_column(Float)
+    currency: Mapped[str] = mapped_column(String(3))
+    liability: Mapped[str] = mapped_column(String(10))  # supplier | agency
+    status: Mapped[str] = mapped_column(String(10), default="held", index=True)
+    hold_expires_at: Mapped[datetime] = mapped_column(TS)
+    held_by_label: Mapped[str] = mapped_column(String(200))
+    new_tboh: Mapped[str | None] = mapped_column(String(20))
+    claim_amount: Mapped[float | None] = mapped_column(Float)  # what TBO claims back from the supplier
+    created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
 
 
 @event.listens_for(Ticket, "before_insert")
