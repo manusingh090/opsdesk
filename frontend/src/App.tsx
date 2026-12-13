@@ -6,6 +6,7 @@ import { Loading } from "./components/ui";
 import AgentsPage from "./pages/AgentsPage";
 import AutomationsPage from "./pages/AutomationsPage";
 import InboxPage from "./pages/InboxPage";
+import TemplatesPage from "./pages/TemplatesPage";
 import ExportPage from "./pages/ExportPage";
 import InsightsPage from "./pages/InsightsPage";
 import LoginPage from "./pages/LoginPage";
@@ -47,6 +48,7 @@ function AppRoutes() {
         <Route path="/pilot" element={<PilotPage />} />
         <Route path="/automations" element={<AutomationsPage />} />
         <Route path="/inbox" element={<InboxPage />} />
+        <Route path="/templates" element={<TemplatesPage />} />
         <Route path="*" element={<Navigate to={HOME[user.role]} replace />} />
       </Route>
     </Routes>

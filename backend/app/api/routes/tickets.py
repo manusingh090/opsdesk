@@ -31,6 +31,7 @@ from app.db.models import (
     User,
 )
 from app.db.session import SYSTEM, session_for, utcnow
+from app.mail import outbox
 from app.platform import automations
 from app.tickets import escalation, idempotency, linkage, pipeline, routing
 from app.tickets.factory import new_ticket
@@ -334,6 +335,8 @@ def add_comment(
         add_event(db, t, "status", "Agency replied; status pending → open", actor_label=p.name, actor_id=p.user_id, public=True)
     elif visibility == "external":
         add_event(db, t, "reply", f"{p.name} replied", actor_label=p.name, actor_id=p.user_id, public=True)
+        if p.is_staff:  # emailed later by the outbox job, if the agency emailed about this ticket
+            outbox.queue_reply(db, t, comment)
     else:
         add_event(db, t, "note", f"Internal note by {p.name}", actor_label=p.name, actor_id=p.user_id)
     db.commit()

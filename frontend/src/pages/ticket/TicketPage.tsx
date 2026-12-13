@@ -4,11 +4,13 @@ import { api, useApi } from "../../api/client";
 import type { TicketDetail } from "../../api/types";
 import { isStaff, useAuth } from "../../app/auth";
 import { useLiveReload, usePollMs } from "../../app/live";
+import { TicketPresence } from "../../app/presence";
 import RoutingBreakdown from "../../components/RoutingBreakdown";
 import { ErrorBox, Loading, fmt, useNow } from "../../components/ui";
 import CaseHeader from "./CaseHeader";
 import LinkedCase from "./LinkedCase";
 import Ownership from "./Ownership";
+import { PresenceLine } from "./Presence";
 import ReadingCard from "./ReadingCard";
 import { CaseHref, type Act } from "./shared";
 import Threads from "./Threads";
@@ -59,55 +61,58 @@ function TicketBody({ id }: { id: number }) {
   if (!t) return null;
 
   return (
-    <div className="page ticket">
-      <CaseHeader t={t} staff={staff} busy={busy} act={act} now={now} />
-      {actionError && <ErrorBox message={actionError} />}
+    <TicketPresence ticketId={id} enabled={staff}>
+      <div className="page ticket">
+        <CaseHeader t={t} staff={staff} busy={busy} act={act} now={now} />
+        <PresenceLine />
+        {actionError && <ErrorBox message={actionError} />}
 
-      <div className="ticket-grid">
-        <section className="col-main">
-          <div className="card">
-            <div className="card-head">
-              <h3>Request</h3>
-              <span className="muted small">
-                {t.requester_name ?? "Raised by ops"} · {fmt(t.created_at)}
-              </span>
-            </div>
-            <p className="pre">{t.description}</p>
-          </div>
-
-          {staff && showRouting && (
+        <div className="ticket-grid">
+          <section className="col-main">
             <div className="card">
               <div className="card-head">
-                <h3>Who should own this, and why</h3>
-                <button className="btn btn-small btn-ghost" onClick={() => setShowRouting(false)}>
-                  Close
-                </button>
+                <h3>Request</h3>
+                <span className="muted small">
+                  {t.requester_name ?? "Raised by ops"} · {fmt(t.created_at)}
+                </span>
               </div>
-              <RoutingBreakdown ticketId={t.id} version={`${t.updated_at}-${t.assignee_id}`} />
+              <p className="pre">{t.description}</p>
             </div>
-          )}
 
-          <Threads t={t} staff={staff} busy={busy} act={act} now={now} />
+            {staff && showRouting && (
+              <div className="card">
+                <div className="card-head">
+                  <h3>Who should own this, and why</h3>
+                  <button className="btn btn-small btn-ghost" onClick={() => setShowRouting(false)}>
+                    Close
+                  </button>
+                </div>
+                <RoutingBreakdown ticketId={t.id} version={`${t.updated_at}-${t.assignee_id}`} />
+              </div>
+            )}
 
-          <Timeline t={t} staff={staff} />
-        </section>
+            <Threads t={t} staff={staff} busy={busy} act={act} now={now} />
 
-        <aside className="col-side">
-          {staff && <ReadingCard t={t} />}
-          <TravelClock t={t} now={now} />
-          {staff && (
-            <Ownership
-              t={t}
-              busy={busy}
-              userId={user!.id}
-              act={act}
-              onExplain={() => setShowRouting(true)}
-              routingPaused={paused.includes("auto_route")}
-            />
-          )}
-          <LinkedCase t={t} staff={staff} busy={busy} act={act} />
-        </aside>
+            <Timeline t={t} staff={staff} />
+          </section>
+
+          <aside className="col-side">
+            {staff && <ReadingCard t={t} />}
+            <TravelClock t={t} now={now} />
+            {staff && (
+              <Ownership
+                t={t}
+                busy={busy}
+                userId={user!.id}
+                act={act}
+                onExplain={() => setShowRouting(true)}
+                routingPaused={paused.includes("auto_route")}
+              />
+            )}
+            <LinkedCase t={t} staff={staff} busy={busy} act={act} />
+          </aside>
+        </div>
       </div>
-    </div>
+    </TicketPresence>
   );
 }

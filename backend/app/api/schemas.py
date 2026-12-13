@@ -200,12 +200,24 @@ class EventOut(BaseModel):
     public: bool
 
 
+class EmailDeliveryOut(BaseModel):
+    """How a staff reply was emailed to the agency (staff only)."""
+
+    status: str  # queued | sending | sent | failed | off
+    to_email: str
+    sent_to: str | None = None  # the test address in redirect mode
+    attempts: int
+    last_error: str = ""
+    sent_at: datetime | None = None
+
+
 class CommentOut(BaseModel):
     id: int
     at: datetime
     author_label: str
     visibility: str
     body: str
+    email: EmailDeliveryOut | None = None
 
 
 class ParticipantOut(BaseModel):

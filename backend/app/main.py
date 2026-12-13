@@ -20,12 +20,13 @@ from app.api.routes import (
     routing,
     side_threads,
     stats,
+    templates,
     tickets,
 )
 from app.config import get_settings
 from app.db.seed import seed_if_empty
 from app.db.setup import setup_database
-from app.platform.live import Listener
+from app.platform.live import Listener, hub
 from app import workers
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -40,12 +41,14 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     await asyncio.to_thread(intent.warm_up)
     listener = Listener()
     listener.start(asyncio.get_running_loop())
+    sweeper = asyncio.create_task(hub.sweep_forever())
     stop = asyncio.Event()
     jobs = workers.start(stop, s)
     try:
         yield
     finally:
         stop.set()
+        sweeper.cancel()
         await asyncio.gather(*jobs)
         await asyncio.to_thread(listener.stop)
 
@@ -72,6 +75,7 @@ app.include_router(live.router)
 app.include_router(pilot.router)
 app.include_router(automations.router)
 app.include_router(inbox.router)
+app.include_router(templates.router)
 
 
 @app.get("/api/health")

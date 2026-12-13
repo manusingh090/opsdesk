@@ -1,7 +1,11 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { newKey } from "../../api/client";
-import type { TicketDetail } from "../../api/types";
+import type { EmailDelivery, TicketDetail } from "../../api/types";
 import { ago } from "../../components/ui";
+import TemplatePicker, { stillMissing } from "../../components/TemplatePicker";
+import { usePresence } from "../../app/presence";
+import { composerKeys, useShortcuts } from "../../app/shortcuts";
+import { TypingWarning } from "./Presence";
 import type { Act } from "./shared";
 import SideThreads from "./SideThreads";
 
@@ -10,6 +14,28 @@ type Tab = "agency" | "supplier" | "internal";
 /** Agency replies, side conversations with suppliers and hotels, and internal notes, one tab each. */
 export default function Threads({ t, staff, busy, act, now }: { t: TicketDetail; staff: boolean; busy: boolean; act: Act; now: number }) {
   const [tab, setTab] = useState<Tab>("agency");
+  const pane = useRef<HTMLDivElement>(null);
+  const [focusAsk, setFocusAsk] = useState(0); // bumped by r and n: put the cursor in the box once the tab shows
+  useEffect(() => {
+    if (!focusAsk) return;
+    const area = pane.current?.querySelector<HTMLTextAreaElement>(".composer textarea");
+    if (area) area.focus();
+    else pane.current?.scrollIntoView({ block: "nearest" }); // closed ticket: no box, just show the tab
+  }, [focusAsk]);
+  const goTo = (next: Tab, focus: boolean) => {
+    setTab(next);
+    if (focus) setFocusAsk((n) => n + 1);
+    else window.requestAnimationFrame(() => pane.current?.scrollIntoView({ block: "nearest" }));
+  };
+  useShortcuts(
+    "Ticket",
+    [
+      { keys: ["r"], label: "Reply to the agency", run: () => goTo("agency", true) },
+      { keys: ["n"], label: "Add an internal note", run: () => goTo("internal", true) },
+      { keys: ["s"], label: "Show supplier and hotel threads", run: () => goTo("supplier", false) },
+    ],
+    staff,
+  );
   const external = t.comments.filter((c) => c.visibility !== "internal");
   const internal = t.comments.filter((c) => c.visibility === "internal");
   const tabs: [Tab, string, number][] = [
@@ -19,7 +45,7 @@ export default function Threads({ t, staff, busy, act, now }: { t: TicketDetail;
   ];
 
   return (
-    <div className="card threads">
+    <div className="card threads" ref={pane}>
       <div className="tabs" role={staff ? "tablist" : undefined}>
         {staff ? (
           tabs.map(([k, label, n]) => (
@@ -44,6 +70,7 @@ export default function Threads({ t, staff, busy, act, now }: { t: TicketDetail;
             busy={busy}
             now={now}
             onSend={(body, key) => act("/comments", { body, visibility: tab === "internal" ? "internal" : "external" }, "POST", key)}
+            templatesFor={staff && tab === "agency" ? t.id : null}
           />
         )}
       </div>
@@ -59,6 +86,7 @@ function Messages({
   busy,
   now,
   onSend,
+  templatesFor,
 }: {
   items: TicketDetail["comments"];
   internal: boolean;
@@ -67,8 +95,13 @@ function Messages({
   busy: boolean;
   now: number;
   onSend: (body: string, key: string) => Promise<boolean>;
+  templatesFor: number | null; // ticket id: offer reply templates (staff, agency tab)
 }) {
   const [body, setBody] = useState("");
+  const { typing } = usePresence();
+  const box = internal ? "internal" : "agency";
+  const [missing, setMissing] = useState<string[]>([]);
+  const toFill = stillMissing(body, missing);
   const [key, setKey] = useState(newKey); // one key per draft: retries and double-clicks post once
   useEffect(() => setKey(newKey()), [body]);
 
@@ -76,6 +109,7 @@ function Messages({
     e.preventDefault();
     if (await onSend(body, key)) {
       setBody("");
+      setMissing([]);
       setKey(newKey());
     }
   };
@@ -92,6 +126,7 @@ function Messages({
                 <span className="muted small push-right">{ago(c.at, now)}</span>
               </div>
               <p className="pre">{c.body}</p>
+              {c.email && <EmailLine e={c.email} />}
             </li>
           ))}
         </ul>
@@ -100,13 +135,34 @@ function Messages({
         <form onSubmit={submit} className="composer">
           <textarea
             value={body}
-            onChange={(e) => setBody(e.target.value)}
-            rows={3}
+            onChange={(e) => {
+              setBody(e.target.value);
+              typing(box);
+            }}
+            onKeyDown={composerKeys}
+            rows={Math.min(12, Math.max(3, body.split("\n").length + 1))}
             placeholder={placeholder}
             className={internal ? "internal" : ""}
             required
           />
+          {toFill.length > 0 && (
+            <p className="small fill-hint">
+              Fill in before sending: {toFill.map((f) => `[${f}]`).join(", ")}
+            </p>
+          )}
+          <TypingWarning box={box} />
           <div className="composer-foot">
+            {templatesFor !== null && (
+              <TemplatePicker
+                ticketId={templatesFor}
+                channel="agency"
+                onInsert={(text, miss) => {
+                  setBody((b) => (b.trim() ? `${b.trimEnd()}\n\n${text}` : text));
+                  typing(box);
+                  setMissing((m) => [...new Set([...m, ...miss])]);
+                }}
+              />
+            )}
             <button className={`btn btn-small ${internal ? "btn-amber" : "btn-primary"}`} disabled={busy || !body.trim()}>
               {internal ? "Save note" : "Send reply"}
             </button>
@@ -114,5 +170,24 @@ function Messages({
         </form>
       )}
     </>
+  );
+}
+
+/** One line under a staff reply: was it emailed to the agency, and if not, why. */
+function EmailLine({ e }: { e: EmailDelivery }) {
+  const redirected = e.sent_to && e.sent_to !== e.to_email;
+  const text = {
+    sent: redirected ? `Emailed to ${e.sent_to} (test redirect for ${e.to_email})` : `Emailed to ${e.to_email}`,
+    queued: e.attempts > 0 ? `Email to ${e.to_email} failed ${e.attempts} of 5 tries, retrying` : `Email to ${e.to_email} waiting to send`,
+    sending: `Sending email to ${e.to_email}`,
+    failed: `Email to ${e.to_email} failed after ${e.attempts} tries`,
+    off: `Not emailed to ${e.to_email}`,
+  }[e.status];
+  const why = e.status === "sent" ? "" : e.last_error;
+  return (
+    <p className={`email-line email-${e.status}`}>
+      {text}
+      {why && <span className="muted">: {why}</span>}
+    </p>
   );
 }

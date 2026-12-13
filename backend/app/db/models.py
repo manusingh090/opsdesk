@@ -387,6 +387,56 @@ class InboundEmail(Base):
     trace: Mapped[list[dict[str, str]]] = mapped_column(JSONB, default=list, server_default="[]")
 
 
+class OutboundEmail(Base):
+    """An email the desk sends: a staff reply emailed to the agency (outbox, sent by workers.py).
+
+    Written in the same transaction as the reply, so a reply is never lost or queued twice;
+    the outbox job sends it later with no transaction open.
+    """
+
+    __tablename__ = "outbound_emails"
+    __table_args__ = (
+        CheckConstraint(
+            "status in ('queued','sending','sent','failed','off')", name="outbound_emails_status_ck"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    agency_id: Mapped[int] = mapped_column(ForeignKey("agencies.id"), index=True)
+    ticket_id: Mapped[int] = mapped_column(ForeignKey("tickets.id", ondelete="CASCADE"), index=True)
+    comment_id: Mapped[int | None] = mapped_column(ForeignKey("comments.id", ondelete="CASCADE"), unique=True)
+    to_email: Mapped[str] = mapped_column(String(200))
+    to_name: Mapped[str] = mapped_column(String(200), default="")
+    sent_to: Mapped[str | None] = mapped_column(String(200))  # differs from to_email in redirect mode
+    subject: Mapped[str] = mapped_column(String(300))
+    body: Mapped[str] = mapped_column(Text)
+    message_id: Mapped[str] = mapped_column(String(300), unique=True)
+    in_reply_to: Mapped[str | None] = mapped_column(String(300))
+    status: Mapped[str] = mapped_column(String(10), default="queued", index=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    next_attempt_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+    claimed_at: Mapped[datetime | None] = mapped_column(TS)
+    last_error: Mapped[str] = mapped_column(String(300), default="")
+    created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+    sent_at: Mapped[datetime | None] = mapped_column(TS)
+
+
+class ReplyTemplate(Base):
+    """A saved reply staff insert and edit before sending; {fields} are filled from the ticket."""
+
+    __tablename__ = "reply_templates"
+    __table_args__ = (CheckConstraint("channel in ('agency','supplier')", name="reply_templates_channel_ck"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(80))
+    body: Mapped[str] = mapped_column(Text)
+    intent: Mapped[str | None] = mapped_column(String(40))  # suggested first on tickets with this intent
+    channel: Mapped[str] = mapped_column(String(10), default="agency")  # agency reply | supplier side thread
+    active: Mapped[bool] = mapped_column(default=True)
+    updated_by_label: Mapped[str] = mapped_column(String(200), default="OpsDesk")
+    updated_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+
+
 class LlmCall(Base):
     """One call to the LLM provider: what it was for, what it cost, and whether its answer was used."""
 

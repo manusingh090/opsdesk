@@ -65,7 +65,7 @@ class ImapPoller:
 
     def poll_once(self) -> PollResult:
         res = PollResult()
-        own = frozenset(a.strip().lower() for a in [self.settings.imap_user, *self.settings.support_addresses] if a.strip())
+        own = frozenset(a.strip().lower() for a in [self.settings.imap_user, self.settings.mail_from, *self.settings.support_addresses] if a.strip())
         client = self._connect()
         try:
             typ, _ = client.select(self.settings.imap_folder)

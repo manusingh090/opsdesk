@@ -3,7 +3,9 @@ import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from
 import { useApi } from "../api/client";
 import { useAuth } from "../app/auth";
 import { useLive, useLiveReload, usePollMs } from "../app/live";
+import { ShortcutProvider, keyLabel, useOpenShortcutHelp, useShortcuts } from "../app/shortcuts";
 import PageErrorBoundary from "./PageErrorBoundary";
+import { initials } from "./ui";
 import { BrandMark, Icon, type IconName } from "./icons";
 import type { Automations, Role } from "../api/types";
 
@@ -37,6 +39,7 @@ const NAV: Record<Role, NavItem[]> = {
     { to: "/export", label: "Data export", icon: "download", section: "admin" },
     { to: "/routing", label: "Routing", icon: "branch", section: "admin" },
     { to: "/automations", label: "Automations", icon: "zap", section: "admin" },
+    { to: "/templates", label: "Templates", icon: "template", section: "admin" },
     { to: "/agents", label: "Team", icon: "users", section: "admin" },
   ],
   lead: [
@@ -50,6 +53,7 @@ const NAV: Record<Role, NavItem[]> = {
     { to: "/export", label: "Data export", icon: "download", section: "admin" },
     { to: "/routing", label: "Routing", icon: "branch", section: "admin" },
     { to: "/automations", label: "Automations", icon: "zap", section: "admin" },
+    { to: "/templates", label: "Templates", icon: "template", section: "admin" },
     { to: "/agents", label: "Team", icon: "users", section: "admin" },
   ],
 };
@@ -86,34 +90,19 @@ function pageTitle(path: string, role: Role, agency: string | null): string {
     "/pilot": "Pilot gate",
     "/routing": "Routing",
     "/automations": "Automations",
+    "/templates": "Reply templates",
     "/agents": "Team",
   };
   return fixed[path] ?? "OpsDesk";
 }
 
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .map((w) => w[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
 
 /** Opens a case by its number. Cmd+K (Ctrl+K) puts the cursor here from anywhere. */
 function JumpToCase() {
   const navigate = useNavigate();
   const ref = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState("");
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        ref.current?.focus();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  useShortcuts("Anywhere", [{ keys: ["mod+k"], label: "Jump to a case by number", run: () => ref.current?.focus() }]);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const id = value.trim().replace(/^#/, "");
@@ -129,11 +118,12 @@ function JumpToCase() {
         ref={ref}
         value={value}
         onChange={(e) => setValue(e.target.value)}
+        onKeyDown={(e) => e.key === "Escape" && e.currentTarget.blur()}
         placeholder="Jump to case #"
         inputMode="numeric"
         aria-label="Jump to case by ticket number"
       />
-      <kbd>⌘K</kbd>
+      <kbd>{keyLabel("mod+k")}</kbd>
     </form>
   );
 }
@@ -146,6 +136,8 @@ function TopSearch({ home }: { home: string }) {
   const onQueue = location.pathname.startsWith("/queue/");
   const urlQ = onQueue ? params.get("q") ?? "" : "";
   const [value, setValue] = useState(urlQ);
+  const ref = useRef<HTMLInputElement>(null);
+  useShortcuts("Anywhere", [{ keys: ["/"], label: "Search tickets", run: () => ref.current?.focus() }]);
   useEffect(() => setValue(urlQ), [urlQ]);
 
   useEffect(() => {
@@ -171,13 +163,29 @@ function TopSearch({ home }: { home: string }) {
       }}
     >
       <Icon name="search" size={14} />
-      <input value={value} onChange={(e) => setValue(e.target.value)} placeholder="Search title or TBOH" aria-label="Search tickets" />
+      <input
+        ref={ref}
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        onKeyDown={(e) => e.key === "Escape" && e.currentTarget.blur()}
+        placeholder="Search title or TBOH"
+        aria-label="Search tickets"
+      />
     </form>
   );
 }
 
 export default function Layout({ home }: { home: string }) {
+  return (
+    <ShortcutProvider>
+      <AppShell home={home} />
+    </ShortcutProvider>
+  );
+}
+
+function AppShell({ home }: { home: string }) {
   const { user, logout } = useAuth();
+  const openHelp = useOpenShortcutHelp();
   const location = useLocation();
   const stats = useApi<Record<string, number>>("/stats", usePollMs());
   const { connected } = useLive();
@@ -267,6 +275,9 @@ export default function Layout({ home }: { home: string }) {
               <span className="live-dot" aria-hidden /> {connected ? "Live" : "Reconnecting…"}
             </span>
             <TopSearch home={home} />
+            <button type="button" className="btn btn-ghost btn-small shortcut-hint" onClick={openHelp} title="Keyboard shortcuts" aria-label="Keyboard shortcuts">
+              <kbd>?</kbd>
+            </button>
             <Link to="/new" className="btn btn-primary btn-small">
               <Icon name="plus" size={14} /> New ticket
             </Link>

@@ -46,6 +46,20 @@ class Settings(BaseSettings):
     imap_own_addresses: str = ""
     cors_origins: str = "http://localhost:5173,http://localhost:8080"
 
+    # Outbound email: staff replies on email tickets are emailed to the agency.
+    # off = nothing is sent (replies are marked "not emailed"); redirect = every email goes to
+    # mail_redirect_to instead of the real recipient (for testing); live = real recipients.
+    mail_send_mode: Literal["off", "redirect", "live"] = "off"
+    mail_redirect_to: str = ""
+    smtp_host: str = ""
+    smtp_port: int = 465
+    smtp_ssl: bool = True  # False: plain connection upgraded with STARTTLS (never unencrypted)
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""  # defaults to smtp_user
+    smtp_from_name: str = "TBO Ops Desk"
+    outbox_poll_seconds: int = Field(10, ge=2)
+
     # LLM features (OpenRouter, OpenAI-compatible API). Empty key or model = off; the
     # classifier and rules then work exactly as before.
     llm_api_key: str = ""
@@ -69,6 +83,21 @@ class Settings(BaseSettings):
     @property
     def imap_enabled(self) -> bool:
         return bool(self.imap_host and self.imap_user and self.imap_password)
+
+    @property
+    def mail_from(self) -> str:
+        return (self.smtp_from or self.smtp_user).strip()
+
+    @property
+    def mail_send_problem(self) -> str | None:
+        """Why emails can't be sent right now, or None when sending is set up."""
+        if self.mail_send_mode == "off":
+            return "email sending is off"
+        if not (self.smtp_host and self.smtp_user and self.smtp_password and self.mail_from):
+            return "SMTP is not set up"
+        if self.mail_send_mode == "redirect" and "@" not in self.mail_redirect_to:
+            return "redirect mode needs OPSDESK_MAIL_REDIRECT_TO"
+        return None
 
     @property
     def llm_enabled(self) -> bool:

@@ -509,6 +509,43 @@ the database.
 - Warn when a recipient's domain is not a known supplier, hotel or TBO domain,
   or require a lead's approval.
 
+### Reply templates
+
+**What it does.** Saved replies an agent inserts into the agency reply box or a
+supplier side thread, with the ticket's details already filled in. The agent
+edits and sends as usual; nothing is sent on its own.
+
+**How it works.** `backend/app/tickets/templates.py` and
+`api/routes/templates.py`:
+
+- **Table `reply_templates`:** name, body, optional intent, channel (`agency`
+  or `supplier`) and active. Staff only (row-level security). Starter
+  templates are added by `seed_if_empty` whenever the table is empty, so an
+  older database gets them too.
+- **Filling** happens on the server (`GET /api/tickets/{id}/templates`), in one
+  pass, so a value that itself contains `{agent}` is never filled again. Known
+  fields: agency, ticket, tboh, hotel, supplier, check_in, lcd, agent and
+  requester. Dates use the hotel's time zone when it is valid, else UTC.
+  Display labels lose their trailing note ("Aisha Khan (Agent 07)" becomes
+  "Aisha Khan"). A known field the ticket has no value for becomes
+  `[field]`; the reply box lists those as "Fill in before sending". An unknown
+  `{word}` is left as typed.
+- **Order:** templates whose intent matches the ticket are marked
+  "Suggested" and listed first, then the rest by name. It is a plain match;
+  the AI does not choose.
+- **Managing:** every staff member can list templates; only ops leads and EMs
+  can create, edit, retire or restore them (`POST` and `PATCH
+  /api/templates`). Retired templates are not offered.
+
+**Weak spots.**
+
+- **No history** (read). An edit overwrites the text; only who changed it last
+  and when are kept.
+- **Plain match on intent** (read). A ticket with no intent, or the wrong one,
+  gets no suggestion or a poor one.
+- **The `[field]` hint is advisory** (read). An agent can still send a reply
+  with `[hotel]` left in it.
+
 ---
 
 ## 10. Email intake
@@ -619,6 +656,51 @@ The provider webhook checks a shared secret with a constant-time comparison.
   matching.
 - Put an unguessable token in the reply address instead of relying on the
   ticket number in the subject.
+
+### Email replies to the agency (outbox)
+
+**What it does.** When staff post an external reply on a ticket the agency
+emailed about, the reply is emailed to them, and their answer threads back onto
+the same ticket.
+
+**How it works.** `backend/app/mail/outbox.py`:
+
+- **Queue.** The comment route calls `queue_reply`, which adds an
+  `outbound_emails` row in the same transaction as the reply. It goes to the
+  address that last emailed in on that ticket. Portal-only tickets, internal
+  notes and agency replies are never emailed, and the desk never emails its own
+  addresses.
+- **Threading.** The subject is `Re: [OpsDesk #id] <title>` (line breaks removed,
+  so a title cannot add headers), and `In-Reply-To` and `References` point at the
+  agency's last email. Intake threads an answer by the ticket number, by an
+  earlier inbound email, or by the Message-ID of an email the desk sent.
+- **Send.** The outbox job (`workers.py`, every `OPSDESK_OUTBOX_POLL_SECONDS`)
+  claims due rows with `FOR UPDATE SKIP LOCKED` in a short transaction, sends
+  them over one SMTP connection (SSL or STARTTLS, never plain) with no
+  transaction open, then records each result. A failure waits 1, 5, 15 and then
+  60 minutes before the next try; after 5 tries the email is marked failed.
+  Sends and final failures go on the ticket's internal timeline.
+- **Modes** (`OPSDESK_MAIL_SEND_MODE`): `off` (the default; replies are marked
+  "not emailed"), `redirect` (every email goes to `OPSDESK_MAIL_REDIRECT_TO`,
+  with the real recipient named in the body and an `X-OpsDesk-Original-To`
+  header) and `live`. Switching to off marks waiting emails "not emailed", so
+  they never go out by surprise later. With SMTP settings missing, emails wait
+  and say why.
+- **What staff see.** A line under each emailed reply: sent (and to whom),
+  waiting, retrying with the last error, failed, or not emailed. Only staff can
+  read `outbound_emails` (row-level security); agencies see the reply itself.
+- **No loops.** The IMAP poller skips mail from the SMTP from-address as well
+  as the support addresses, so a redirect to the support mailbox is not read
+  back in as a new ticket.
+
+**Weak spots.**
+
+- **At least once, not exactly once** (read). If the process dies after the
+  SMTP server accepted an email but before the result is saved, the row is
+  claimed again after 15 minutes and sent a second time.
+- **One recipient, plain text** (read). No CC, no HTML, no attachments.
+- **No bounce handling** (read). A bounce that arrives later is skipped by the
+  poller as an auto-reply; the email still shows as sent.
 
 ---
 
@@ -754,6 +836,44 @@ rolled-back change never announces itself.
   ticket, or batch them per second.
 - Send a "resync" to everyone after the listener reconnects.
 
+### Who else is on this ticket (presence)
+
+**What it does.** On a ticket, staff see a line such as "Also here: Aisha Khan
+is typing an internal note". If someone else is typing in the same kind of box
+as you (agency reply, internal note or supplier message), a short warning shows
+above your send button. Agencies never see it.
+
+**How it works.** The ticket page (`frontend/src/app/presence.tsx`) sends small
+messages up the existing socket: `viewing` when it opens and every 20 seconds,
+`typing` with the box at most every 3 seconds while keys are pressed, and
+`left` when it closes. The server (`presence_message` in
+`backend/app/platform/live.py`) ignores anything from agency users and bad
+input, takes the user id and name from the session, and allows at most 10
+messages per 5 seconds per socket. A socket views one ticket at a time, so
+opening another ticket leaves the first one.
+
+Each message goes out as a `NOTIFY` on `opsdesk_presence`, so every API process
+hears it. Each process keeps a list per ticket in memory. Viewing expires after
+45 seconds without a heartbeat and typing after 6 seconds; a closed socket is
+removed at once. When a ticket's list changes, the process sends
+`{"type":"presence","ticket_id":…,"people":[…]}` to its own staff sockets on
+that ticket. Several tabs of one person count once. Nothing is stored.
+
+**Weak spots.**
+
+- **It is advisory, not a lock** (read). Two people can still both send a reply.
+  The warning only makes it less likely.
+- **Messages can be lost** (read). If the listener is reconnecting, presence
+  messages in that gap are gone. Heartbeats repair the list within 20 seconds;
+  typing during the gap is not shown.
+- **"Supplier message" covers every side thread** (read). Typing in one supplier
+  thread shows the warning in all of that ticket's supplier threads.
+- **The ticket id is not checked against the database** (read). Staff can see
+  every ticket, so a made-up id only creates a list nobody else looks at.
+- **A missed list after a "resync"** (read). If a browser falls 500 events
+  behind, its queue is cleared and the current list is only sent again when it
+  next changes.
+
 ---
 
 ## 14. Safety features: duplicate protection and kill switches
@@ -822,6 +942,40 @@ the background reading runs it shows a turning ring and updates by itself.
   including "classification paused" and "empty data" states.
 - Add `Content-Security-Policy`, `X-Frame-Options` and `Referrer-Policy` in
   nginx, and cache `index.html` with `no-cache`.
+
+### Keyboard shortcuts
+
+**What it does.** `?` opens a list of the keys that work on the current page.
+Anywhere: Cmd+K (Ctrl+K) jumps to a case and `/` puts the cursor in search. In a
+queue, `j` and `k` move to the next and previous ticket (the right-hand pane
+follows) and `o` or Enter opens it on its own page. On a ticket, staff press
+`r` to reply to the agency, `n` for an internal note, `s` for supplier threads
+and `e` to open the escalate form. Cmd+Enter (Ctrl+Enter) sends from a reply,
+note or escalate box, and Esc leaves the box.
+
+**How it works.** `frontend/src/app/shortcuts.tsx`. Each component registers its
+keys with a label through `useShortcuts`, and one window listener runs them.
+The `?` list is built from what is registered, so it shows only keys that work
+right now. Plain keys are skipped while the cursor is in a field, while Cmd,
+Ctrl or Alt is held, or while a dialog is open, and Enter on a link or button
+keeps its normal meaning. A handled key is not passed on, so `e` doesn't also
+type an "e" into the reason box it opens. `j`/`k` replace the URL instead of
+adding history, so Back still leaves the queue.
+
+Two choices were made on purpose: there is no key for "assign to me", because a
+stray keypress would change who owns a ticket, and `e` only opens the form.
+
+**Weak spots.**
+
+- **No automated tests** (checked). Every key was checked by hand in a browser;
+  nothing stops a later change from breaking one. Vitest would fix this but is a
+  new dependency.
+- **Switching tabs drops an unsent draft** (read; was already so). Pressing `n`
+  while a reply is half written loses the reply, because each tab's box starts
+  empty.
+- **Keyboard layouts** (read). Keys are matched by the character they produce,
+  so `/` and `?` follow the user's layout; on some layouts they need AltGr and
+  then don't fire.
 
 ---
 

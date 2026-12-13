@@ -112,3 +112,11 @@ export function ago(ts: string, now: number): string {
   const s = (now - Date.parse(ts)) / 1000;
   return s < 60 ? "just now" : `${duration(s)} ago`;
 }
+
+export const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .map((w) => w[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();

@@ -276,7 +276,28 @@ table.queue { width: 100%; border-collapse: separate; border-spacing: 0; backgro
 .empty-thread { padding: 10px 0 14px; }
 .composer { border-top: 1px solid var(--line); margin: 6px -16px -16px; padding: 12px 16px; background: #f8fafccc; display: flex; flex-direction: column; gap: 8px; }
 .composer textarea { font-size: 13px; resize: vertical; }
-.composer-foot { display: flex; justify-content: flex-end; }
+.composer-foot { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+.composer-foot .tpl { margin-right: auto; }
+.fill-hint { margin: 6px 0 0; color: #92400e; }
+.typing-warning { margin: 6px 0 0; color: var(--blue); }
+.presence { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: -4px 0 12px; font-size: 13px; }
+.presence-label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; font-weight: 600; }
+.presence-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 3px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); }
+.presence-chip.typing { border-color: var(--teal-line); background: var(--teal-soft); }
+.avatar.avatar-sm { width: 22px; height: 22px; font-size: 10px; }
+.composer-foot, .row:has(> .tpl.open) { flex-wrap: wrap; }
+.tpl { display: inline-block; }
+/* Opens in the page flow (not floating): the ticket's cards clip anything that overflows them. */
+.tpl.open { flex-basis: 100%; }
+.tpl-pop { margin-top: 6px; max-height: 300px; overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 4px 14px rgba(15, 23, 42, .08); padding: 8px; }
+.tpl-pop input { width: 100%; box-sizing: border-box; margin-bottom: 6px; }
+.tpl-pop ul { list-style: none; margin: 0; padding: 0; }
+.tpl-pop li button { display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: 8px; padding: 7px 8px; cursor: pointer; color: inherit; font: inherit; }
+.tpl-pop li button:hover, .tpl-pop li button:focus-visible { background: var(--line-2); }
+.tpl-name { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; }
+.tpl-badge { font-size: 11px; font-weight: 600; color: var(--teal-2); background: var(--teal-soft); border: 1px solid var(--teal-line); border-radius: 999px; padding: 0 7px; }
+.tpl-preview { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+.tpl-error { color: var(--red); }
 .side-threads > .card-head { margin-bottom: 4px; }
 .facts { display: grid; grid-template-columns: 82px 1fr; gap: 6px 10px; margin: 12px 0 0; font-size: 13px; }
 .facts dt { color: var(--muted); }
@@ -291,6 +312,10 @@ table.queue { width: 100%; border-collapse: separate; border-spacing: 0; backgro
 .comment.internal { background: var(--amber-soft); border-color: #fcd9a0; }
 .comment-head { display: flex; gap: 8px; align-items: center; margin-bottom: 4px; }
 .comment p { margin: 0; }
+.comment .email-line { margin-top: 6px; font-size: 12px; color: var(--muted); }
+.email-line.email-sent { color: var(--green); }
+.email-line.email-failed { color: var(--red); }
+.email-line.email-queued, .email-line.email-sending { color: var(--ink-2); }
 .timeline { list-style: none; margin: 0; padding: 0; }
 .tl { display: grid; grid-template-columns: 14px 1fr; gap: 10px; padding: 6px 0; position: relative; }
 .tl:not(:last-child)::before { content: ""; position: absolute; left: 4px; top: 18px; bottom: -6px; width: 2px; background: var(--line); }
@@ -512,3 +537,25 @@ details.more > summary { cursor: pointer; }
 .inbox-body { font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; max-height: 240px; overflow: auto; }
 .row-toggle { border: 0; background: none; padding: 0; margin-top: 6px; color: var(--blue); font-size: 13px; cursor: pointer; }
 .row-toggle:hover { text-decoration: underline; }
+
+/* Reply templates page */
+.tpl-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.tpl-list > li { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.tpl-list > li.tpl-retired { opacity: .6; }
+.tpl-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tpl-row .row-actions { display: flex; gap: 4px; }
+.tpl-body { margin: 6px 0 4px; color: var(--ink-2); }
+.tpl-editor .grow { flex: 1 1 220px; }
+
+/* Keyboard shortcuts dialog */
+.modal-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, .35); display: grid; place-items: center; z-index: 50; padding: 16px; }
+.modal { background: var(--card); border-radius: var(--radius); box-shadow: 0 12px 40px rgba(15, 23, 42, .2); width: min(440px, 100%); max-height: calc(100vh - 32px); overflow: auto; padding: 18px 20px; }
+.modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.modal-head h2 { font-size: 16px; margin: 0; }
+.shortcut-help h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 14px 0 6px; }
+.shortcut-help dl { margin: 0; }
+.shortcut-row { display: flex; align-items: center; gap: 12px; padding: 5px 0; border-bottom: 1px solid var(--line-2); }
+.shortcut-row dt { flex: none; min-width: 120px; }
+.shortcut-row dd { margin: 0; }
+.shortcut-help kbd { font-size: 11px; color: var(--ink-2); }
+.shortcut-hint { padding: 4px 6px; }
