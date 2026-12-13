@@ -930,3 +930,37 @@ def test_webhooks_are_signed_and_delivered():
         assert all(r["body"].get("ticket", {}).get("id") != t["id"] for r in others)  # RLS
     finally:
         lot.delete(f"/api/partner/webhooks/{hook['id']}")
+
+
+def test_supplier_portal_magic_link_confirms_the_booking():
+    lead, sky = client("lead@opsdesk.demo"), client("ops@skyline.demo")
+    t = next(i for i in lead.get("/api/tickets", params={"view": "all", "tboh": "4472610"}).json()["items"])
+    d = lead.get(f"/api/tickets/{t['id']}").json()
+    th = d["side_threads"][0]
+    supplier = next(p for p in th["participants"] if p["kind"] == "supplier")
+    base = f"/api/tickets/{t['id']}/threads/{th['id']}/participants/{supplier['id']}/link"
+    assert sky.post(base).status_code == 403  # staff only
+    path = lead.post(base).json()["path"]
+    url = f"{API}/api/public/supplier/{path.removeprefix('/s/')}"
+    try:
+        seen = httpx.get(url).json()  # no sign-in
+        assert seen["you"]["name"] == supplier["name"] and seen["booking"]["tboh"] == "4472610"
+        assert "Skyline" not in str(seen)  # the supplier never learns the agency
+        assert httpx.post(url, json={"action": "confirmed", "body": ""}).status_code == 422  # number required
+        done = httpx.post(url, json={"action": "confirmed", "confirmation_number": "HCN-88231"}).json()
+        assert done["messages"][-1]["mine"] and "HCN-88231" in done["messages"][-1]["body"]
+
+        staff = lead.get(f"/api/tickets/{t['id']}").json()
+        msg = staff["side_threads"][0]["messages"][-1]
+        assert msg["via"] == "portal" and msg["direction"] == "inbound"
+        assert staff["side_threads"][0]["participants"][0]["portal_seen_at"]
+        agency = sky.get(f"/api/tickets/{t['id']}").json()
+        assert any(e["kind"] == "booking_confirmed" for e in agency["timeline"])  # the agency hears it
+        assert not any(e["kind"] == "side_reply" for e in agency["timeline"])  # but not the supplier thread
+        feed = {b["tboh"]: b for b in lead.get("/api/booking-feed").json()}
+        assert feed["4472610"]["status"] == "confirmed"
+
+        lead.post(f"{base}/revoke")
+        assert httpx.get(url).status_code == 404  # withdrawn
+    finally:
+        lead.post("/api/booking-feed/4472610", json={"status": "on request"})

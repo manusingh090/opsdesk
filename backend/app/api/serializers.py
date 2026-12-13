@@ -103,11 +103,14 @@ def thread_out(th) -> ThreadOut:  # noqa: ANN001
         status=th.status,
         created_at=th.created_at,
         updated_at=th.updated_at,
-        participants=[ParticipantOut(id=p.id, name=p.name, email=p.email, kind=p.kind) for p in th.participants],
+        participants=[
+            ParticipantOut(id=p.id, name=p.name, email=p.email, kind=p.kind, portal_link_at=p.portal_link_at, portal_seen_at=p.portal_seen_at)
+            for p in th.participants
+        ],
         messages=[
             ThreadMessageOut(
                 id=m.id, at=m.at, direction=m.direction, author_label=m.author_label,
-                from_email=m.from_email, recipients=list(m.recipients or []), body=m.body,
+                from_email=m.from_email, recipients=list(m.recipients or []), body=m.body, via=m.via,
             )
             for m in th.messages
         ],

@@ -244,6 +244,8 @@ class ParticipantOut(BaseModel):
     name: str
     email: str
     kind: str
+    portal_link_at: datetime | None = None  # a reply link was given out
+    portal_seen_at: datetime | None = None  # they opened it
 
 
 class ThreadMessageOut(BaseModel):
@@ -254,6 +256,7 @@ class ThreadMessageOut(BaseModel):
     from_email: str | None
     recipients: list[dict[str, str]]
     body: str
+    via: str | None = None
 
 
 class ThreadOut(BaseModel):

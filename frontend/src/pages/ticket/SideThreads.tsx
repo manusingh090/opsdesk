@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { newKey, useApi } from "../../api/client";
+import { api, newKey, useApi } from "../../api/client";
 import type { ContactSuggestion, Recipient, RecipientKind, SideThread, TicketDetail } from "../../api/types";
 import { ago } from "../../components/ui";
 import { usePresence } from "../../app/presence";
@@ -15,6 +15,64 @@ const KIND_LABEL: Record<RecipientKind, string> = {
   internal: "TBO",
 };
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+/** Magic links: a supplier or hotel answers this conversation in a browser, no account needed. */
+function ReplyLinks({ ticketId, th, now }: { ticketId: number; th: SideThread; now: number }) {
+  const [links, setLinks] = useState<Record<number, string>>({});
+  const [error, setError] = useState<string | null>(null);
+  const portalPeople = th.participants.filter((p) => p.kind === "supplier" || p.kind === "hotel");
+  if (portalPeople.length === 0) return null;
+  const base = (pid: number) => `/tickets/${ticketId}/threads/${th.id}/participants/${pid}/link`;
+  const make = async (pid: number) => {
+    setError(null);
+    try {
+      const r = await api<{ path: string }>(base(pid), { method: "POST" });
+      const url = `${window.location.origin}${r.path}`;
+      setLinks((l) => ({ ...l, [pid]: url }));
+      await navigator.clipboard?.writeText(url).catch(() => undefined);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+  const withdraw = async (pid: number) => {
+    if (!window.confirm("Withdraw every reply link given to this person?")) return;
+    await api(`${base(pid)}/revoke`, { method: "POST" }).catch((e) => setError(String(e)));
+    setLinks((l) => {
+      const next = { ...l };
+      delete next[pid];
+      return next;
+    });
+  };
+  return (
+    <div className="reply-links">
+      <span className="why-label">Reply links · they answer in a browser, no account, and it lands here</span>
+      {portalPeople.map((p) => (
+        <div key={p.id} className="reply-link-row small">
+          <strong>{p.name}</strong>
+          <span className="muted">
+            {p.portal_seen_at ? `opened ${ago(p.portal_seen_at, now)}` : p.portal_link_at ? `link given ${ago(p.portal_link_at, now)}, not opened yet` : "no link yet"}
+          </span>
+          {links[p.id] ? (
+            <a className="mono" href={links[p.id]} target="_blank" rel="noreferrer" title="Copied to the clipboard">
+              {links[p.id].replace(/^https?:\/\//, "").slice(0, 36)}…
+            </a>
+          ) : null}
+          <span className="push-right row" style={{ marginTop: 0 }}>
+            <button type="button" className="btn btn-small" onClick={() => make(p.id)}>
+              {links[p.id] ? "Copied" : "Copy reply link"}
+            </button>
+            {(p.portal_link_at || links[p.id]) && (
+              <button type="button" className="btn btn-ghost btn-small" onClick={() => withdraw(p.id)}>
+                Withdraw
+              </button>
+            )}
+          </span>
+        </div>
+      ))}
+      {error && <div className="form-error">{error}</div>}
+    </div>
+  );
+}
 
 function RecipientChip({ r, onRemove }: { r: Recipient; onRemove?: () => void }) {
   return (
@@ -229,11 +287,14 @@ function Thread({ ticketId, th, busy, act, now }: { ticketId: number; th: SideTh
         )}
       </div>
 
+      {open && <ReplyLinks ticketId={ticketId} th={th} now={now} />}
+
       <ul className="thread-messages">
         {th.messages.map((m) => (
           <li key={m.id} className={`tmsg tmsg-${m.direction}`}>
             <div className="comment-head">
               <strong>{m.direction === "inbound" ? `Reply from ${m.author_label}` : m.author_label}</strong>
+              {m.via === "portal" && <span className="chip chip-portal">via supplier portal</span>}
               <span className="muted small">{ago(m.at, now)}</span>
             </div>
             <p className="pre">{m.body}</p>

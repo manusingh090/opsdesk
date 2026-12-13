@@ -858,3 +858,14 @@ a.chip-incident:hover { text-decoration: none; filter: brightness(0.98); }
 .dot-failed { background: var(--red); }
 .receipts { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
 pre.code { background: #0f172a; color: #e2e8f0; padding: 12px 14px; border-radius: 8px; font-size: 12px; overflow-x: auto; margin: 0; }
+
+/* ---------- supplier portal ---------- */
+.reply-links { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 8px; padding: 8px 10px; background: #fbfcfd; border: 1px dashed var(--line); border-radius: 8px; }
+.reply-link-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.chip-portal { margin-left: 6px; background: var(--green-soft); color: #065f46; border-color: #a7f3d0; font-size: 11px; }
+.supplier-portal { max-width: 640px; }
+.portal-messages { list-style: none; padding: 0; margin: 12px 0; display: flex; flex-direction: column; gap: 8px; }
+.portal-messages li { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.portal-messages li.mine { background: var(--green-soft); border-color: #a7f3d0; }
+.portal-messages .pre { margin: 4px 0 0; }
+.portal-actions { flex-wrap: wrap; }

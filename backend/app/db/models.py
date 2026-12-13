@@ -263,6 +263,10 @@ class SideThreadParticipant(Base):
     kind: Mapped[str] = mapped_column(String(12))  # supplier | hotel | agency | internal
     name: Mapped[str] = mapped_column(String(200))
     email: Mapped[str] = mapped_column(String(200))
+    # Supplier portal (magic link): bumping the version withdraws every link given out so far.
+    portal_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    portal_link_at: Mapped[datetime | None] = mapped_column(TS)
+    portal_seen_at: Mapped[datetime | None] = mapped_column(TS)
 
 
 class SideThreadMessage(Base):
@@ -280,6 +284,7 @@ class SideThreadMessage(Base):
     recipients: Mapped[list[dict[str, str]]] = mapped_column(JSONB, default=list, server_default="[]")
     body: Mapped[str] = mapped_column(Text)
     at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+    via: Mapped[str | None] = mapped_column(String(10))  # "portal" when the recipient answered by magic link
 
 
 class Contact(Base):
@@ -487,7 +492,7 @@ class LlmCall(Base):
     latency_ms: Mapped[int] = mapped_column(Integer, default=0)
 
 
-ALERT_KINDS = ("assigned", "agency_reply", "sla_at_risk", "sla_breached", "escalated", "mention", "reminder")
+ALERT_KINDS = ("assigned", "agency_reply", "sla_at_risk", "sla_breached", "escalated", "mention", "reminder", "supplier_reply")
 
 
 class Notification(Base):
@@ -500,7 +505,7 @@ class Notification(Base):
     __tablename__ = "notifications"
     __table_args__ = (
         CheckConstraint(
-            "kind in ('assigned','agency_reply','sla_at_risk','sla_breached','escalated','mention','reminder')",
+            "kind in ('assigned','agency_reply','sla_at_risk','sla_breached','escalated','mention','reminder','supplier_reply')",
             name="notifications_kind_ck",
         ),
         UniqueConstraint("user_id", "dedupe_key", name="notifications_user_dedupe_uq"),

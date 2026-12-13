@@ -11,6 +11,7 @@ import AccountsPage from "./pages/AccountsPage";
 import DeveloperPage from "./pages/DeveloperPage";
 import DisruptionsPage from "./pages/DisruptionsPage";
 import PublicTrackPage from "./pages/PublicTrackPage";
+import SupplierPortalPage from "./pages/SupplierPortalPage";
 import TrackPage from "./pages/TrackPage";
 import SuppliersPage from "./pages/SuppliersPage";
 import BookingFeedPage from "./pages/BookingFeedPage";
@@ -37,11 +38,12 @@ const HOME: Record<Role, string> = {
 function AppRoutes() {
   const { user, ready } = useAuth();
   const location = useLocation();
-  if (location.pathname.startsWith("/t/")) {
-    // A traveller's shared status link: no sign-in, whoever opens it.
+  if (location.pathname.startsWith("/t/") || location.pathname.startsWith("/s/")) {
+    // Magic links: a traveller's status page, or a supplier answering TBO. No sign-in.
     return (
       <Routes>
         <Route path="/t/:token" element={<PublicTrackPage />} />
+        <Route path="/s/:token" element={<SupplierPortalPage />} />
       </Routes>
     );
   }

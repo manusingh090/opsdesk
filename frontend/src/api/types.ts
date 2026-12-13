@@ -143,7 +143,7 @@ export interface SideThread {
   status: "open" | "closed";
   created_at: string;
   updated_at: string;
-  participants: (Recipient & { id: number })[];
+  participants: (Recipient & { id: number; portal_link_at?: string | null; portal_seen_at?: string | null })[];
   messages: {
     id: number;
     at: string;
@@ -152,6 +152,7 @@ export interface SideThread {
     from_email: string | null;
     recipients: Recipient[];
     body: string;
+    via?: string | null; // "portal": answered through the supplier's magic link
   }[];
 }
 
@@ -409,7 +410,7 @@ export interface Triage {
   classifier_confidence: number | null;
 }
 
-export type AlertKind = "assigned" | "agency_reply" | "sla_at_risk" | "sla_breached" | "escalated" | "mention" | "reminder";
+export type AlertKind = "assigned" | "agency_reply" | "sla_at_risk" | "sla_breached" | "escalated" | "mention" | "reminder" | "supplier_reply";
 
 export interface AlertItem {
   id: number;

@@ -62,6 +62,12 @@ Reseed (or set Priya back to available) before running Journey A again.
 4. Type a follow-up and click **Send to 2 recipients**. It shows **Delivered to BlueWave Beds, Reservations, Corniche Pearl Hotel, Front office**: no delivery error, no broken thread.
 5. Optional: **New side conversation** shows suggested recipients from the booking (supplier, hotel, regional TBO desk, agency), and any address can be added. **Log a reply received** records the supplier's answer against the thread.
 
+### Journey C extra: the supplier answers by magic link, about 30 seconds
+
+1. On the Journey C ticket's **Supplier and hotel** tab, click **Copy reply link** for BlueWave Beds. Open it in a private window: there is no sign-in, and only this conversation shows, without the agency's name.
+2. Choose **Confirm the booking**, enter `HCN-88231` and send.
+3. Back on the ticket, the reply shows *via supplier portal* and the owner gets a *Supplier answered* alert. Booking 4472610 is now confirmed, and Skyline's view says so. **Withdraw** kills the link.
+
 ## Journey D: travel clock and escalation (Problem 4), about 90 seconds
 
 **Say:** "A Globetrek guest lands in three hours and the hotel says it has no booking."
