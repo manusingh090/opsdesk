@@ -196,7 +196,7 @@ function Webhooks() {
           <div className="hook-head">
             <span className="mono small">{h.test_receiver ? "Test receiver (built in)" : h.url}</span>
             <span className="muted small">{h.events.includes("*") ? "all events" : h.events.join(", ")}</span>
-            <span className="push-right row" style={{ marginTop: 0 }}>
+            <span className="push-right row flush">
               <button className="btn btn-small" onClick={() => test(h)}>
                 Send test
               </button>

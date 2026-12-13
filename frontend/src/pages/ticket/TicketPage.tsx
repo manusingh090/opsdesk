@@ -108,9 +108,6 @@ function TicketBody({ id }: { id: number }) {
                 <SurveyResult s={t.survey} who={staff ? "Agency's rating:" : "Your rating:"} />
               </div>
             )}
-            {staff && <PromisesCard t={t} onChanged={ticket.reload} now={now} />}
-            {staff && <PlanBCard t={t} onChanged={ticket.reload} now={now} />}
-            {staff && <PlaybookCard t={t} onChanged={ticket.reload} now={now} />}
             <div className="card">
               <div className="card-head">
                 <h3>Request</h3>
@@ -129,6 +126,10 @@ function TicketBody({ id }: { id: number }) {
                 </p>
               )}
             </div>
+
+            {staff && <PromisesCard t={t} onChanged={ticket.reload} now={now} />}
+            {staff && <PlaybookCard t={t} onChanged={ticket.reload} now={now} />}
+            {staff && <PlanBCard t={t} onChanged={ticket.reload} now={now} />}
 
             {staff && showRouting && (
               <div className="card">

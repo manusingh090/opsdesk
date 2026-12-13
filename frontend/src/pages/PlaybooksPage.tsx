@@ -104,7 +104,7 @@ function Editor({ pb, onSaved, onCancel }: { pb: Pb; onSaved: () => void; onCanc
         <input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} />
       </label>
       {steps.map((s, i) => (
-        <div key={s.id ?? `new-${i}`} className="row step-edit" style={{ marginTop: 0 }}>
+        <div key={s.id ?? `new-${i}`} className="row step-edit flush">
           <span className="muted small">{i + 1}.</span>
           <input className="grow" value={s.text} onChange={(e) => set(i, { text: e.target.value })} maxLength={300} />
           <label className="check small">

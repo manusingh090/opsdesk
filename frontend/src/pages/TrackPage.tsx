@@ -71,7 +71,7 @@ export default function TrackPage() {
       <form className="card form track-search" onSubmit={search}>
         <label>
           Booking reference (TBOH)
-          <div className="row" style={{ marginTop: 0 }}>
+          <div className="row flush">
             <input className="grow" value={ref} onChange={(e) => setRef(e.target.value)} inputMode="numeric" placeholder="e.g. 4471777" />
             <button className="btn btn-primary" disabled={busy}>
               {busy ? "Checking…" : "Check status"}

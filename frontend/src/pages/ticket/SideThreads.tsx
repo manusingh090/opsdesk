@@ -57,7 +57,7 @@ function ReplyLinks({ ticketId, th, now }: { ticketId: number; th: SideThread; n
               {links[p.id].replace(/^https?:\/\//, "").slice(0, 36)}…
             </a>
           ) : null}
-          <span className="push-right row" style={{ marginTop: 0 }}>
+          <span className="push-right row flush">
             <button type="button" className="btn btn-small" onClick={() => make(p.id)}>
               {links[p.id] ? "Copied" : "Copy reply link"}
             </button>

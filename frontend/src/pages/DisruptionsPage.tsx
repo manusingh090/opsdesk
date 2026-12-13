@@ -85,7 +85,7 @@ function Rehouse({ id, onDone }: { id: number; onDone: () => void }) {
   };
   return (
     <div className="rehouse">
-      <div className="row" style={{ marginTop: 0 }}>
+      <div className="row flush">
         <button className="btn btn-small" disabled={busy} onClick={() => run("rehouse")}>
           Find rooms for everyone
         </button>

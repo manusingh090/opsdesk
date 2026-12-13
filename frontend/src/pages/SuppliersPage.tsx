@@ -100,7 +100,7 @@ export default function SuppliersPage() {
             and how fast they answer side conversations. Internal to TBO.
           </p>
         </div>
-        <div className="row" style={{ marginTop: 0 }}>
+        <div className="row flush">
           <div className="toggle" role="radiogroup" aria-label="Show">
             <button type="button" className={kind === "supplier" ? "on" : ""} onClick={() => setKind("supplier")}>
               Suppliers

@@ -7,14 +7,27 @@ import type { Agent } from "../api/types";
 import { LANGUAGE_NAMES, languageName } from "../components/Language";
 
 /** The lead edits an agent's languages: routing prefers a speaker for tickets not in English. */
-function Languages({ a, canEdit, onSaved }: { a: Agent; canEdit: boolean; onSaved: (a: Agent) => void }) {
+function Languages({
+  a,
+  canEdit,
+  onSaved,
+}: {
+  a: Agent;
+  canEdit: boolean;
+  onSaved: (a: Agent) => void;
+}) {
   const [editing, setEditing] = useState(false);
   const [picked, setPicked] = useState<string[]>(a.languages);
   const [error, setError] = useState<string | null>(null);
   const save = async () => {
     setError(null);
     try {
-      onSaved(await api<Agent>(`/agents/${a.id}`, { method: "PATCH", body: { languages: picked } }));
+      onSaved(
+        await api<Agent>(`/agents/${a.id}`, {
+          method: "PATCH",
+          body: { languages: picked },
+        }),
+      );
       setEditing(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -29,7 +42,13 @@ function Languages({ a, canEdit, onSaved }: { a: Agent; canEdit: boolean; onSave
           </span>
         ))}
         {canEdit && (
-          <button className="btn btn-ghost btn-small" onClick={() => { setPicked(a.languages); setEditing(true); }}>
+          <button
+            className="btn btn-ghost btn-small"
+            onClick={() => {
+              setPicked(a.languages);
+              setEditing(true);
+            }}
+          >
             Edit
           </button>
         )}
@@ -44,17 +63,28 @@ function Languages({ a, canEdit, onSaved }: { a: Agent; canEdit: boolean; onSave
             <input
               type="checkbox"
               checked={picked.includes(code)}
-              onChange={(e) => setPicked((p) => (e.target.checked ? [...p, code] : p.filter((x) => x !== code)))}
+              onChange={(e) =>
+                setPicked((p) =>
+                  e.target.checked ? [...p, code] : p.filter((x) => x !== code),
+                )
+              }
             />{" "}
             {label}
           </label>
         ))}
       </div>
       <div className="row" style={{ marginTop: 6 }}>
-        <button className="btn btn-primary btn-small" onClick={save} disabled={picked.length === 0}>
+        <button
+          className="btn btn-primary btn-small"
+          onClick={save}
+          disabled={picked.length === 0}
+        >
           Save
         </button>
-        <button className="btn btn-ghost btn-small" onClick={() => setEditing(false)}>
+        <button
+          className="btn btn-ghost btn-small"
+          onClick={() => setEditing(false)}
+        >
           Cancel
         </button>
       </div>
@@ -72,8 +102,13 @@ export default function AgentsPage() {
   const toggle = async (a: Agent) => {
     setError(null);
     try {
-      const updated = await api<Agent>(`/agents/${a.id}`, { method: "PATCH", body: { available: !a.available } });
-      agents.setData((agents.data ?? []).map((x) => (x.id === a.id ? updated : x)));
+      const updated = await api<Agent>(`/agents/${a.id}`, {
+        method: "PATCH",
+        body: { available: !a.available },
+      });
+      agents.setData(
+        (agents.data ?? []).map((x) => (x.id === a.id ? updated : x)),
+      );
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -85,68 +120,94 @@ export default function AgentsPage() {
         <div>
           <h1>Team</h1>
           <p className="muted">
-            Routing only considers agents who are on shift, available and under capacity. Toggle availability to see
-            routing change. A ticket not in English goes to an agent who speaks its language when one is free.
+            Routing only considers agents who are on shift, available and under
+            capacity. Toggle availability to see routing change. A ticket not in
+            English goes to an agent who speaks its language when one is free.
           </p>
         </div>
       </header>
       {error && <ErrorBox message={error} />}
       {agents.loading && !agents.data && <Loading />}
-      {agents.error && <ErrorBox message={agents.error} onRetry={agents.reload} />}
+      {agents.error && (
+        <ErrorBox message={agents.error} onRetry={agents.reload} />
+      )}
       {agents.data?.length === 0 && <Empty title="No agents configured" />}
       {agents.data && agents.data.length > 0 && (
-        <table className="queue">
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th>Role</th>
-              <th>Regions</th>
-              <th>Priority skills</th>
-              <th>Languages</th>
-              <th>Load</th>
-              <th>Shift</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {agents.data.map((a) => (
-              <tr key={a.id}>
-                <td>{a.name}</td>
-                <td>{a.role === "em" ? "Escalation Manager" : "Agent"}</td>
-                <td>{a.regions.join(", ")}</td>
-                <td>{a.priority_skills.join(", ") || "—"}</td>
-                <td>
-                  <Languages
-                    a={a}
-                    canEdit={user?.role === "lead"}
-                    onSaved={(u) => agents.setData((agents.data ?? []).map((x) => (x.id === u.id ? u : x)))}
-                  />
-                </td>
-                <td>
-                  <div className="load">
-                    <div
-                      className="load-bar"
-                      style={{ width: `${Math.min(100, (a.load / Math.max(a.capacity, 1)) * 100)}%` }}
-                    />
-                  </div>
-                  <span className="small">
-                    {a.load}/{a.capacity}
-                  </span>
-                </td>
-                <td className="small">{a.shift}</td>
-                <td>
-                  {(user?.role === "lead" || user?.id === a.id) ? (
-                    <button className={`btn btn-small ${a.available ? "" : "btn-ghost"}`} onClick={() => toggle(a)}>
-                      {a.available ? (a.on_shift ? "On shift" : "Off shift") : "Unavailable"}
-                    </button>
-                  ) : (
-                    <span className="small">{a.available ? (a.on_shift ? "On shift" : "Off shift") : "Unavailable"}</span>
-                  )}
-                </td>
+        <div className="card table-card">
+          <table className="queue">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Role</th>
+                <th>Regions</th>
+                <th>Priority skills</th>
+                <th>Languages</th>
+                <th>Load</th>
+                <th>Shift</th>
+                <th>Status</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {agents.data.map((a) => (
+                <tr key={a.id}>
+                  <td>{a.name}</td>
+                  <td>{a.role === "em" ? "Escalation Manager" : "Agent"}</td>
+                  <td>{a.regions.join(", ")}</td>
+                  <td>{a.priority_skills.join(", ") || "—"}</td>
+                  <td>
+                    <Languages
+                      a={a}
+                      canEdit={user?.role === "lead"}
+                      onSaved={(u) =>
+                        agents.setData(
+                          (agents.data ?? []).map((x) =>
+                            x.id === u.id ? u : x,
+                          ),
+                        )
+                      }
+                    />
+                  </td>
+                  <td>
+                    <div className="load">
+                      <div
+                        className="load-bar"
+                        style={{
+                          width: `${Math.min(100, (a.load / Math.max(a.capacity, 1)) * 100)}%`,
+                        }}
+                      />
+                    </div>
+                    <span className="small">
+                      {a.load}/{a.capacity}
+                    </span>
+                  </td>
+                  <td className="small">{a.shift}</td>
+                  <td>
+                    {user?.role === "lead" || user?.id === a.id ? (
+                      <button
+                        className={`btn btn-small ${a.available ? "" : "btn-ghost"}`}
+                        onClick={() => toggle(a)}
+                      >
+                        {a.available
+                          ? a.on_shift
+                            ? "On shift"
+                            : "Off shift"
+                          : "Unavailable"}
+                      </button>
+                    ) : (
+                      <span className="small">
+                        {a.available
+                          ? a.on_shift
+                            ? "On shift"
+                            : "Off shift"
+                          : "Unavailable"}
+                      </span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );

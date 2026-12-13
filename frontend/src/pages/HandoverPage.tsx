@@ -55,7 +55,7 @@ const GROUPS: [Item["group"], string, string][] = [
 function ItemRow({ i }: { i: Item }) {
   return (
     <li className="handover-item">
-      <div className="row" style={{ marginTop: 0 }}>
+      <div className="row flush">
         <PriorityPill p={i.priority} />
         <Link to={`/tickets/${i.id}`} className="mono">
           #{i.id}

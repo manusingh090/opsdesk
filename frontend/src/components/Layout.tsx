@@ -16,7 +16,7 @@ interface NavItem {
   icon: IconName;
   stat?: string;
   onlyWhenCounted?: boolean; // hidden while its count is zero
-  section: "queues" | "workspace" | "admin";
+  section: "queues" | "today" | "workspace" | "admin";
   demoOnly?: boolean; // shown only when the server runs in demo mode
 }
 
@@ -30,28 +30,28 @@ const NAV: Record<Role, NavItem[]> = {
   agent: [
     { to: "/queue/mine", label: "My queue", icon: "user", stat: "mine", section: "queues" },
     { to: "/focus", label: "Focus mode", icon: "zap", section: "queues" },
-    { to: "/handover", label: "Shift handover", icon: "transfer", section: "queues" },
-    { to: "/promises", label: "Promises", icon: "timer", section: "queues" },
+    { to: "/handover", label: "Shift handover", icon: "transfer", section: "today" },
+    { to: "/promises", label: "Promises", icon: "timer", section: "today" },
     { to: "/queue/triage", label: "Triage", icon: "inbox", stat: "triage", section: "queues" },
     { to: "/queue/at_risk", label: "SLA at risk", icon: "clock", stat: "at_risk", section: "queues" },
     { to: "/board", label: "Urgency board", icon: "gauge", section: "queues" },
-    { to: "/disruptions", label: "Disruptions", icon: "alert", section: "queues" },
-    { to: "/arrivals", label: "Arrival radar", icon: "hotel", section: "queues" },
+    { to: "/disruptions", label: "Disruptions", icon: "alert", section: "today" },
+    { to: "/arrivals", label: "Arrival radar", icon: "hotel", section: "today" },
     { to: "/inbox", label: "Inbox", icon: "mail", stat: "inbox", onlyWhenCounted: true, section: "queues" },
     { to: "/suppliers", label: "Suppliers", icon: "building", section: "workspace" },
     { to: "/track", label: "Booking tracker", icon: "search", section: "workspace" },
     { to: "/playbooks", label: "Playbooks", icon: "check", section: "workspace" },
   ],
   em: [
-    { to: "/briefing", label: "Briefing", icon: "bell", section: "queues" },
-    { to: "/handover", label: "Shift handover", icon: "transfer", section: "queues" },
-    { to: "/promises", label: "Promises", icon: "timer", section: "queues" },
+    { to: "/briefing", label: "Briefing", icon: "bell", section: "today" },
+    { to: "/handover", label: "Shift handover", icon: "transfer", section: "today" },
+    { to: "/promises", label: "Promises", icon: "timer", section: "today" },
     { to: "/queue/escalations", label: "Escalations", icon: "alert", stat: "escalations", section: "queues" },
     { to: "/queue/at_risk", label: "SLA at risk", icon: "clock", stat: "at_risk", section: "queues" },
     { to: "/queue/open", label: "All open", icon: "list", stat: "open", section: "queues" },
     { to: "/board", label: "Urgency board", icon: "gauge", section: "queues" },
-    { to: "/disruptions", label: "Disruptions", icon: "alert", section: "queues" },
-    { to: "/arrivals", label: "Arrival radar", icon: "hotel", section: "queues" },
+    { to: "/disruptions", label: "Disruptions", icon: "alert", section: "today" },
+    { to: "/arrivals", label: "Arrival radar", icon: "hotel", section: "today" },
     { to: "/inbox", label: "Inbox", icon: "mail", stat: "inbox", section: "queues" },
     { to: "/insights", label: "Insights", icon: "chart", section: "workspace" },
     { to: "/pilot", label: "Pilot gate", icon: "gauge", section: "workspace" },
@@ -69,16 +69,16 @@ const NAV: Record<Role, NavItem[]> = {
     { to: "/agents", label: "Team", icon: "users", section: "admin" },
   ],
   lead: [
-    { to: "/briefing", label: "Briefing", icon: "bell", section: "queues" },
-    { to: "/handover", label: "Shift handover", icon: "transfer", section: "queues" },
-    { to: "/promises", label: "Promises", icon: "timer", section: "queues" },
+    { to: "/briefing", label: "Briefing", icon: "bell", section: "today" },
+    { to: "/handover", label: "Shift handover", icon: "transfer", section: "today" },
+    { to: "/promises", label: "Promises", icon: "timer", section: "today" },
     { to: "/queue/open", label: "All open", icon: "list", stat: "open", section: "queues" },
     { to: "/queue/triage", label: "Triage", icon: "inbox", stat: "triage", section: "queues" },
     { to: "/queue/at_risk", label: "SLA at risk", icon: "clock", stat: "at_risk", section: "queues" },
     { to: "/queue/escalations", label: "Escalations", icon: "alert", stat: "escalations", section: "queues" },
     { to: "/board", label: "Urgency board", icon: "gauge", section: "queues" },
-    { to: "/disruptions", label: "Disruptions", icon: "alert", section: "queues" },
-    { to: "/arrivals", label: "Arrival radar", icon: "hotel", section: "queues" },
+    { to: "/disruptions", label: "Disruptions", icon: "alert", section: "today" },
+    { to: "/arrivals", label: "Arrival radar", icon: "hotel", section: "today" },
     { to: "/inbox", label: "Inbox", icon: "mail", stat: "inbox", section: "queues" },
     { to: "/insights", label: "Insights", icon: "chart", section: "workspace" },
     { to: "/pilot", label: "Pilot gate", icon: "gauge", section: "workspace" },
@@ -97,7 +97,7 @@ const NAV: Record<Role, NavItem[]> = {
   ],
 };
 
-const SECTION_LABEL = { queues: "Queues", workspace: "Workspace", admin: "Admin" } as const;
+const SECTION_LABEL = { queues: "Queues", today: "Today", workspace: "Workspace", admin: "Admin" } as const;
 const WARN_STATS = new Set(["at_risk", "escalations"]);
 
 const ROLE_LABEL: Record<Role, string> = {
@@ -124,6 +124,9 @@ function pageTitle(path: string, role: Role, agency: string | null): string {
   if (path.startsWith("/export")) return role === "requester" ? "Export our tickets" : "Data export";
   const fixed: Record<string, string> = {
     "/new": "New ticket",
+    "/board": "Urgency board",
+    "/briefing": "Briefing",
+    "/focus": "Focus mode",
     "/inbox": "Inbox",
     "/insights": "Insights",
     "/pilot": "Pilot gate",
@@ -279,7 +282,7 @@ function AppShell({ home }: { home: string }) {
         </div>
         {staff && <JumpToCase />}
         <nav>
-          {(["queues", "workspace"] as const).map(
+          {(["queues", "today", "workspace"] as const).map(
             (key) =>
               section(key).length > 0 && (
                 <div className="nav-section" key={key}>

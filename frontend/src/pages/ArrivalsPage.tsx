@@ -99,7 +99,7 @@ export default function ArrivalsPage() {
             {d && (d.auto ? " Automatic reconfirmation is on for high-risk arrivals." : " Automatic reconfirmation is paused.")}
           </p>
         </div>
-        <div className="row" style={{ marginTop: 0 }}>
+        <div className="row flush">
           <select value={hours} onChange={(e) => setHours(Number(e.target.value))} className="narrow-select">
             {[12, 24, 48].map((h) => (
               <option key={h} value={h}>
@@ -163,11 +163,16 @@ export default function ArrivalsPage() {
                     <td className="small">
                       {a.reasons.length ? (
                         <div className="lang-chips">
-                          {a.reasons.map((r) => (
+                          {a.reasons.slice(0, 3).map((r) => (
                             <span key={r} className={`chip ${a.reconfirmation?.status === "confirmed" ? "chip-ok" : "chip-flag"}`}>
                               {r}
                             </span>
                           ))}
+                          {a.reasons.length > 3 && (
+                            <span className="chip" title={a.reasons.slice(3).join("\n")}>
+                              +{a.reasons.length - 3} more
+                            </span>
+                          )}
                         </div>
                       ) : (
                         <span className="muted">Nothing unusual</span>

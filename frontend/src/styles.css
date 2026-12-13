@@ -963,3 +963,58 @@ pre.code { background: #0f172a; color: #e2e8f0; padding: 12px 14px; border-radiu
 .planb-held { background: var(--amber-soft); border: 1px solid #fcd9a0; }
 .planb-confirmed { background: var(--green-soft); border: 1px solid #a7f3d0; }
 .rehouse { margin: 8px 0 12px; padding: 8px 10px; border: 1px dashed var(--line); border-radius: 8px; }
+
+/* ======================================================================
+   Design system: one rhythm for every page. Later rules override the
+   one-off values above so every page lines up the same way.
+   ====================================================================== */
+
+/* Page: a header, then sections 16px apart. Content caps at a readable width. */
+.page { max-width: 1320px; }
+.page.narrow { max-width: 780px; }
+.page > * + * { margin-top: 16px; }
+.page > .page-head + * { margin-top: 0; }
+
+/* Page header: a short description on the left, actions on the right. */
+.page-head { align-items: flex-start; margin-bottom: 20px; }
+.page-head > :first-child { min-width: 0; }
+.page-head p { margin: 0; max-width: 760px; line-height: 1.55; }
+.page-head > :not(:first-child) { flex: none; display: flex; gap: 8px; align-items: center; }
+.page-head > select, .page-head > .btn { display: inline-flex; }
+
+/* Cards: one header style, one inner spacing. */
+.card { padding: 16px 18px; }
+.card-head { align-items: center; margin-bottom: 12px; flex-wrap: wrap; row-gap: 4px; }
+.card-head h3 { margin: 0; font-size: 14px; }
+.card-head > .muted { text-align: right; }
+.card > h4:first-child, .card > p:first-child { margin-top: 0; }
+.card p:last-child { margin-bottom: 0; }
+
+/* Tables always sit in a card with no padding; the card provides the frame. */
+.table-card { padding: 0; margin-bottom: 0; }
+.table-card > .card-head { padding: 14px 18px 0; }
+.table-card table.queue { border: 0; border-radius: 0; box-shadow: none; }
+.queue th { font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; }
+.queue td, .queue th { padding: 10px 14px; }
+
+/* Rows of controls. ".flush" drops the top margin a form row carries. */
+.row.flush { margin-top: 0; }
+.actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+/* Tags: one shape for every small label (themes, languages, flags, tiers, risk). Pills stay round for status and priority. */
+.chip, .lang-chip, .risk, .tier, .req { border-radius: 6px; font-size: 11.5px; line-height: 18px; padding: 0 8px; }
+.tier, .risk, .req { font-size: 10.5px; letter-spacing: .04em; }
+.req { padding: 0 6px; }
+
+/* KPI tiles: same size everywhere. */
+.kpis { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-bottom: 0; }
+
+/* Section titles between cards. */
+.section-title { margin: 8px 0 0; font-size: 14px; font-weight: 700; }
+
+/* Empty and status lines inside cards. */
+.card .muted.small:only-child { margin: 0; }
+.state { margin-bottom: 0; }
+.queue td, .queue th { padding: 10px 12px; }
+/* Board: every agent visible as a drop target (wraps instead of scrolling sideways). */
+.board-team { grid-auto-flow: row; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); overflow-x: visible; }

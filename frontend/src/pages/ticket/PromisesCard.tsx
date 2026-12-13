@@ -42,7 +42,7 @@ export function PromiseLine({ p, now, onChanged }: { p: PromiseItem; now: number
         <div className="small muted promise-sentence">{p.sentence}</div>
       </div>
       {p.status === "open" ? (
-        <span className="row" style={{ marginTop: 0 }}>
+        <span className="row flush">
           <button className="btn btn-small" disabled={busy} onClick={() => act("kept")}>
             Kept
           </button>
