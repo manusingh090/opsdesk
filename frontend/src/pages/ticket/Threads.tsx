@@ -1,9 +1,10 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { newKey } from "../../api/client";
 import type { EmailDelivery, TicketDetail } from "../../api/types";
 import { ago } from "../../components/ui";
 import TemplatePicker, { stillMissing } from "../../components/TemplatePicker";
 import { usePresence } from "../../app/presence";
+import { composerKeys, useShortcuts } from "../../app/shortcuts";
 import { TypingWarning } from "./Presence";
 import type { Act } from "./shared";
 import SideThreads from "./SideThreads";
@@ -13,6 +14,28 @@ type Tab = "agency" | "supplier" | "internal";
 /** Agency replies, side conversations with suppliers and hotels, and internal notes, one tab each. */
 export default function Threads({ t, staff, busy, act, now }: { t: TicketDetail; staff: boolean; busy: boolean; act: Act; now: number }) {
   const [tab, setTab] = useState<Tab>("agency");
+  const pane = useRef<HTMLDivElement>(null);
+  const [focusAsk, setFocusAsk] = useState(0); // bumped by r and n: put the cursor in the box once the tab shows
+  useEffect(() => {
+    if (!focusAsk) return;
+    const area = pane.current?.querySelector<HTMLTextAreaElement>(".composer textarea");
+    if (area) area.focus();
+    else pane.current?.scrollIntoView({ block: "nearest" }); // closed ticket: no box, just show the tab
+  }, [focusAsk]);
+  const goTo = (next: Tab, focus: boolean) => {
+    setTab(next);
+    if (focus) setFocusAsk((n) => n + 1);
+    else window.requestAnimationFrame(() => pane.current?.scrollIntoView({ block: "nearest" }));
+  };
+  useShortcuts(
+    "Ticket",
+    [
+      { keys: ["r"], label: "Reply to the agency", run: () => goTo("agency", true) },
+      { keys: ["n"], label: "Add an internal note", run: () => goTo("internal", true) },
+      { keys: ["s"], label: "Show supplier and hotel threads", run: () => goTo("supplier", false) },
+    ],
+    staff,
+  );
   const external = t.comments.filter((c) => c.visibility !== "internal");
   const internal = t.comments.filter((c) => c.visibility === "internal");
   const tabs: [Tab, string, number][] = [
@@ -22,7 +45,7 @@ export default function Threads({ t, staff, busy, act, now }: { t: TicketDetail;
   ];
 
   return (
-    <div className="card threads">
+    <div className="card threads" ref={pane}>
       <div className="tabs" role={staff ? "tablist" : undefined}>
         {staff ? (
           tabs.map(([k, label, n]) => (
@@ -116,6 +139,7 @@ function Messages({
               setBody(e.target.value);
               typing(box);
             }}
+            onKeyDown={composerKeys}
             rows={Math.min(12, Math.max(3, body.split("\n").length + 1))}
             placeholder={placeholder}
             className={internal ? "internal" : ""}

@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { Link, useOutletContext, useParams, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router-dom";
 import { useApi } from "../api/client";
 import { useAuth } from "../app/auth";
 import { useLiveReload, usePollMs } from "../app/live";
+import { useShortcuts } from "../app/shortcuts";
 import { Empty, ErrorBox, Loading, PriorityPill, SlaBadge, StatusPill, ago, liveSla, useNow } from "../components/ui";
 import { Icon } from "../components/icons";
 import { groupByBooking } from "./queueGroups";
@@ -79,6 +80,24 @@ export default function QueuePage() {
     next.set("t", String(id));
     return `?${next}`;
   };
+  // j/k walk the list in the order shown, stepping into folded booking groups (the effect below unfolds them).
+  const navigate = useNavigate();
+  const order = groups.flatMap((g) => [g.lead, ...g.rest]).map((t) => t.id);
+  const step = (by: 1 | -1) => {
+    if (order.length === 0) return;
+    const at = selected ? order.indexOf(selected) : -1;
+    const next = at === -1 ? order[by === 1 ? 0 : order.length - 1] : order[Math.min(order.length - 1, Math.max(0, at + by))];
+    if (next === selected) return;
+    const p = new URLSearchParams(params);
+    p.set("t", String(next));
+    setParams(p, { replace: true });
+  };
+  useShortcuts("Queue", [
+    { keys: ["j"], label: "Next ticket", run: () => step(1) },
+    { keys: ["k"], label: "Previous ticket", run: () => step(-1) },
+    { keys: ["o", "Enter"], label: "Open the selected ticket on its own page", run: () => selected && navigate(`/tickets/${selected}`) },
+  ]);
+
   const clearSelection = () => {
     const next = new URLSearchParams(params);
     next.delete("t");

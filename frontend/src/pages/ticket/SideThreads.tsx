@@ -3,6 +3,7 @@ import { newKey, useApi } from "../../api/client";
 import type { ContactSuggestion, Recipient, RecipientKind, SideThread, TicketDetail } from "../../api/types";
 import { ago } from "../../components/ui";
 import { usePresence } from "../../app/presence";
+import { composerKeys } from "../../app/shortcuts";
 import { TypingWarning } from "./Presence";
 import type { Act } from "./shared";
 import TemplatePicker, { stillMissing } from "../../components/TemplatePicker";
@@ -136,6 +137,7 @@ function NewThread({ ticketId, busy, act, onDone }: { ticketId: number; busy: bo
             setBody(e.target.value);
             typing("supplier");
           }}
+          onKeyDown={composerKeys}
           rows={3}
           required
         />
@@ -271,6 +273,7 @@ function Thread({ ticketId, th, busy, act, now }: { ticketId: number; th: SideTh
             setBody(e.target.value);
             if (mode === "send") typing("supplier");
           }}
+          onKeyDown={composerKeys}
           rows={2}
           required
           placeholder={mode === "send" ? "Message" : "What did they say?"}

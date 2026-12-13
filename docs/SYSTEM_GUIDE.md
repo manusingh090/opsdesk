@@ -943,6 +943,40 @@ the background reading runs it shows a turning ring and updates by itself.
 - Add `Content-Security-Policy`, `X-Frame-Options` and `Referrer-Policy` in
   nginx, and cache `index.html` with `no-cache`.
 
+### Keyboard shortcuts
+
+**What it does.** `?` opens a list of the keys that work on the current page.
+Anywhere: Cmd+K (Ctrl+K) jumps to a case and `/` puts the cursor in search. In a
+queue, `j` and `k` move to the next and previous ticket (the right-hand pane
+follows) and `o` or Enter opens it on its own page. On a ticket, staff press
+`r` to reply to the agency, `n` for an internal note, `s` for supplier threads
+and `e` to open the escalate form. Cmd+Enter (Ctrl+Enter) sends from a reply,
+note or escalate box, and Esc leaves the box.
+
+**How it works.** `frontend/src/app/shortcuts.tsx`. Each component registers its
+keys with a label through `useShortcuts`, and one window listener runs them.
+The `?` list is built from what is registered, so it shows only keys that work
+right now. Plain keys are skipped while the cursor is in a field, while Cmd,
+Ctrl or Alt is held, or while a dialog is open, and Enter on a link or button
+keeps its normal meaning. A handled key is not passed on, so `e` doesn't also
+type an "e" into the reason box it opens. `j`/`k` replace the URL instead of
+adding history, so Back still leaves the queue.
+
+Two choices were made on purpose: there is no key for "assign to me", because a
+stray keypress would change who owns a ticket, and `e` only opens the form.
+
+**Weak spots.**
+
+- **No automated tests** (checked). Every key was checked by hand in a browser;
+  nothing stops a later change from breaking one. Vitest would fix this but is a
+  new dependency.
+- **Switching tabs drops an unsent draft** (read; was already so). Pressing `n`
+  while a reply is half written loses the reply, because each tab's box starts
+  empty.
+- **Keyboard layouts** (read). Keys are matched by the character they produce,
+  so `/` and `?` follow the user's layout; on some layouts they need AltGr and
+  then don't fire.
+
 ---
 
 ## 16. Tests, tooling and running it

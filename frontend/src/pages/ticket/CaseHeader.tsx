@@ -3,6 +3,7 @@ import { useApi } from "../../api/client";
 import type { Agent, Meta, TicketDetail } from "../../api/types";
 import { Icon } from "../../components/icons";
 import { PriorityPill, SlaBadge, StatusPill, fmt } from "../../components/ui";
+import { composerKeys, useShortcuts } from "../../app/shortcuts";
 import type { Act } from "./shared";
 
 /** The status flow shown under the header. Escalated sits outside it and shows as a chip. */
@@ -20,6 +21,8 @@ export default function CaseHeader({ t, staff, busy, act, now }: { t: TicketDeta
   const others = (agents.data ?? []).filter((a) => a.role === "agent" && a.id !== t.assignee_id);
   const allowed = new Set(t.allowed_transitions);
   const current = FLOW.indexOf(t.status as (typeof FLOW)[number]);
+  // Opens the form only: escalating still needs a reason and a click.
+  useShortcuts("Ticket", [{ keys: ["e"], label: "Escalate to an EM (opens the form)", run: () => setMode("escalate") }], staff && t.can_escalate && !busy);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -176,7 +179,7 @@ export default function CaseHeader({ t, staff, busy, act, now }: { t: TicketDeta
         <form onSubmit={submit} className="form case-panel case-panel-form">
           <label>
             {mode === "escalate" ? "Why does this need an Escalation Manager?" : "Note for the agent"}
-            <textarea value={text} onChange={(e) => setText(e.target.value)} rows={2} minLength={3} required autoFocus />
+            <textarea value={text} onChange={(e) => setText(e.target.value)} onKeyDown={composerKeys} rows={2} minLength={3} required autoFocus />
           </label>
           <div className="row">
             <button className={`btn btn-small ${mode === "escalate" ? "btn-danger" : "btn-primary"}`} disabled={busy}>

@@ -546,3 +546,16 @@ details.more > summary { cursor: pointer; }
 .tpl-row .row-actions { display: flex; gap: 4px; }
 .tpl-body { margin: 6px 0 4px; color: var(--ink-2); }
 .tpl-editor .grow { flex: 1 1 220px; }
+
+/* Keyboard shortcuts dialog */
+.modal-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, .35); display: grid; place-items: center; z-index: 50; padding: 16px; }
+.modal { background: var(--card); border-radius: var(--radius); box-shadow: 0 12px 40px rgba(15, 23, 42, .2); width: min(440px, 100%); max-height: calc(100vh - 32px); overflow: auto; padding: 18px 20px; }
+.modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.modal-head h2 { font-size: 16px; margin: 0; }
+.shortcut-help h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 14px 0 6px; }
+.shortcut-help dl { margin: 0; }
+.shortcut-row { display: flex; align-items: center; gap: 12px; padding: 5px 0; border-bottom: 1px solid var(--line-2); }
+.shortcut-row dt { flex: none; min-width: 120px; }
+.shortcut-row dd { margin: 0; }
+.shortcut-help kbd { font-size: 11px; color: var(--ink-2); }
+.shortcut-hint { padding: 4px 6px; }
