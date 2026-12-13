@@ -498,6 +498,7 @@ details.fold > summary h3 { margin: 0; }
 details.fold > summary h3::after { content: "Show"; margin-left: auto; font-size: 12px; font-weight: 500; color: var(--blue); }
 .similar-reply { margin: 4px 0 0; padding: 6px 8px; background: var(--line-2); border-radius: 8px; max-height: 180px; overflow: auto; }
 .similar-how { margin: 8px 0 0; }
+.draft-note { margin: 4px 0 0; color: var(--muted); }
 details.fold[open] > summary h3 { margin-bottom: 10px; }
 details.fold[open] > summary h3::after { content: "Hide"; }
 details.more { margin-top: 8px; }

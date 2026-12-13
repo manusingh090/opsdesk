@@ -12,6 +12,7 @@ from app.api.routes import (
     alerts,
     auth,
     automations,
+    drafts,
     exports,
     inbox,
     insights,
@@ -82,6 +83,7 @@ app.include_router(templates.router)
 app.include_router(alerts.router)
 app.include_router(reminders.router)
 app.include_router(similar.router)
+app.include_router(drafts.router)
 
 
 @app.get("/api/health")

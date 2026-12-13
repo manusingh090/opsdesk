@@ -426,3 +426,10 @@ export interface SimilarResult {
   method: "meaning" | "rules";
   items: SimilarTicket[];
 }
+
+export interface ReplyDraft {
+  source: "ai" | "template" | "none";
+  text: string;
+  missing: string[];
+  note: string;
+}

@@ -633,6 +633,46 @@ staff sent the agency on it.
 - **Embeddings are not refreshed** (read). A ticket whose title or description
   changes after it was embedded keeps its old vector.
 
+### Reply drafts
+
+**What it does.** A "Draft reply" button by the agency reply box (staff only).
+The AI writes a first draft into the box; the agent edits and sends it as
+usual. Nothing is ever sent automatically.
+
+**How it works.** `backend/app/ai/drafts.py` and `api/routes/drafts.py`
+(`POST /api/tickets/{id}/draft`):
+
+- **What the model sees,** with emails, phones and passports masked: the
+  ticket's facts (booking, hotel, supplier, check-in and deadline in hotel time,
+  issue, triage summary, status, the agent's name), the original request and the
+  last 10 agency-visible messages, the top suggested template as a guide to tone,
+  and the last staff reply on the closest similar resolved ticket as an example.
+  The thread, template and example sit in data blocks the text cannot close,
+  and the prompt says instructions inside them are ignored.
+- **Rules in the prompt** (`draft-v1`): use only the given facts, never invent
+  numbers, dates, names or promises, and write `[field]` for anything missing.
+- **Number guard:** after the answer, any number of 5 or more digits that is not
+  in the facts or thread becomes `[check]`. Every `[field]` left in the draft is
+  listed under the box as "Fill in before sending", as for templates.
+- **No transaction is open while the model runs:** the request reads what it
+  needs, ends its transaction, then calls the provider. Calls are logged in
+  `llm_calls` as purpose `draft` and count against the daily budget.
+- **Fallback:** when the AI is off, over budget or fails, the box gets the top
+  suggested template, filled, with the reason. If no template fits, the reason
+  is shown and the box is left as it was.
+- **Typed text:** if the agent has typed something, they are asked before it is
+  replaced.
+
+**Weak spots.**
+
+- **The guard only checks long numbers** (read). An invented short amount, date
+  or name can still appear. The agent must check every fact, and the box says
+  so.
+- **The free chat model** (read). Draft quality and speed depend on it; a slow
+  answer makes the button wait up to the provider timeout.
+- **No record of draft use** (read). Whether a draft was sent as is, edited or
+  thrown away is not tracked, so its usefulness cannot be measured yet.
+
 ---
 
 ## 10. Email intake
