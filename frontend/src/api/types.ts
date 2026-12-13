@@ -407,3 +407,22 @@ export interface StaffMember {
   name: string;
   role: "agent" | "em" | "lead";
 }
+
+export interface SimilarTicket {
+  id: number;
+  title: string;
+  intent: string | null;
+  intent_label: string | null;
+  hotel: string | null;
+  supplier: string | null;
+  agency: string;
+  status: string;
+  resolved_at: string | null;
+  score: number | null; // cosine similarity when matched by meaning
+  last_reply: { author_label: string; body: string; at: string; cut: boolean } | null;
+}
+
+export interface SimilarResult {
+  method: "meaning" | "rules";
+  items: SimilarTicket[];
+}

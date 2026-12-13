@@ -105,6 +105,10 @@ _MIGRATIONS = [
     "CREATE INDEX IF NOT EXISTS notifications_user_created_idx ON notifications (user_id, created_at DESC)",
     "CREATE INDEX IF NOT EXISTS notifications_created_idx ON notifications (created_at)",
     "ALTER TABLE comments ADD COLUMN IF NOT EXISTS mentions integer[] NOT NULL DEFAULT '{}'",
+    # Similar tickets (ai/similar.py): not mapped in the ORM; read and written with plain SQL.
+    "ALTER TABLE tickets ADD COLUMN IF NOT EXISTS embedding vector(1536)",
+    "ALTER TABLE tickets ADD COLUMN IF NOT EXISTS embed_tried_at timestamptz",
+    "CREATE INDEX IF NOT EXISTS tickets_embedding_idx ON tickets USING hnsw (embedding vector_cosine_ops)",
     "CREATE INDEX IF NOT EXISTS reminders_due_idx ON reminders (due_at) WHERE status = 'pending'",
     "CREATE INDEX IF NOT EXISTS reminders_user_pending_idx ON reminders (user_id, ticket_id) WHERE status = 'pending'",
     "CREATE INDEX IF NOT EXISTS notifications_unread_idx ON notifications (user_id) WHERE read_at IS NULL",
@@ -121,7 +125,7 @@ def setup_database() -> None:
     engine = admin_engine()
 
     with engine.begin() as conn:
-        conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))  # for semantic linking (stretch)
+        conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))  # tickets.embedding (similar tickets)
         exists = conn.execute(text("SELECT 1 FROM pg_roles WHERE rolname = :r"), {"r": app_user}).scalar()
         verb = "ALTER" if exists else "CREATE"
         conn.execute(

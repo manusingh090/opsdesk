@@ -12,6 +12,8 @@ logged and retried on the next tick; it never stops the loop.
 - IMAP poller: reads the support mailbox (only when OPSDESK_IMAP_* is set).
 - Reminders: every 30s, turns due "remind me" reminders into alerts and timeline
   entries (platform/reminders.py). Safe on every API instance (SKIP LOCKED).
+- Embeddings: every 60s, embeds new tickets for "similar tickets" (ai/similar.py), only
+  when the LLM is configured. Safe on every API instance (SKIP LOCKED).
 - Outbox: emails staff replies to agencies (mail/outbox.py). Runs in every send mode,
   so with sending off it marks waiting emails "not sent" instead of leaving them queued.
 """
@@ -20,7 +22,7 @@ import asyncio
 import logging
 from collections.abc import Callable
 
-from app.ai import ticket_reading
+from app.ai import similar, ticket_reading
 from app.config import Settings
 from app.mail import intake, outbox
 from app.mail.imap_poller import ImapPoller
@@ -74,6 +76,11 @@ def reminder_job() -> str | None:
     return f"fired {n} reminder(s)" if n else None
 
 
+def embedding_job() -> str | None:
+    n = similar.embed_pending()
+    return f"embedded {n} ticket(s)" if n else None
+
+
 def outbox_job() -> str | None:
     n = outbox.send_due()
     return f"sent {n} email(s)" if n else None
@@ -94,6 +101,7 @@ def start(stop: asyncio.Event, settings: Settings) -> list[asyncio.Task[None]]:
         asyncio.create_task(every(stop, READING_SWEEP_SECONDS, "Ticket reading monitor", ticket_reading_job)),
         asyncio.create_task(every(stop, settings.outbox_poll_seconds, "Outbox", outbox_job)),
         asyncio.create_task(every(stop, REMINDER_SECONDS, "Reminders", reminder_job)),
+        asyncio.create_task(every(stop, READING_SWEEP_SECONDS, "Embeddings", embedding_job)),
     ]
     if settings.mail_send_mode != "off":
         log.info("Outbox sending in %s mode%s", settings.mail_send_mode,

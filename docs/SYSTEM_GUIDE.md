@@ -585,6 +585,54 @@ edits and sends as usual; nothing is sent on its own.
 - **The `[field]` hint is advisory** (read). An agent can still send a reply
   with `[hotel]` left in it.
 
+### Similar resolved tickets
+
+**What it does.** A "Similar resolved tickets" panel on the ticket page (staff
+only) lists up to five resolved or closed tickets that read like this one, with
+the issue, hotel or supplier, agency, when it was resolved, and the last reply
+staff sent the agency on it.
+
+**How it works.** `backend/app/ai/similar.py` and `api/routes/similar.py`
+(`GET /api/tickets/{id}/similar`):
+
+- **Columns `tickets.embedding` (pgvector, 1536 numbers) and
+  `tickets.embed_tried_at`,** with an HNSW cosine index. They are added by the
+  startup migration and read and written with plain SQL, not the ORM.
+- **What is embedded:** the title, the triage summary and the first 2,000
+  characters of the description, with emails, phones and passports masked by
+  `redact.mask_pii`.
+- **Embedding job** (`workers.py`, every 60 seconds, only when the LLM is
+  configured): a short transaction claims up to 16 tickets with no embedding
+  that are not being read and were created in the last two days (`FOR UPDATE
+  SKIP LOCKED`), stamps `embed_tried_at` and commits. The provider is then
+  called with no transaction open, and the vectors are written in a second
+  short transaction. A failed call is retried after six hours, not every tick.
+  Calls go through `llm.embed`, so they count against the daily budget and
+  appear in `llm_calls` as purpose `embed`.
+- **Older tickets** are embedded only by hand:
+  `python -m app.ai.similar backfill` (inside the api container). It stops at
+  the first failed batch.
+- **Matching by meaning:** when this ticket has an embedding, the closest
+  resolved tickets by cosine distance, kept only if the similarity is at least
+  0.40 (`MIN_SCORE`). The panel shows the similarity as 0 to 100.
+- **Matching by rules:** when this ticket has no embedding, resolved tickets with
+  the same intent and the same hotel or supplier, most recent first.
+- **Last reply:** the newest agency-visible comment written by a staff member,
+  cut to 600 characters. Agency messages are never used.
+
+**Weak spots.**
+
+- **The 0.40 floor is a guess** (read). It has not been tuned on real tickets;
+  too low shows loose matches, too high shows none.
+- **Results span agencies** (read). Fine for TBO staff, and the panel is never
+  shown to agencies, but a reply quoted from another agency's ticket may carry
+  that agency's details.
+- **Embeddings cost money** (read). The embedding model is paid per call, unlike
+  the free chat model. The cost per ticket is tiny and capped by the daily
+  budget, but it is not zero.
+- **Embeddings are not refreshed** (read). A ticket whose title or description
+  changes after it was embedded keeps its old vector.
+
 ---
 
 ## 10. Email intake
@@ -1153,7 +1201,7 @@ stray keypress would change who owns a ticket, and `e` only opens the form.
 
 | Deck says | Code today |
 |---|---|
-| Semantic matches suggested (pgvector) | Extension installed, unused; suggestions are same-intent rules |
+| Semantic matches suggested (pgvector) | Used for the Similar resolved tickets panel; link suggestions are still same-intent rules |
 | Retrain only if eval beats current | No test set, no retraining |
 | Themes from weekly clusters | Themes are the 8 fixed intents |
 | Copilot (LLM, stretch) | Not built |
