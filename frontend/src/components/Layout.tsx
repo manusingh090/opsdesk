@@ -23,6 +23,7 @@ interface NavItem {
 const NAV: Record<Role, NavItem[]> = {
   requester: [
     { to: "/queue/all", label: "Our tickets", icon: "list", stat: "open", section: "queues" },
+    { to: "/track", label: "Track a booking", icon: "search", section: "queues" },
     { to: "/export", label: "Export our tickets", icon: "download", section: "workspace" },
   ],
   agent: [
@@ -34,6 +35,7 @@ const NAV: Record<Role, NavItem[]> = {
     { to: "/disruptions", label: "Disruptions", icon: "alert", section: "queues" },
     { to: "/inbox", label: "Inbox", icon: "mail", stat: "inbox", onlyWhenCounted: true, section: "queues" },
     { to: "/suppliers", label: "Suppliers", icon: "building", section: "workspace" },
+    { to: "/track", label: "Booking tracker", icon: "search", section: "workspace" },
   ],
   em: [
     { to: "/briefing", label: "Briefing", icon: "bell", section: "queues" },
@@ -46,6 +48,7 @@ const NAV: Record<Role, NavItem[]> = {
     { to: "/insights", label: "Insights", icon: "chart", section: "workspace" },
     { to: "/pilot", label: "Pilot gate", icon: "gauge", section: "workspace" },
     { to: "/suppliers", label: "Suppliers", icon: "building", section: "workspace" },
+    { to: "/track", label: "Booking tracker", icon: "search", section: "workspace" },
     { to: "/export", label: "Data export", icon: "download", section: "admin" },
     { to: "/routing", label: "Routing", icon: "branch", section: "admin" },
     { to: "/automations", label: "Automations", icon: "zap", section: "admin" },
@@ -65,6 +68,7 @@ const NAV: Record<Role, NavItem[]> = {
     { to: "/insights", label: "Insights", icon: "chart", section: "workspace" },
     { to: "/pilot", label: "Pilot gate", icon: "gauge", section: "workspace" },
     { to: "/suppliers", label: "Suppliers", icon: "building", section: "workspace" },
+    { to: "/track", label: "Booking tracker", icon: "search", section: "workspace" },
     { to: "/export", label: "Data export", icon: "download", section: "admin" },
     { to: "/routing", label: "Routing", icon: "branch", section: "admin" },
     { to: "/automations", label: "Automations", icon: "zap", section: "admin" },
@@ -105,6 +109,7 @@ function pageTitle(path: string, role: Role, agency: string | null): string {
     "/insights": "Insights",
     "/pilot": "Pilot gate",
     "/disruptions": "Disruptions",
+    "/track": "Tracker",
     "/suppliers": "Suppliers and hotels",
     "/routing": "Routing",
     "/automations": "Automations",

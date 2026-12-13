@@ -1,20 +1,27 @@
+from datetime import timedelta
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth import Principal, get_db, require_roles, require_staff
 from app.config import get_settings
 from app.db.models import ACTIVE_STATUSES, Agency, Booking, ProactiveSignal, Ticket
-from app.tickets import proactive
+from app.db.session import utcnow
+from app.tickets import proactive, tracker
 
 router = APIRouter(prefix="/api", tags=["proactive"])
 
 
 class FeedEvent(BaseModel):
     status: Literal["confirmed", "on request", "supplier_cancelled"]
+
+
+class RefundEvent(BaseModel):
+    stage: Literal["requested", "with_supplier", "approved", "credited"]
+    eta_days: float | None = Field(None, ge=-30, le=60)  # expected credit date, days from now
 
 
 def _demo_only() -> None:
@@ -47,6 +54,7 @@ def booking_feed(_: Principal = Depends(require_staff), db: Session = Depends(ge
             "tboh": b.tboh, "agency": agencies.get(b.agency_id), "hotel_name": b.hotel_name, "supplier_name": b.supplier_name,
             "check_in": b.check_in, "lcd": b.lcd, "status": b.status, "amount": b.amount, "currency": b.currency,
             "open_ticket_id": open_ticket.get(b.tboh), "proactive": signals.get(b.tboh, []),
+            "refund_status": b.refund_status, "refund_eta": b.refund_eta,
         }
         for b in rows
     ]
@@ -64,3 +72,20 @@ def feed_event(
     b.status = body.status
     db.commit()
     return {"tboh": tboh, "status": body.status, "opened": proactive.sweep(only_tboh=tboh)}
+
+
+@router.post("/booking-feed/{tboh}/refund")
+def refund_event(
+    tboh: str, body: RefundEvent, _: Principal = Depends(require_staff), db: Session = Depends(get_db)
+) -> dict[str, Any]:
+    """Simulate the booking system moving a refund on; open tickets on the booking are told."""
+    _demo_only()
+    b = db.get(Booking, tboh)
+    if b is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Booking not found")
+    if b.status not in ("cancelled", "supplier_cancelled"):
+        b.status = "cancelled"
+    eta = utcnow() + timedelta(days=body.eta_days) if body.eta_days is not None else None
+    told = tracker.advance(db, b, body.stage, eta=eta)
+    db.commit()
+    return {"tboh": tboh, "stage": body.stage, "tickets_told": told, "opened": proactive.sweep(only_tboh=tboh)}

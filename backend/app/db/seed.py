@@ -20,6 +20,8 @@ Bookings with no ticket (4471950, 4472301, 4473009, 5520999, 6610777, 7730881) a
 for raising your own tickets and emails. One email from an unknown sender waits in the Inbox.
 Disruption: Marine Lights Hotel has three open tickets from three agencies tonight (Globetrek's
 Journey B ticket plus Skyline 4473555 and Northwind 6610555), so Disruptions suggests an incident.
+Tracker: Skyline's refund on 4471777 is with the supplier and on track (no ticket needed),
+4471905 was credited, and 4471882's refund (Journey A) is two days late.
 Proactive: Lotus Trails booking 7731204 is still on request 14h before check-in and nobody has
 written, so the proactive watch opens a case for it on its first run (within a minute of seeding).
 
@@ -276,6 +278,18 @@ def seed(db: Session, now: datetime | None = None, history: int = 0) -> None:
     db.flush()
     linkage.add_link(db, t1, t2, "tboh", "auto", "Same TBOH 4471882")
     add_event(db, t2, "linked", f"Auto-linked to #{t1.id}: same TBOH 4471882", at=now - 6 * H)
+    # The tracker shows why the agency came back: approved, but two days past the date given.
+    b_a.refund_status, b_a.refund_amount, b_a.refund_eta = "approved", b_a.amount, now - 2 * D
+    b_a.refund_requested_at, b_a.refund_with_supplier_at, b_a.refund_approved_at = now - 5 * D, now - 4 * D, now - 4 * D + 2 * H
+
+    # Self-service tracker: one refund on track and one credited, with no ticket. Typing
+    # 4471777 into New ticket tells Skyline it doesn't need to raise one.
+    for tboh, stage, eta in (("4471777", "with_supplier", now + 2 * D), ("4471905", "credited", now - 3 * D)):
+        b_r = _booking(db, tboh, sky, random.Random(int(tboh)), now + 20 * D, now + 5 * D)  # own rng: no shift
+        b_r.status, b_r.refund_status, b_r.refund_amount, b_r.refund_eta = "cancelled", stage, b_r.amount, eta
+        b_r.refund_requested_at, b_r.refund_with_supplier_at = now - 3 * D - 6 * D * (stage == "credited"), now - 1 * D - 6 * D * (stage == "credited")
+        if stage == "credited":
+            b_r.refund_approved_at, b_r.refund_credited_at = now - 5 * D, now - 3 * D
 
     # Bookings with no ticket yet: for raising your own tickets and emails against.
     _booking(db, "4471950", sky, rng, now + 9 * D, now - 1 * D)
@@ -440,7 +454,7 @@ def reset() -> None:
     with admin_session() as db:
         db.execute(
             text(
-                "TRUNCATE incident_updates, incidents, proactive_signals, inbound_emails, automation_changes, automations, idempotency_keys, pilot_settings, routing_config, backlog_items, contacts, side_thread_messages, side_thread_participants, side_threads, comments, "
+                "TRUNCATE tracker_lookups, incident_updates, incidents, proactive_signals, inbound_emails, automation_changes, automations, idempotency_keys, pilot_settings, routing_config, backlog_items, contacts, side_thread_messages, side_thread_participants, side_threads, comments, "
                 "timeline_events, ticket_links, tickets, bookings, users, agencies RESTART IDENTITY CASCADE"
             )
         )

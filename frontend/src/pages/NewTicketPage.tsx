@@ -3,7 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { ApiError, api, newKey, useApi } from "../api/client";
 import { isStaff, useAuth } from "../app/auth";
 import HotelTime from "../components/HotelTime";
-import type { Booking, Meta, TicketDetail } from "../api/types";
+import type { Booking, Meta, TicketDetail, TrackView } from "../api/types";
+import { TrackerCard } from "../components/Tracker";
 
 interface Suggestion {
   intent: string;
@@ -22,6 +23,7 @@ export default function NewTicketPage() {
   const [tboh, setTboh] = useState("");
   const [booking, setBooking] = useState<Booking | null>(null);
   const [bookingMsg, setBookingMsg] = useState<string | null>(null);
+  const [tracked, setTracked] = useState<TrackView | null>(null);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [priority, setPriority] = useState("P3");
@@ -51,6 +53,7 @@ export default function NewTicketPage() {
   const lookup = async () => {
     setBooking(null);
     setBookingMsg(null);
+    setTracked(null);
     const ref = tboh.trim();
     if (!ref) return;
     if (!/^\d{5,12}$/.test(ref)) {
@@ -59,6 +62,8 @@ export default function NewTicketPage() {
     }
     try {
       setBooking(await api<Booking>(`/bookings/${ref}`));
+      // Self-service first: if the answer is already known, say so before they write.
+      api<TrackView>(`/track/${ref}?source=new_ticket`).then(setTracked, () => setTracked(null));
     } catch (e) {
       setBookingMsg(e instanceof ApiError && e.status === 404 ? "No booking with this TBOH for your agency." : String(e));
     }
@@ -131,6 +136,15 @@ export default function NewTicketPage() {
               Check-in <HotelTime ts={booking.check_in} tz={booking.hotel_tz} compact /> · LCD{" "}
               <HotelTime ts={booking.lcd} tz={booking.hotel_tz} compact /> · booking {booking.status}
             </div>
+          </div>
+        )}
+
+        {tracked && (tracked.refund || tracked.open_cases.length > 0) && (
+          <div className="tracker-hint">
+            <div className="small">
+              <strong>{tracked.advice.needs_ticket ? "Before you write:" : "You may not need a ticket."}</strong>
+            </div>
+            <TrackerCard v={tracked} compact share={!staff} />
           </div>
         )}
 

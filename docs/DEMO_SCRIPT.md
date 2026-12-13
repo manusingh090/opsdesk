@@ -75,6 +75,15 @@ Reseed (or set Priya back to available) before running Journey A again.
    - **Change guest name before the last cancellation date** (Northwind), **auto-escalated by the SLA monitor**: its LCD − 2h deadline passed. Open it and show the timeline line *Auto-escalated … SLA breached*.
 5. Optional: on the Globetrek ticket, **Return to agent queue** with a note. Ownership goes back to Rohan.
 
+## Self-service tracker (Problem 2: repeat contacts), about 45 seconds, after Journey A
+
+**Say:** "Journey A happened because Skyline had no way to see the refund. Most of those follow-ups never need a person."
+
+1. Sign in as `ops@skyline.demo` and open **Track a booking**. 4471882 (Journey A) is first: supplier approved, **2 days late**, and *Case #1002 is already open*. 4471777 is with the supplier and on track; 4471905 was credited.
+2. Open **New ticket** and type TBOH 4471777: *You may not need a ticket. On track, expected by ...*. That ticket never gets written.
+3. **Share status with the traveller** and open the link in a private window: the same stages, no sign-in, no amount or supplier.
+4. As the lead, **Booking tracker** shows lookups, tickets avoided and traveller views. In **Booking feed** a refund move posts to any open ticket on that booking, and a refund a day late opens a proactive case.
+
 ## Disruption mode (Problem 4 at scale), about 60 seconds, after Journey D
 
 **Say:** "One hotel overbooks and three agencies write in within hours. Today three agents chase the same hotel and three agencies wait."

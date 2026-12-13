@@ -5,7 +5,8 @@ reads the bookings (the mock TBO Booking API) every minute and opens a case when
 
 - unconfirmed_near_checkin: a booking is still "on request" and the guest checks in
   within 24 hours;
-- supplier_cancelled: the supplier cancelled a booking whose check-in is still ahead.
+- supplier_cancelled: the supplier cancelled a booking whose check-in is still ahead;
+- refund_overdue: a refund is a day or more past the date the agency was given.
 
 A case is opened only if the booking has no open ticket already (someone is on it),
 and at most once per booking and rule (a unique row in ``proactive_signals``, claimed
@@ -23,7 +24,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -39,6 +40,8 @@ log = logging.getLogger(__name__)
 AUTOMATION_KEY = "proactive_cases"
 UNCONFIRMED_STATUSES = ("on request", "on_request", "pending")
 CHECKIN_WINDOW = timedelta(hours=24)
+REFUND_GRACE = timedelta(hours=24)
+REFUND_IN_PROGRESS = ("requested", "with_supplier", "approved")
 DESK = "TBO Ops Desk"
 
 
@@ -93,6 +96,22 @@ def findings_for(b: Booking, now: datetime) -> list[Finding]:
                 ),
             )
         )
+    if b.refund_status in REFUND_IN_PROGRESS and b.refund_eta is not None and now - b.refund_eta >= REFUND_GRACE:
+        late = now - b.refund_eta
+        out.append(
+            Finding(
+                rule="refund_overdue",
+                tboh=b.tboh,
+                intent="refund_delay",
+                title=f"Refund for booking {b.tboh} is overdue",
+                reason=f"the refund for booking {b.tboh} was expected {late.days or 1} day(s) ago and has not been credited",
+                message=(
+                    f"Hello, this is {DESK}. The refund for booking {b.tboh} at {b.hotel_name} was due in your wallet "
+                    f"by {b.refund_eta:%a %d %b} and has not arrived yet. We are chasing {b.supplier_name} now and "
+                    "will update you here. You don't need to raise a ticket."
+                ),
+            )
+        )
     return out
 
 
@@ -132,7 +151,7 @@ def sweep(now: datetime | None = None, only_tboh: str | None = None) -> list[dic
     with session_for(SYSTEM) as db:
         if not automations.is_enabled(db, AUTOMATION_KEY):
             return []
-        q = select(Booking).where(Booking.check_in > now)
+        q = select(Booking).where(or_(Booking.check_in > now, Booking.refund_status.in_(REFUND_IN_PROGRESS)))
         if only_tboh:
             q = q.where(Booking.tboh == only_tboh)
         bookings = db.scalars(q.order_by(Booking.check_in)).all()

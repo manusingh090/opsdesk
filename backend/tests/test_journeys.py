@@ -782,3 +782,35 @@ def test_zz_disruption_mode_incident_lifecycle():
 
     done = lead.post(f"/api/incidents/{inc['id']}/resolve", json={"body": "All guests rehoused; the hotel has confirmed tonight's arrivals.", "resolve_tickets": True}).json()
     assert done["status"] == "resolved" and done["open_tickets"] == 0
+
+
+def test_tracker_self_service_and_traveller_link():
+    sky = client("ops@skyline.demo")
+    on_track = sky.get("/api/track/4471777", params={"source": "new_ticket"}).json()
+    assert on_track["refund"]["status"] == "with_supplier" and on_track["advice"]["needs_ticket"] is False
+    late = sky.get("/api/track/4471882").json()
+    assert late["refund"]["late"] and late["open_cases"] and "already open" in late["advice"]["text"]
+    assert {b["tboh"] for b in sky.get("/api/track").json()} >= {"4471777", "4471905", "4471882"}
+    assert client("desk@globetrek.demo").get("/api/track/4471777").status_code == 404  # RLS
+
+    link = sky.post("/api/track/4471777/link").json()
+    pub = httpx.get(f"{API}/api{link['path'].replace('/t/', '/public/track/')}").json()  # no sign-in
+    assert pub["tboh"] == "4471777" and "amount" not in pub["refund"] and "open_cases" not in pub
+    assert httpx.get(f"{API}/api/public/track/4471777.9999999999.forged").status_code == 404
+
+    stats = client("lead@opsdesk.demo").get("/api/track/stats").json()
+    assert stats["lookups"] >= 2 and stats["avoided"] >= 1 and stats["traveller_views"] >= 1
+    assert sky.get("/api/track/stats").status_code == 403
+
+
+def test_refund_move_updates_open_tickets_on_the_booking():
+    lead, sky = client("lead@opsdesk.demo"), client("ops@skyline.demo")
+    t = sky.post("/api/tickets", json={"title": "Refund timing for 4471905", "description": "When will the refund for 4471905 arrive?", "tboh": "4471905", "priority": "P3"}).json()
+    try:
+        r = lead.post("/api/booking-feed/4471905/refund", json={"stage": "approved", "eta_days": 2}).json()
+        assert r["tickets_told"] == 1
+        seen = sky.get(f"/api/tickets/{t['id']}").json()
+        assert any("Refund update for booking 4471905" in c["body"] for c in seen["comments"])
+    finally:
+        lead.post("/api/booking-feed/4471905/refund", json={"stage": "credited"})
+        lead.patch(f"/api/tickets/{t['id']}", json={"status": "resolved"})

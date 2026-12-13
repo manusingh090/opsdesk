@@ -20,6 +20,7 @@ from app.api.routes import (
     live,
     pilot,
     incidents,
+    tracker,
     proactive,
     suppliers,
     reference,
@@ -92,6 +93,7 @@ app.include_router(briefing.router)
 app.include_router(proactive.router)
 app.include_router(suppliers.router)
 app.include_router(incidents.router)
+app.include_router(tracker.router)
 
 
 @app.get("/api/health")

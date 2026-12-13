@@ -87,6 +87,14 @@ class Booking(Base):
     status: Mapped[str] = mapped_column(String(20), default="confirmed")
     amount: Mapped[float | None] = mapped_column(Float)  # booking value (money at stake)
     currency: Mapped[str | None] = mapped_column(String(3))
+    # Refund after a cancellation, as the booking system reports it (self-service tracker).
+    refund_status: Mapped[str | None] = mapped_column(String(20))  # requested | with_supplier | approved | credited
+    refund_amount: Mapped[float | None] = mapped_column(Float)
+    refund_eta: Mapped[datetime | None] = mapped_column(TS)
+    refund_requested_at: Mapped[datetime | None] = mapped_column(TS)
+    refund_with_supplier_at: Mapped[datetime | None] = mapped_column(TS)
+    refund_approved_at: Mapped[datetime | None] = mapped_column(TS)
+    refund_credited_at: Mapped[datetime | None] = mapped_column(TS)
 
 
 class Ticket(Base):
@@ -585,4 +593,16 @@ class IncidentUpdate(Base):
     body: Mapped[str] = mapped_column(Text)
     actor_label: Mapped[str] = mapped_column(String(200))
     tickets: Mapped[int] = mapped_column(Integer, default=0)
+    at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+
+
+class TrackerLookup(Base):
+    """An agency (or its traveller, through a shared link) checked a booking's status itself."""
+
+    __tablename__ = "tracker_lookups"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    agency_id: Mapped[int] = mapped_column(ForeignKey("agencies.id"), index=True)
+    tboh: Mapped[str] = mapped_column(String(20), index=True)
+    source: Mapped[str] = mapped_column(String(12))  # portal | new_ticket | link
     at: Mapped[datetime] = mapped_column(TS, server_default=func.now())

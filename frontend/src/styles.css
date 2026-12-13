@@ -789,3 +789,32 @@ mark.mention { background: var(--teal-soft); color: var(--teal-2); font-weight: 
 .form label.check input { width: auto; }
 .chip-incident { background: var(--red-soft); border-color: #f8c9c9; color: #7f1d1d; font-weight: 600; }
 a.chip-incident:hover { text-decoration: none; filter: brightness(0.98); }
+
+/* ---------- self-service tracker ---------- */
+.tracker { margin-bottom: 12px; display: flex; flex-direction: column; gap: 10px; }
+.tracker.compact { padding: 12px 14px; }
+.tracker-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.refund { display: flex; flex-direction: column; gap: 6px; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.steps li { display: flex; flex-direction: column; gap: 3px; position: relative; padding-top: 4px; font-size: 12.5px; }
+.steps li::before { content: ""; position: absolute; top: 13px; left: 22px; right: -4px; height: 2px; background: var(--line); }
+.steps li:last-child::before { display: none; }
+.steps li.done::before { background: var(--green); }
+.steps li.current::before { background: var(--line); }
+.steps .dot { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--line); background: var(--card); display: grid; place-items: center; color: #fff; z-index: 1; }
+.steps li.done .dot { background: var(--green); border-color: var(--green); }
+.steps li.late .dot { background: var(--red); border-color: var(--red); }
+.steps li.current .step-label { font-weight: 600; }
+.late-pill { margin-left: 8px; }
+.good { color: var(--green); font-weight: 600; }
+.advice { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border-radius: 8px; font-size: 13px; }
+.advice svg { flex: none; margin-top: 2px; }
+.advice-ok { background: var(--green-soft); color: #065f46; }
+.advice-info { background: var(--blue-soft); color: #1e3a8a; }
+.advice-bad { background: var(--red-soft); color: #7f1d1d; }
+.tracker-hint { display: flex; flex-direction: column; gap: 6px; }
+.tracker-hint .tracker { margin-bottom: 0; background: #fbfcfd; }
+.track-search { margin-bottom: 12px; }
+.section-title { font-size: 15px; margin: 20px 0 10px; }
+.public-track { max-width: 560px; margin: 48px auto; padding: 0 16px; }
+.public-track h1 { margin: 6px 0 4px; font-size: 22px; }

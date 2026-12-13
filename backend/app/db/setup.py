@@ -42,6 +42,7 @@ _POLICIES: dict[str, str] = {
     "agencies": "app_is_staff() OR id = app_agency()",
     "users": "app_is_staff() OR agency_id = app_agency() OR agency_id IS NULL",
     "bookings": "app_is_staff() OR agency_id = app_agency()",
+    "tracker_lookups": "app_is_staff() OR agency_id = app_agency()",
     "tickets": "app_is_staff() OR agency_id = app_agency()",
     "ticket_links": "app_is_staff() OR agency_id = app_agency()",
     # Agencies only see public timeline events and external replies, never internal notes.
@@ -84,6 +85,13 @@ _PERSONAL_POLICIES: dict[str, tuple[str, str]] = {
 # Additive, idempotent changes for databases created before a column existed.
 # (create_all only creates missing tables, never missing columns.)
 _MIGRATIONS = [
+    "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS refund_status varchar(20)",
+    "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS refund_amount double precision",
+    "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS refund_eta timestamptz",
+    "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS refund_requested_at timestamptz",
+    "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS refund_with_supplier_at timestamptz",
+    "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS refund_approved_at timestamptz",
+    "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS refund_credited_at timestamptz",
     "ALTER TABLE tickets ADD COLUMN IF NOT EXISTS incident_id integer REFERENCES incidents(id) ON DELETE SET NULL",
     "CREATE INDEX IF NOT EXISTS ix_tickets_incident_id ON tickets (incident_id)",
     "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS amount double precision",

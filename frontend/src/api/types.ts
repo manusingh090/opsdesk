@@ -552,3 +552,50 @@ export interface IncidentDetail extends IncidentSummary {
   updates: { at: string; body: string; actor: string; tickets: number }[];
   members: TicketSummary[];
 }
+
+export interface RefundStep {
+  key: string;
+  label: string;
+  done: boolean;
+  current: boolean;
+  at: string | null;
+}
+
+export interface RefundView {
+  status: string;
+  label: string;
+  amount?: number | null;
+  currency?: string | null;
+  eta: string | null;
+  late: boolean;
+  late_by: string | null;
+  steps: RefundStep[];
+}
+
+export interface TrackView {
+  tboh: string;
+  agency_id: number;
+  agency?: string | null;
+  hotel_name: string;
+  city: string;
+  supplier_name: string;
+  check_in: string;
+  lcd: string | null;
+  hotel_tz: string;
+  status: string;
+  status_label: string;
+  refund: RefundView | null;
+  open_cases: { id: number; title: string; status: string; updated_at: string }[];
+  advice: { needs_ticket: boolean; tone: "ok" | "info" | "bad"; text: string };
+}
+
+export interface PublicTrack {
+  tboh: string;
+  hotel_name: string;
+  city: string;
+  check_in: string;
+  hotel_tz: string;
+  status_label: string;
+  refund: RefundView | null;
+  shared_by: string | null;
+}
