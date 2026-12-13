@@ -164,6 +164,7 @@ class TicketSummary(BaseModel):
     title: str
     agency_id: int
     agency_name: str
+    agency_tier: str | None = None
     tboh: str | None
     region: str
     priority: str

@@ -7,6 +7,7 @@ import { Icon } from "../../components/icons";
 import { PriorityPill, SlaBadge, StatusPill } from "../../components/ui";
 import { composerKeys, useShortcuts } from "../../app/shortcuts";
 import { isForeign, languageName } from "../../components/Language";
+import { TierBadge } from "../../components/Tier";
 import Reminders from "./Reminders";
 import type { Act } from "./shared";
 
@@ -48,7 +49,7 @@ export default function CaseHeader({ t, staff, busy, act, now }: { t: TicketDeta
           <div className="case-facts">
             {t.tboh && <span className="tboh">{t.tboh}</span>}
             <span>
-              <Icon name="building" size={14} /> {t.agency_name} · {t.region}
+              <Icon name="building" size={14} /> {t.agency_name} {staff && <TierBadge tier={t.agency_tier} />} · {t.region}
             </span>
             {t.hotel_name && (
               <span>

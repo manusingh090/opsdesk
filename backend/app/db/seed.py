@@ -56,7 +56,7 @@ from app.db.models import (
 )
 from app.db.session import admin_session, utcnow
 from app.db.setup import setup_database
-from app.tickets import linkage, side_threads, sla, templates
+from app.tickets import linkage, side_threads, sla, templates, tiers
 from app.tickets.money import REGION_CURRENCY
 from app.tickets.routing import DEFAULT_WEIGHTS
 from app.tickets.timeline import add_event
@@ -73,6 +73,9 @@ AGENCIES = [
     ("Northwind Journeys", "London", "GB", "EU", "help@northwind.demo", "Emma (Northwind Journeys)"),
     ("Lotus Trails", "Singapore", "SG", "APAC", "team@lotus.demo", "Mei (Lotus Trails)"),
 ]
+
+# Account tiers (USP #8): Globetrek is the biggest account, Skyline the next.
+AGENCY_TIERS = {"Globetrek Holidays": "platinum", "Skyline Travels": "gold"}
 
 STAFF = [
     # key, email, name, role, regions, priority skills, capacity, shift start, shift end, available
@@ -179,7 +182,9 @@ def _ticket(
     routing_score: float | None = None,
     resolved_at: datetime | None = None,
 ) -> Ticket:
-    deadline = sla.compute_due(created_at, priority, booking.check_in if booking else None, booking.lcd if booking else None)
+    deadline = sla.compute_due(
+        created_at, priority, booking.check_in if booking else None, booking.lcd if booking else None, agency.tier,
+    )
     t = Ticket(
         agency_id=agency.id,
         requester_id=requester.id,
@@ -237,7 +242,7 @@ def seed(db: Session, now: datetime | None = None, history: int = 0) -> None:
     agencies: dict[str, Agency] = {}
     requesters: dict[str, User] = {}
     for name, city, country, region, email, person in AGENCIES:
-        a = Agency(name=name, city=city, country=country, region=region)
+        a = Agency(name=name, city=city, country=country, region=region, tier=AGENCY_TIERS.get(name, "silver"))
         db.add(a)
         db.flush()
         agencies[region] = a
@@ -483,6 +488,7 @@ def seed(db: Session, now: datetime | None = None, history: int = 0) -> None:
             {r: ids or all_agents for r, ids in agent_ids.items()},
             hotels_by_region={r: [h for h, _c, _tz in hs] for r, hs in HOTELS.items()},
             suppliers=list(SUPPLIERS),
+            tier_factor={a.id: tiers.factor(a.tier) for a in agencies.values()},
         )
     db.commit()
     log.info(

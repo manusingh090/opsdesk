@@ -829,3 +829,17 @@ a.chip-incident:hover { text-decoration: none; filter: brightness(0.98); }
 .lang-chip { font-size: 11.5px; padding: 1px 6px; border-radius: 6px; background: var(--blue-soft); color: #1e3a8a; }
 .lang-edit .lang-chips { max-width: 360px; gap: 4px 10px; }
 .check-inline { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+
+/* ---------- account tiers ---------- */
+.tier { display: inline-block; font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; padding: 1px 6px; border-radius: 5px; vertical-align: 1px; }
+.tier-platinum { background: #1e293b; color: #e2e8f0; }
+.tier-gold { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+.tier-silver { background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; }
+.tier-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.tier-card { display: flex; flex-direction: column; gap: 6px; }
+.tier-card-head { display: flex; justify-content: space-between; align-items: center; }
+.tier-targets { display: flex; gap: 12px; font-size: 13px; }
+.tier-targets strong { color: var(--muted); font-weight: 600; margin-right: 2px; }
+.warn-text { color: #b45309; font-weight: 600; }
+.bad-text { color: var(--red); font-weight: 600; }
+.service-level { margin-top: 6px; }

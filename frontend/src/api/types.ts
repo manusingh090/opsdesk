@@ -22,6 +22,7 @@ export interface TicketSummary {
   title: string;
   agency_id: number;
   agency_name: string;
+  agency_tier?: string | null;
   tboh: string | null;
   region: string;
   priority: string;

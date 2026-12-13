@@ -1,6 +1,9 @@
 """Travel clock (Problem 4): SLA deadlines driven by check-in / LCD, not only priority.
 
-    due = min(created + target[priority], check-in - buffer, LCD - buffer)
+    due = min(created + target[priority] × tier factor, check-in - buffer, LCD - buffer)
+
+The tier factor comes from the agency's account tier (tickets/tiers.py): 1 for silver,
+0.75 for gold, 0.5 for platinum.
 
 Only travel anchors still in the future at creation count. The deadline never
 falls less than MIN_WINDOW after creation, so a ticket arriving an hour before
@@ -12,6 +15,8 @@ Breached: past due. The SLA monitor then auto-escalates it to an Escalation Mana
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+
+from app.tickets import tiers
 
 PRIORITY_TARGET = {
     "P1": timedelta(hours=4),
@@ -45,14 +50,16 @@ def _hours(td: timedelta) -> str:
 
 
 def compute_due(
-    created_at: datetime, priority: str, check_in: datetime | None, lcd: datetime | None
+    created_at: datetime, priority: str, check_in: datetime | None, lcd: datetime | None, tier: str | None = None
 ) -> Deadline:
-    target = PRIORITY_TARGET[priority]
-    candidates: list[tuple[datetime, str]] = [(created_at + target, f"{priority} target {_hours(target)}")]
+    target = tiers.scaled(PRIORITY_TARGET[priority], tier)
+    named = f"{tiers.label(tier)} " if tier and tiers.factor(tier) != 1.0 else ""
+    candidates: list[tuple[datetime, str]] = [(created_at + target, f"{named}{priority} target {_hours(target)}")]
     for label, anchor in (("check-in", check_in), ("LCD", lcd)):
         if anchor is not None and anchor > created_at:
             candidates.append((anchor - TRAVEL_BUFFER, f"{label} − {_hours(TRAVEL_BUFFER)}"))
-    due_at, basis = min(candidates, key=lambda c: c[0])
+    # On a tie the travel anchor is the better reason to give (it is why the time matters).
+    due_at, basis = min(reversed(candidates), key=lambda c: c[0])
     floor = created_at + MIN_WINDOW
     if due_at < floor:
         return Deadline(floor, f"{basis} (15 min floor)")

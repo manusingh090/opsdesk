@@ -63,6 +63,7 @@ def summary(t: Ticket, now: datetime, staff: bool = False, my_reminder_at: datet
         title=t.title,
         agency_id=t.agency_id,
         agency_name=t.agency.name,
+        agency_tier=t.agency.tier,
         tboh=t.tboh,
         region=t.region,
         priority=t.priority,

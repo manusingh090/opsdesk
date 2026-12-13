@@ -48,6 +48,7 @@ class Agency(Base):
     city: Mapped[str] = mapped_column(String(100))
     country: Mapped[str] = mapped_column(String(2))
     region: Mapped[str] = mapped_column(String(8))
+    tier: Mapped[str] = mapped_column(String(10), default="silver", server_default="silver")  # platinum | gold | silver
 
 
 class User(Base):

@@ -94,6 +94,14 @@ Reseed (or set Priya back to available) before running Journey A again.
 
 With an AI provider configured (`OPSDESK_LLM_API_KEY` and `OPSDESK_LLM_MODEL`), new tickets and replies are translated within seconds. On an agency ticket, **Reply in Spanish** previews the reply before sending. Without one, the button explains that translation is off.
 
+## Account tiers (Problem 4: the right SLA for the right account), about 30 seconds, after Journey D
+
+**Say:** "A platinum account and a two-booking agency shouldn't wait the same time."
+
+1. As the lead, open **Accounts**. Globetrek is Platinum (P2 in 4h), Skyline Gold (6h), the rest Silver (8h). Each tier shows whether the promise is kept.
+2. Move Northwind to **Platinum**: its open tickets get tighter deadlines at once, and their timelines say why. (Move it back afterwards.)
+3. Signed in as an agency, **New ticket** shows its own service level.
+
 ## Disruption mode (Problem 4 at scale), about 60 seconds, after Journey D
 
 **Say:** "One hotel overbooks and three agencies write in within hours. Today three agents chase the same hotel and three agencies wait."

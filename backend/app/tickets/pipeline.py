@@ -17,7 +17,8 @@ from app.tickets.timeline import add_event
 
 
 def apply_deadline(ticket: Ticket) -> sla.Deadline:
-    deadline = sla.compute_due(ticket.created_at, ticket.priority, ticket.check_in, ticket.lcd)
+    tier = ticket.agency.tier if ticket.agency is not None else None
+    deadline = sla.compute_due(ticket.created_at, ticket.priority, ticket.check_in, ticket.lcd, tier)
     ticket.sla_due_at = deadline.due_at
     ticket.sla_basis = deadline.basis
     return deadline

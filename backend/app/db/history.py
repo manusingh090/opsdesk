@@ -95,6 +95,7 @@ def generate_history(
     seed: int = 7,
     hotels_by_region: dict[str, list[str]] | None = None,
     suppliers: list[str] | None = None,
+    tier_factor: dict[int, float] | None = None,  # agency_id -> SLA factor of its tier
 ) -> int:
     rng = random.Random(seed)
     who = random.Random(seed + 1)  # supplier / hotel picks only: keeps `rng`'s sequence as it was
@@ -138,7 +139,7 @@ def generate_history(
                     pool.pop(0)
 
             priority = rng.choices(PRIORITIES, weights=PRIORITY_WEIGHTS)[0]
-            target = PRIORITY_TARGET[priority]
+            target = PRIORITY_TARGET[priority] * (tier_factor or {}).get(agency_id, 1.0)
             due = created + target
             share = rng.uniform(0.1, 0.95) if rng.random() < 0.86 else rng.uniform(1.05, 3.0)
             resolved = min(created + target * share, now - timedelta(minutes=5))

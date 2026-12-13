@@ -4,6 +4,7 @@ import { ApiError, api, newKey, useApi } from "../api/client";
 import { isStaff, useAuth } from "../app/auth";
 import HotelTime from "../components/HotelTime";
 import type { Booking, Meta, TicketDetail, TrackView } from "../api/types";
+import { TierBadge, hours } from "../components/Tier";
 import { TrackerCard } from "../components/Tracker";
 
 interface Suggestion {
@@ -18,6 +19,7 @@ export default function NewTicketPage() {
   const navigate = useNavigate();
   const meta = useApi<Meta>("/meta");
   const agencies = useApi<{ id: number; name: string; region: string }[]>(staff ? "/agencies" : null);
+  const account = useApi<{ tier: string; tier_label: string; targets: Record<string, number> }>(staff ? null : "/accounts/mine");
 
   const [agencyId, setAgencyId] = useState("");
   const [tboh, setTboh] = useState("");
@@ -100,6 +102,13 @@ export default function NewTicketPage() {
         <div>
           <h1>New ticket</h1>
           <p className="muted">Give us the TBOH and we pull the hotel, check-in and last cancellation date for you.</p>
+          {account.data && (
+            <p className="small service-level">
+              <TierBadge tier={account.data.tier} /> Your service level: we aim to resolve{" "}
+              {["P1", "P2", "P3", "P4"].map((p) => `${p} within ${hours(account.data!.targets[p])}`).join(", ")}, and
+              sooner when check-in or the last cancellation date is close.
+            </p>
+          )}
         </div>
       </header>
 

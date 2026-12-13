@@ -863,3 +863,24 @@ def test_lead_sets_team_languages():
         assert client("agent11@opsdesk.demo").patch(f"/api/agents/{clara['id']}", json={"languages": ["en"]}).status_code == 403
     finally:
         lead.patch(f"/api/agents/{clara['id']}", json={"languages": clara["languages"]})
+
+
+def test_account_tiers_shape_the_sla():
+    lead = client("lead@opsdesk.demo")
+    ov = lead.get("/api/accounts").json()
+    by_name = {a["name"]: a for a in ov["accounts"]}
+    assert by_name["Globetrek Holidays"]["tier"] == "platinum" and by_name["Globetrek Holidays"]["targets"]["P2"] == 4.0
+    assert [t["key"] for t in ov["tiers"]] == ["platinum", "gold", "silver"]
+    assert client("desk@globetrek.demo").get("/api/accounts").status_code == 403
+    assert client("desk@globetrek.demo").get("/api/accounts/mine").json()["tier_label"] == "Platinum"
+
+    nor_id = by_name["Northwind Journeys"]["id"]
+    assert client("agent11@opsdesk.demo").patch(f"/api/accounts/{nor_id}", json={"tier": "platinum"}).status_code == 403
+    try:
+        r = lead.patch(f"/api/accounts/{nor_id}", json={"tier": "platinum"}).json()
+        assert r["tier"] == "platinum"
+        t = client("help@northwind.demo").post("/api/tickets", json={"title": "Room type change", "description": "Please change the room type to a twin for our guests next month.", "priority": "P3"}).json()
+        d = lead.get(f"/api/tickets/{t['id']}").json()
+        assert d["agency_tier"] == "platinum" and d["sla"]["basis"].startswith("Platinum P3 target 12h")
+    finally:
+        lead.patch(f"/api/accounts/{nor_id}", json={"tier": "silver"})

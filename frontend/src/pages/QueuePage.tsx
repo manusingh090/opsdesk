@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { TierBadge } from "../components/Tier";
 import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router-dom";
 import { useApi } from "../api/client";
 import { useAuth } from "../app/auth";
@@ -159,6 +160,7 @@ export default function QueuePage() {
           </div>
           <div className="qcard-title">{t.title}</div>
           <div className="qcard-sub">
+            {!isRequester && <TierBadge tier={t.agency_tier} quiet />}{" "}
             {[isRequester ? null : t.agency_name, t.intent_label, ago(t.created_at, now)].filter(Boolean).join(" · ")}
           </div>
           <div className="qcard-foot">
