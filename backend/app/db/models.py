@@ -194,6 +194,8 @@ class Comment(Base):
     visibility: Mapped[str] = mapped_column(String(10))
     body: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+    # Staff @mentioned in an internal note (user ids); always empty on agency-visible replies.
+    mentions: Mapped[list[int]] = mapped_column(ARRAY(Integer), default=list, server_default="{}")
 
 
 # --- Side conversations (Journey C, Problem 3) ---

@@ -58,6 +58,26 @@ def _load(db: Session, ticket_id: int) -> Ticket:
     return t
 
 
+def _mentioned_staff(db: Session, body: CommentIn, visibility: str) -> list[User]:
+    """Check the @mentions of a note: internal notes only, real staff only, each named in the text.
+
+    Mentions never go on agency-visible replies, so nothing about who was pulled in can leak.
+    """
+    ids = sorted(set(body.mentions))
+    if not ids:
+        return []
+    if visibility != "internal":
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Mentions are only for internal notes")
+    users = db.scalars(select(User).where(User.id.in_(ids), User.role.in_(("agent", "em", "lead")))).all()
+    if len(users) != len(ids):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "You can only mention TBO staff")
+    text_ = body.body.strip()
+    for u in users:
+        if f"@{u.name}" not in text_:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"{u.name} is mentioned but not named in the note")
+    return sorted(users, key=lambda u: u.id)
+
+
 def _detail(db: Session, p: Principal, ticket_id: int) -> TicketDetail:
     db.expire_all()
     return detail(db, p, _load(db, ticket_id), utcnow())
@@ -336,6 +356,7 @@ def add_comment(
         response.headers[idempotency.REPLAY_HEADER] = "true"
         return _detail(db, p, t.id)
     visibility = body.visibility if p.is_staff else "external"
+    mentioned = _mentioned_staff(db, body, visibility)
     comment = Comment(
         agency_id=t.agency_id,
         ticket_id=t.id,
@@ -344,6 +365,7 @@ def add_comment(
         visibility=visibility,
         body=body.body.strip(),
         created_at=utcnow(),
+        mentions=[u.id for u in mentioned],
     )
     db.add(comment)
     db.flush()
@@ -360,6 +382,11 @@ def add_comment(
     if not p.is_staff:
         alerts.alert(
             db, user_id=t.assignee_id, ticket=t, kind="agency_reply", text_=f"{p.name} replied: {alerts.snippet(comment.body)}",
+            actor_id=p.user_id, actor_label=p.name,
+        )
+    for u in mentioned:
+        alerts.alert(
+            db, user_id=u.id, ticket=t, kind="mention", text_=f"{p.name} mentioned you: {alerts.snippet(comment.body)}",
             actor_id=p.user_id, actor_label=p.name,
         )
     db.commit()

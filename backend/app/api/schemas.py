@@ -94,6 +94,8 @@ class DeescalateIn(BaseModel):
 class CommentIn(BaseModel):
     body: str = Field(min_length=1, max_length=5000)
     visibility: Literal["external", "internal"] = "external"
+    # Staff picked with @ in an internal note; each must be named as "@<name>" in the body.
+    mentions: list[int] = Field(default_factory=list, max_length=10)
 
 
 class LinkIn(BaseModel):
@@ -218,6 +220,7 @@ class CommentOut(BaseModel):
     author_label: str
     visibility: str
     body: str
+    mentions: list[int] = []  # internal notes only
     email: EmailDeliveryOut | None = None
 
 

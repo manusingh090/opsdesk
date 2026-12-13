@@ -5,6 +5,7 @@ import { ago } from "../../components/ui";
 import TemplatePicker, { stillMissing } from "../../components/TemplatePicker";
 import { usePresence } from "../../app/presence";
 import { composerKeys, useShortcuts } from "../../app/shortcuts";
+import { useMentions, withMentions } from "./Mentions";
 import { TypingWarning } from "./Presence";
 import type { Act } from "./shared";
 import SideThreads from "./SideThreads";
@@ -65,11 +66,13 @@ export default function Threads({ t, staff, busy, act, now }: { t: TicketDetail;
             key={tab}
             items={tab === "internal" ? internal : external}
             internal={tab === "internal"}
-            placeholder={tab === "internal" ? "Add an internal note (only TBO staff see this)" : staff ? `Reply to ${t.agency_name}` : "Write to the TBO ops desk"}
+            placeholder={tab === "internal" ? "Add an internal note (only TBO staff see this). Type @ to mention someone" : staff ? `Reply to ${t.agency_name}` : "Write to the TBO ops desk"}
             closed={t.status === "closed"}
             busy={busy}
             now={now}
-            onSend={(body, key) => act("/comments", { body, visibility: tab === "internal" ? "internal" : "external" }, "POST", key)}
+            onSend={(body, key, mentions) =>
+              act("/comments", { body, visibility: tab === "internal" ? "internal" : "external", ...(mentions.length ? { mentions } : {}) }, "POST", key)
+            }
             templatesFor={staff && tab === "agency" ? t.id : null}
           />
         )}
@@ -94,7 +97,7 @@ function Messages({
   closed: boolean;
   busy: boolean;
   now: number;
-  onSend: (body: string, key: string) => Promise<boolean>;
+  onSend: (body: string, key: string, mentions: number[]) => Promise<boolean>;
   templatesFor: number | null; // ticket id: offer reply templates (staff, agency tab)
 }) {
   const [body, setBody] = useState("");
@@ -104,13 +107,16 @@ function Messages({
   const toFill = stillMissing(body, missing);
   const [key, setKey] = useState(newKey); // one key per draft: retries and double-clicks post once
   useEffect(() => setKey(newKey()), [body]);
+  const area = useRef<HTMLTextAreaElement>(null);
+  const mention = useMentions(internal, body, setBody, area); // @name in internal notes only
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (await onSend(body, key)) {
+    if (await onSend(body, key, mention.ids())) {
       setBody("");
       setMissing([]);
       setKey(newKey());
+      mention.reset();
     }
   };
 
@@ -125,7 +131,7 @@ function Messages({
                 <strong>{c.author_label}</strong>
                 <span className="muted small push-right">{ago(c.at, now)}</span>
               </div>
-              <p className="pre">{c.body}</p>
+              <p className="pre">{internal && c.mentions?.length ? withMentions(c.body, c.mentions, mention.staff) : c.body}</p>
               {c.email && <EmailLine e={c.email} />}
             </li>
           ))}
@@ -134,12 +140,16 @@ function Messages({
       {!closed && (
         <form onSubmit={submit} className="composer">
           <textarea
+            ref={area}
             value={body}
             onChange={(e) => {
               setBody(e.target.value);
+              mention.track(e.target.value, e.target.selectionStart);
               typing(box);
             }}
-            onKeyDown={composerKeys}
+            onKeyDown={(e) => mention.onKeyDown(e) || composerKeys(e)}
+            onBlur={() => mention.track("", 0)}
+            {...mention.textareaProps}
             rows={Math.min(12, Math.max(3, body.split("\n").length + 1))}
             placeholder={placeholder}
             className={internal ? "internal" : ""}
@@ -150,6 +160,7 @@ function Messages({
               Fill in before sending: {toFill.map((f) => `[${f}]`).join(", ")}
             </p>
           )}
+          {mention.list}
           <TypingWarning box={box} />
           <div className="composer-foot">
             {templatesFor !== null && (

@@ -103,6 +103,7 @@ _MIGRATIONS = [
     "CREATE INDEX IF NOT EXISTS outbound_emails_due_idx ON outbound_emails (next_attempt_at) WHERE status = 'queued'",
     "CREATE INDEX IF NOT EXISTS notifications_user_created_idx ON notifications (user_id, created_at DESC)",
     "CREATE INDEX IF NOT EXISTS notifications_created_idx ON notifications (created_at)",
+    "ALTER TABLE comments ADD COLUMN IF NOT EXISTS mentions integer[] NOT NULL DEFAULT '{}'",
     "CREATE INDEX IF NOT EXISTS reminders_due_idx ON reminders (due_at) WHERE status = 'pending'",
     "CREATE INDEX IF NOT EXISTS reminders_user_pending_idx ON reminders (user_id, ticket_id) WHERE status = 'pending'",
     "CREATE INDEX IF NOT EXISTS notifications_unread_idx ON notifications (user_id) WHERE read_at IS NULL",

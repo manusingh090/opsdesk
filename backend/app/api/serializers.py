@@ -176,7 +176,10 @@ def detail(db: Session, p: Principal, t: Ticket, now: datetime) -> TicketDetail:
             for e in events
         ],
         comments=[
-            CommentOut(id=c.id, at=c.created_at, author_label=c.author_label, visibility=c.visibility, body=c.body)
+            CommentOut(
+                id=c.id, at=c.created_at, author_label=c.author_label, visibility=c.visibility, body=c.body,
+                mentions=list(c.mentions or []) if c.visibility == "internal" else [],
+            )
             for c in comments
         ],
         allowed_transitions=allowed_transitions(p, t),

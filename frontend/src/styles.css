@@ -585,3 +585,7 @@ details.more > summary { cursor: pointer; }
 .reminder-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
 .reminder-list li { display: flex; align-items: center; gap: 10px; }
 .reminder-list .muted { flex: 1; overflow-wrap: anywhere; }
+.mention-list { list-style: none; margin: -4px 0 0; padding: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(15, 23, 42, .12); max-width: 360px; }
+.mention-list li { padding: 6px 8px; border-radius: 6px; cursor: pointer; font-size: 13px; display: flex; justify-content: space-between; gap: 10px; }
+.mention-list li.on, .mention-list li:hover { background: var(--teal-soft); }
+mark.mention { background: var(--teal-soft); color: var(--teal-2); font-weight: 600; border-radius: 4px; padding: 0 2px; }

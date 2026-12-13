@@ -68,7 +68,7 @@ export interface TicketDetail extends TicketSummary {
   related: LinkedTicket[]; // confirmed as the same kind of issue on another booking
   suggested_links: { link_id: number; ticket: LinkedTicket; reason: string }[];
   timeline: { id: number; at: string; kind: string; summary: string; actor_label: string; public: boolean }[];
-  comments: { id: number; at: string; author_label: string; visibility: "external" | "internal"; body: string; email?: EmailDelivery | null }[];
+  comments: { id: number; at: string; author_label: string; visibility: "external" | "internal"; body: string; mentions?: number[]; email?: EmailDelivery | null }[];
   allowed_transitions: string[];
   can_escalate: boolean;
   can_deescalate: boolean;
@@ -398,4 +398,10 @@ export interface ReminderItem {
   due_at: string;
   note: string;
   created_at: string;
+}
+
+export interface StaffMember {
+  id: number;
+  name: string;
+  role: "agent" | "em" | "lead";
 }

@@ -918,6 +918,8 @@ called inside the transaction that makes the change:
 | Someone else escalates your ticket | the previous owner | escalated |
 | The SLA monitor auto-escalates your breached ticket | the previous owner | sla_breached |
 | Your ticket becomes at risk (same rule as the queue) | the owner | sla_at_risk |
+| Someone @mentions you in an internal note | you | mention |
+| Your reminder is due | you | reminder |
 
 Nobody is alerted about their own action. The at-risk check runs in the SLA
 monitor; a `dedupe_key` of ticket plus deadline makes it fire once, and again
@@ -932,13 +934,39 @@ monitor; the ticket timeline keeps the history.
 
 - **No alert if nobody owns the ticket** (read). An agency reply on an
   unassigned ticket alerts no one; it still shows in Triage.
-- **Staff replies and notes don't alert** (read). Only mentions will (2.3).
+- **Staff replies and notes don't alert the owner** (read). Only an @mention
+  does.
 - **Escalated tickets get no at-risk alert** (read). Their clock is not
   "workable", same as the queue.
 - **An alert whose ticket another process deletes disappears with it**
   (cascade). Tickets are not deleted today.
 - **No email or desktop notification** (by design for now). If the tab is
   closed, the count waits until you come back.
+
+### @mentions in internal notes
+
+**What it does.** In the Internal tab, typing `@` opens a list of staff (agents,
+EMs and leads). Arrows move, Enter or Tab picks, Esc closes. Picking writes
+`@Aisha Khan (Agent 07)` into the note. When the note is saved, each person
+still named in it gets a "mention" alert. Saved notes show mentions highlighted.
+
+**How it works.** The browser (`frontend/src/pages/ticket/Mentions.tsx`) keeps
+the ids of people picked and sends only those whose `@name` is still in the
+text, as `mentions` on `POST /api/tickets/{id}/comments`. The server
+(`_mentioned_staff` in `backend/app/api/routes/tickets.py`) refuses mentions on
+anything but an internal note, of anyone who is not staff, or of anyone not
+named in the text, before anything is saved. It stores the ids on the comment
+(`comments.mentions`) and alerts each person in the same transaction, never the
+author. `GET /api/staff` feeds the picker (staff only).
+
+**Weak spots.**
+
+- **Names are matched as text** (read). Renaming a user later leaves old notes
+  showing the old name, unhighlighted.
+- **No mentions in agency replies or side threads** (by design). Supplier
+  threads could use them later.
+- **Mentioning someone does not give them the ticket** (by design). It is an
+  alert, not a transfer.
 
 ### Reminders
 
