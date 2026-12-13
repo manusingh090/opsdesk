@@ -2,8 +2,8 @@
 
 The five journeys from the brief (A–E), each followed by the features we built beyond it. They run in this order because later steps depend on earlier ones (for example, the handover at the end picks up the Hindi ticket raised in Journey B).
 
-- **Full run:** about 14 minutes.
-- **7-minute cut:** only the rows marked ★ in the table.
+- **Full run:** about 16 minutes.
+- **8-minute cut:** only the rows marked ★ in the table.
 
 ## Before you start
 
@@ -35,16 +35,16 @@ Then open http://localhost:8080. Every account uses the password in `OPSDESK_DEM
 
 | # | Segment | Gap | Time | ★ |
 |---|---|---|---|---|
-| 1 | Opener: we spotted it before they wrote (proactive cases, money at stake) | P1 P4 | 0:45 | ★ |
+| 1 | Opener: we spotted it before they wrote (proactive cases, arrival radar) | P1 P4 | 1:30 | ★ |
 | 2 | Journey A: one refund, three contacts | P1 | 1:30 | ★ |
-| 3 | Why Skyline came back: playbook, rating, self-service tracker | P1 P2 | 1:15 | ★ playbook only |
+| 3 | Why Skyline came back: promise ledger, playbook, rating, tracker | P1 P2 | 1:30 | ★ promise and playbook |
 | 4 | Journey B: routing by region, priority and availability | P2 | 1:15 | ★ |
 | 5 | Multilingual desk | P2 | 0:45 | |
 | 6 | Journey C: a supplier thread survives a transfer | P3 | 1:15 | ★ |
 | 7 | The supplier answers by magic link | P3 | 0:30 | |
 | 8 | Journey D: travel clock and escalation | P4 | 1:30 | ★ |
 | 9 | A fair clock: account tiers, SLA pause, holidays | P4 | 0:45 | |
-| 10 | Disruption mode: one incident for many agencies | P4 | 1:00 | ★ |
+| 10 | Disruption mode and Plan B: one incident, every guest rehoused | P4 | 1:30 | ★ |
 | 11 | Journey E: insights and data | P5 P6 | 1:00 | ★ |
 | 12 | Suppliers and satisfaction | P5 | 0:45 | |
 | 13 | Close: partner API, shift handover, pilot gate and cost | P1 P2 + ask | 1:45 | ★ pilot gate only |
@@ -53,7 +53,7 @@ P1 to P6 are the six gaps in the brief: no context, rigid routing, fragile threa
 
 ---
 
-## 1. Opener: we spotted it before they wrote, 0:45 ★
+## 1. Opener: we spotted it before they wrote, 1:30 ★
 
 **Say:** "Today's tool waits for the agency to complain. OpsDesk watches the bookings."
 
@@ -64,6 +64,11 @@ P1 to P6 are the six gaps in the brief: no context, rigid routing, fragile threa
    - the desk's message to the agency already in the Agency tab;
    - **Money at stake: SGD 770, guest's stay at risk**.
 3. **Admin → Booking feed (demo)**: on booking **5520999** click **Supplier cancels**. A *Supplier cancelled booking 5520999: rebooking needed* case opens at once, before Globetrek knows. "The agency hears it from us first."
+4. **Arrival radar**: every guest arriving in the next 24 hours, ranked by risk.
+   - The Marine Lights arrivals score **80, high**: the hotel and its supplier are on the scorecard watch list, 3 other open problems at the hotel, a case open, arriving within 6 hours.
+   - **Hotels asked: 6**: with *Automatic reconfirmation* on, the radar already asked each high-risk hotel to reconfirm.
+   - On Journey C's booking **4472610** click **Copy hotel link** and open it in a private window: no sign-in. Answer **The room is ready** with `CP-55120`. Back on the radar it shows **Reconfirmed** and its risk drops to 0.
+   - "If the hotel reports a problem, or is silent 4 hours before check-in, OpsDesk opens the case itself."
 
 ## 2. Journey A: one refund, three contacts, 1:30 ★
 
@@ -81,13 +86,16 @@ P1 to P6 are the six gaps in the brief: no context, rigid routing, fragile threa
    - **Linked case:** the two earlier tickets, linked automatically by TBOH, with no third-party app.
    - The **Gold** badge: Skyline's account tier (segment 9).
 
-## 3. Why Skyline came back, and how it doesn't happen again, 1:15 (★ playbook only)
+## 3. Why Skyline came back, and how it doesn't happen again, 1:30 (★ promise and playbook)
 
-1. **Playbook.** Open Journey A's first, resolved ticket.
+1. **Promise ledger.** Open Journey A's first, resolved ticket. **Promises to the agency** shows Aisha's *"within 48 hours"*, **broken**: the reply was read, the due time set in Dubai time, and nobody went back to Skyline in time.
+   - "Promises are tracked like SLAs: the owner is alerted before one lapses."
+   - Open **Promises**: Journey C has *"within 3 hours"* coming due, and there is a kept rate per agent.
+2. **Playbook.** On the same resolved ticket:
    - The **Playbook: Refund delay** card shows 3 of 5 steps done. The skipped required step is *Set a reminder for the date you gave the agency*. "That is exactly why Skyline came back on day 4."
    - On the new ticket, click **Fill reply** (the refund template, filled for this booking), **Remind me in 48h** and **Move to pending**: three clicks, each ticked.
-2. **Rating.** The same resolved ticket shows Skyline's answer: **Poor (2/5), effort hard**, *"We were told 48 hours. It is day 4…"*. That score alerted Aisha. Today the agency would answer **Not solved**, which reopens the ticket instead of starting a new contact.
-3. **Self-service tracker.** As Skyline, open **Track a booking**:
+3. **Rating.** The same resolved ticket shows Skyline's answer: **Poor (2/5), effort hard**, *"We were told 48 hours. It is day 4…"*. That score alerted Aisha. Today the agency would answer **Not solved**, which reopens the ticket instead of starting a new contact.
+4. **Self-service tracker.** As Skyline, open **Track a booking**:
    - 4471882: supplier approved, **2 days late**, a case already open;
    - 4471777: on track;
    - 4471905: credited.
@@ -160,7 +168,7 @@ P1 to P6 are the six gaps in the brief: no context, rigid routing, fragile threa
 2. In **All open**, Lotus's late check-in request (TBOH 7731900) shows **Paused · 21h left**. It is pending on Lotus's answer and never shows as at risk while it waits. When Lotus replies, the deadline moves out by the time spent waiting.
 3. **SLA calendar** shows each region's holidays (Christmas, Boxing Day, Republic Day, UAE National Day…) and what a P3 raised now would get. P3 and P4 skip holidays; P1, P2 and check-in never do.
 
-## 10. Disruption mode: one incident for many agencies, 1:00 ★
+## 10. Disruption mode and Plan B: every guest rehoused, 1:30 ★
 
 **Say:** "One hotel overbooks and three agencies write in within hours. Today three agents chase the same hotel and three agencies wait."
 
@@ -169,8 +177,16 @@ P1 to P6 are the six gaps in the brief: no context, rigid routing, fragile threa
    - an Escalation Manager owns it;
    - every ticket joins;
    - each agency's case now says TBO is handling a wider disruption.
-3. Write one update (*"We are moving every affected guest to the Sea Breeze, 5 minutes away, at TBO's cost"*) and **Send to 3 agencies**. Open the Skyline ticket: the update is there.
-4. Don't resolve the incident during the demo: that also resolves Journey B's and D's tickets.
+3. **Find rooms for everyone** (Plan B):
+   - it holds the nearest equivalent free room for every affected booking: **Sea Breeze Residency, 4★, 0.5 km** for all four;
+   - each is priced in its agency's own currency;
+   - the supplier is at fault, so TBO would cover any extra cost and claim it back from the supplier. Here the Sea Breeze costs less, so it shows **No extra cost**.
+
+   **Confirm all 4 and tell the agencies**: four new bookings (8000001…), the old ones marked rebooked, and each agency gets the new booking in its case.
+4. Write one update (*"Every affected guest is booked at the Sea Breeze, 5 minutes away, at TBO's cost"*) and **Send to 3 agencies**. Open the Skyline ticket: the new booking and the update are both there.
+   - "A ticketing tool tracks the problem. This solved four stays in two clicks."
+5. Plan B also works on a single ticket (the **Plan B: a room nearby** card on any staff ticket with a booking).
+6. Don't resolve the incident during the demo: that also resolves Journey B's and D's tickets.
 
 ## 11. Journey E: insights and data, 1:00 ★
 
@@ -218,7 +234,7 @@ P1 to P6 are the six gaps in the brief: no context, rigid routing, fragile threa
 
 | Segment | Changes |
 |---|---|
-| 1 | a supplier-cancelled case on 5520999 |
+| 1 | a supplier-cancelled case on 5520999; booking 4472610 reconfirmed by the hotel |
 | 2 | a new Skyline ticket on 4471882 |
 | 3 | the playbook ticks, a reminder, the new ticket set to pending |
 | 4 | Priya unavailable (set her back), Journey B ticket routed |
@@ -227,7 +243,7 @@ P1 to P6 are the six gaps in the brief: no context, rigid routing, fragile threa
 | 7 | booking 4472610 confirmed |
 | 8 | the Globetrek ticket escalated |
 | 9 | the tier move, if not reverted |
-| 10 | the Marine Lights incident |
+| 10 | the Marine Lights incident; four guests rebooked at the Sea Breeze (its rooms are used up) |
 | 13 | an API key and webhook for Lotus; Rohan unavailable and his tickets with Priya |
 
 Run the reseed command at the top to start again.
