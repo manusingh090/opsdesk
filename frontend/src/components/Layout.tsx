@@ -4,6 +4,7 @@ import { useApi } from "../api/client";
 import { useAuth } from "../app/auth";
 import { useLive, useLiveReload, usePollMs } from "../app/live";
 import { ShortcutProvider, keyLabel, useOpenShortcutHelp, useShortcuts } from "../app/shortcuts";
+import AlertBell from "./AlertBell";
 import PageErrorBoundary from "./PageErrorBoundary";
 import { initials } from "./ui";
 import { BrandMark, Icon, type IconName } from "./icons";
@@ -275,6 +276,7 @@ function AppShell({ home }: { home: string }) {
               <span className="live-dot" aria-hidden /> {connected ? "Live" : "Reconnecting…"}
             </span>
             <TopSearch home={home} />
+            {staff && <AlertBell />}
             <button type="button" className="btn btn-ghost btn-small shortcut-hint" onClick={openHelp} title="Keyboard shortcuts" aria-label="Keyboard shortcuts">
               <kbd>?</kbd>
             </button>

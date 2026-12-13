@@ -23,6 +23,7 @@ const PATHS = {
   check: "M20 6L9 17l-5-5",
   back: "M19 12H5 M12 19l-7-7 7-7",
   expand: "M15 3h6v6 M9 21H3v-6 M21 3l-7 7 M3 21l7-7",
+  bell: "M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9 M13.7 21a2 2 0 0 1-3.4 0",
 } satisfies Record<string, string>;
 
 export type IconName = keyof typeof PATHS;

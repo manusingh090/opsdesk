@@ -372,3 +372,21 @@ export interface Triage {
   classifier_intent: string | null;
   classifier_confidence: number | null;
 }
+
+export type AlertKind = "assigned" | "agency_reply" | "sla_at_risk" | "sla_breached" | "escalated" | "mention" | "reminder";
+
+export interface AlertItem {
+  id: number;
+  kind: AlertKind;
+  text: string;
+  ticket_id: number;
+  ticket_title: string;
+  actor_label: string;
+  created_at: string;
+  read: boolean;
+}
+
+export interface AlertList {
+  unread: number;
+  items: AlertItem[];
+}

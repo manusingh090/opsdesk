@@ -179,12 +179,15 @@ start of every database transaction, the API tells Postgres who is asking
 
 ```python
 connection.execute(
-    text("SELECT set_config('app.role', :r, true), set_config('app.agency_id', :a, true)"),
-    {"r": role, "a": agency},
+    text(
+        "SELECT set_config('app.role', :r, true), set_config('app.agency_id', :a, true), "
+        "set_config('app.user_id', :u, true)"
+    ),
+    {"r": role, "a": agency, "u": user},
 )
 ```
 
-Each table has a policy that reads those two values (`backend/app/db/setup.py`):
+Each table has a policy that reads the role and agency (`backend/app/db/setup.py`):
 
 ```python
 "tickets":         "app_is_staff() OR agency_id = app_agency()",
@@ -194,7 +197,21 @@ Each table has a policy that reads those two values (`backend/app/db/setup.py`):
 ```
 
 In plain words: staff see everything; an agency sees only rows with its own
-`agency_id`, and only the public ones. The same rule applies to writing. This
+`agency_id`, and only the public ones.
+
+Alerts (`notifications`) are the one table where rows belong to a person, so
+they use `app.user_id` and two policies instead of one:
+
+```python
+"notifications": ("user_id = app_user() OR app_is_system()",          # read, change, delete
+                  "app_is_staff() OR agency_id = app_agency()"),       # insert
+```
+
+You read and mark only your own alerts, even as a lead. Anyone allowed to act on
+the ticket may insert one, because an alert is usually caused by someone else
+(a lead assigning you a ticket, an agency replying). For the same reason the
+insert never reads the row back: the model sets `implicit_returning=False`, since
+Postgres checks `RETURNING` against the read policy. The same rule applies to writing. This
 fired during this review: an agency session tried to write an internal note,
 and Postgres refused it (see the change log at the end).
 
@@ -873,6 +890,45 @@ that ticket. Several tabs of one person count once. Nothing is stored.
 - **A missed list after a "resync"** (read). If a browser falls 500 events
   behind, its queue is cleared and the current list is only sent again when it
   next changes.
+
+### Alerts (the bell)
+
+**What it does.** Staff get a bell in the top bar with an unread count and their
+latest 20 alerts. Clicking one opens the ticket and marks it read; "Mark all
+read" clears the count. Agencies have no bell.
+
+**How it works.** `backend/app/platform/alerts.py` has one function, `alert()`,
+called inside the transaction that makes the change:
+
+| When | Who is alerted | Kind |
+|---|---|---|
+| A ticket is routed or assigned to someone, or an EM returns it | the new owner | assigned |
+| The agency replies in the portal or by email | the owner | agency_reply |
+| A ticket is escalated (by hand or by the SLA monitor) | the EM it went to | escalated |
+| Someone else escalates your ticket | the previous owner | escalated |
+| The SLA monitor auto-escalates your breached ticket | the previous owner | sla_breached |
+| Your ticket becomes at risk (same rule as the queue) | the owner | sla_at_risk |
+
+Nobody is alerted about their own action. The at-risk check runs in the SLA
+monitor; a `dedupe_key` of ticket plus deadline makes it fire once, and again
+only if the deadline moves. Each alert queues a `{"type":"alerts","user_id":…}`
+live event, delivered at commit and sent by the hub only to that user's
+sockets; the bell then refetches `GET /api/alerts`. Marking read
+(`POST /api/alerts/{id}/read`, `POST /api/alerts/read-all`) announces to your
+own other tabs the same way. Alerts older than 30 days are deleted by the SLA
+monitor; the ticket timeline keeps the history.
+
+**Weak spots.**
+
+- **No alert if nobody owns the ticket** (read). An agency reply on an
+  unassigned ticket alerts no one; it still shows in Triage.
+- **Staff replies and notes don't alert** (read). Only mentions will (2.3).
+- **Escalated tickets get no at-risk alert** (read). Their clock is not
+  "workable", same as the queue.
+- **An alert whose ticket another process deletes disappears with it**
+  (cascade). Tickets are not deleted today.
+- **No email or desktop notification** (by design for now). If the tab is
+  closed, the count waits until you come back.
 
 ---
 

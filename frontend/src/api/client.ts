@@ -56,6 +56,7 @@ export async function api<T>(
     const body = await res.json().catch(() => null);
     throw new ApiError(res.status, errorMessage(body, `${res.status} ${res.statusText}`));
   }
+  if (res.status === 204) return undefined as T; // no body (e.g. "mark as read")
   return (await res.json()) as T;
 }
 

@@ -24,6 +24,16 @@ _FUNCTIONS = [
       SELECT nullif(current_setting('app.agency_id', true), '')::integer
     $$
     """,
+    """
+    CREATE OR REPLACE FUNCTION app_user() RETURNS integer LANGUAGE sql STABLE AS $$
+      SELECT nullif(current_setting('app.user_id', true), '')::integer
+    $$
+    """,
+    """
+    CREATE OR REPLACE FUNCTION app_is_system() RETURNS boolean LANGUAGE sql STABLE AS $$
+      SELECT coalesce(current_setting('app.role', true), '') = 'system'
+    $$
+    """,
 ]
 
 # table -> USING expression. With no WITH CHECK clause, Postgres applies USING to writes too,
@@ -55,6 +65,15 @@ _POLICIES: dict[str, str] = {
     "reply_templates": "app_is_staff()",
 }
 
+# Alerts belong to one person, so they get two policies instead of one USING expression:
+# - read, change, delete: only your own (or background jobs running as system);
+# - insert: anyone allowed to act on the ticket, because what causes an alert is often
+#   someone else's action (a lead assigning you a ticket, an agency replying). Inserts must
+#   not use RETURNING, which Postgres checks against the read policy (see platform/alerts.py).
+_PERSONAL_POLICIES: dict[str, tuple[str, str]] = {
+    "notifications": ("user_id = app_user() OR app_is_system()", "app_is_staff() OR agency_id = app_agency()"),
+}
+
 # Additive, idempotent changes for databases created before a column existed.
 # (create_all only creates missing tables, never missing columns.)
 _MIGRATIONS = [
@@ -80,6 +99,9 @@ _MIGRATIONS = [
     "ALTER TABLE inbound_emails ADD CONSTRAINT inbound_emails_status_ck CHECK (status in "
     "('ticket_created','appended','duplicate','unmatched','held','reading','converted'))",
     "CREATE INDEX IF NOT EXISTS outbound_emails_due_idx ON outbound_emails (next_attempt_at) WHERE status = 'queued'",
+    "CREATE INDEX IF NOT EXISTS notifications_user_created_idx ON notifications (user_id, created_at DESC)",
+    "CREATE INDEX IF NOT EXISTS notifications_created_idx ON notifications (created_at)",
+    "CREATE INDEX IF NOT EXISTS notifications_unread_idx ON notifications (user_id) WHERE read_at IS NULL",
 ]
 
 
@@ -120,4 +142,11 @@ def setup_database() -> None:
             conn.execute(text(f"ALTER TABLE {table} FORCE ROW LEVEL SECURITY"))
             conn.execute(text(f"DROP POLICY IF EXISTS agency_isolation ON {table}"))
             conn.execute(text(f"CREATE POLICY agency_isolation ON {table} USING ({using})"))
-    log.info("schema ready; RLS enforced on %d tables", len(_POLICIES))
+        for table, (own, insert) in _PERSONAL_POLICIES.items():
+            conn.execute(text(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY"))
+            conn.execute(text(f"ALTER TABLE {table} FORCE ROW LEVEL SECURITY"))
+            conn.execute(text(f"DROP POLICY IF EXISTS own_rows ON {table}"))
+            conn.execute(text(f"DROP POLICY IF EXISTS insert_for_ticket ON {table}"))
+            conn.execute(text(f"CREATE POLICY own_rows ON {table} USING ({own})"))
+            conn.execute(text(f"CREATE POLICY insert_for_ticket ON {table} FOR INSERT WITH CHECK ({insert})"))
+    log.info("schema ready; RLS enforced on %d tables", len(_POLICIES) + len(_PERSONAL_POLICIES))

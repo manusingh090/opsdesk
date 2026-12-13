@@ -32,6 +32,7 @@ from sqlalchemy.orm import Session
 from app.db.models import ACTIVE_STATUSES, REGIONS, WORKABLE_STATUSES, RoutingConfig, Ticket, User
 from app.db.session import utcnow
 from app.tickets.side_threads import note_transfer
+from app.platform import alerts
 from app.tickets.timeline import add_event
 
 DEFAULT_WEIGHTS = {"region": 0.35, "skill": 0.25, "load": 0.25, "owner": 0.15}
@@ -299,6 +300,9 @@ def route_ticket(db: Session, ticket: Ticket, case_ids: set[int], actor_label: s
             f"Routed to {decision.agent_name} ({decision.score:.2f}): {decision.reason}",
             actor_label=actor_label,
             data=snapshot,
+        )
+        alerts.owner_changed(
+            db, ticket, previous_owner, why=f"Routed to you: {decision.reason}", actor_id=None, actor_label=actor_label
         )
     else:
         ticket.assignee_id = None

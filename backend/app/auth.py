@@ -66,7 +66,7 @@ class Principal:
 
     @property
     def rls(self) -> RlsContext:
-        return RlsContext(self.role, self.agency_id)
+        return RlsContext(self.role, self.agency_id, self.user_id)
 
 
 def issue_token(user: User) -> str:

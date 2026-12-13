@@ -32,7 +32,7 @@ from app.db.models import (
 )
 from app.db.session import SYSTEM, session_for, utcnow
 from app.mail import outbox
-from app.platform import automations
+from app.platform import alerts, automations
 from app.tickets import escalation, idempotency, linkage, pipeline, routing
 from app.tickets.factory import new_ticket
 from app.tickets.priority import AGENCY_PRIORITIES
@@ -262,6 +262,9 @@ def assign(ticket_id: int, body: AssignIn, p: Principal = Depends(require_staff)
         who = "themselves" if user.id == p.user_id else user.name
         t.routing_reason = f"Assigned manually by {p.name}"
         add_event(db, t, "assigned", f"Assigned to {who} by {p.name} (manual)", actor_label=p.name, actor_id=p.user_id)
+        alerts.owner_changed(
+            db, t, previous_owner, why=f"Assigned to you by {p.name}", actor_id=p.user_id, actor_label=p.name
+        )
     note_transfer(db, t, previous_owner, t.assignee_id, actor_label=p.name)
     db.commit()
     return _detail(db, p, t.id)
@@ -339,6 +342,11 @@ def add_comment(
             outbox.queue_reply(db, t, comment)
     else:
         add_event(db, t, "note", f"Internal note by {p.name}", actor_label=p.name, actor_id=p.user_id)
+    if not p.is_staff:
+        alerts.alert(
+            db, user_id=t.assignee_id, ticket=t, kind="agency_reply", text_=f"{p.name} replied: {alerts.snippet(comment.body)}",
+            actor_id=p.user_id, actor_label=p.name,
+        )
     db.commit()
     return _detail(db, p, t.id)
 

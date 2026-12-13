@@ -10,9 +10,10 @@ export interface Present {
 }
 
 export interface LiveEvent {
-  type: "ticket" | "agents" | "inbox" | "automations" | "resync" | "hello" | "presence";
+  type: "ticket" | "agents" | "inbox" | "automations" | "resync" | "hello" | "presence" | "alerts";
   ticket_id?: number | null;
   agency_id?: number | null;
+  user_id?: number; // alerts events only; the server sends them to that user alone
   people?: Present[]; // presence events only (staff)
 }
 

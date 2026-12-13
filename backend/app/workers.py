@@ -3,8 +3,9 @@
 Each job is a plain function run in a thread on a fixed interval. A failing run is
 logged and retried on the next tick; it never stops the loop.
 
-- SLA monitor: auto-escalates tickets past their travel-clock deadline, and purges
-  expired idempotency keys.
+- SLA monitor: auto-escalates tickets past their travel-clock deadline, alerts owners
+  of tickets that just became at risk, and purges expired idempotency keys and alerts
+  older than 30 days.
 - Reading monitor: finishes reading that a crash or restart left half-done (emails
   still "reading", portal tickets still unread). Safe on every API instance: each
   item is decided under a row lock and checked again first.
@@ -21,6 +22,7 @@ from app.ai import ticket_reading
 from app.config import Settings
 from app.mail import intake, outbox
 from app.mail.imap_poller import ImapPoller
+from app.platform import alerts
 from app.tickets.escalation import sweep_breaches
 from app.tickets.idempotency import purge_expired as purge_expired_keys
 
@@ -46,8 +48,12 @@ async def every(stop: asyncio.Event, seconds: float, name: str, job: Callable[[]
 
 def sla_job() -> str | None:
     n = sweep_breaches()
+    risky = alerts.sweep_at_risk()
     purge_expired_keys()
-    return f"auto-escalated {n} ticket(s)" if n else None
+    alerts.purge_old()
+    done = [f"auto-escalated {n} ticket(s)"] if n else []
+    done += [f"alerted {risky} owner(s) of at-risk tickets"] if risky else []
+    return "; ".join(done) or None
 
 
 def email_reading_job() -> str | None:
