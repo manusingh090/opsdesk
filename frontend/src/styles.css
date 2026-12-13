@@ -940,3 +940,15 @@ pre.code { background: #0f172a; color: #e2e8f0; padding: 12px 14px; border-radiu
 .promise-pill-withdrawn { background: #f1f5f9; color: #475569; }
 .promise-row { margin-bottom: 8px; }
 .page-head > .toggle { flex: none; }
+
+/* ---------- arrival radar ---------- */
+.risk { display: inline-block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; padding: 2px 7px; border-radius: 6px; }
+.risk-high { background: var(--red-soft); color: var(--red); }
+.risk-medium { background: var(--amber-soft); color: #92400e; }
+.risk-low { background: var(--green-soft); color: #065f46; }
+.chip-ok { background: var(--green-soft); border-color: #a7f3d0; color: #065f46; font-size: 11px; }
+.rec { font-weight: 600; }
+.rec-confirmed { color: var(--green); }
+.rec-problem, .rec-no_answer { color: var(--red); }
+.rec-requested { color: #92400e; }
+.radar td { vertical-align: top; }

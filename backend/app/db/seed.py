@@ -24,6 +24,7 @@ Tracker: Skyline's refund on 4471777 is with the supplier and on track (no ticke
 4471905 was credited, and 4471882's refund (Journey A) is two days late.
 Multilingual: Northwind 6610808 is in Spanish, worked by Clara (no Spanish) through translations.
 SLA pause: Lotus 7731900 is pending on the agency's answer, so its P3 clock is paused.
+Arrival radar: 4471300, 5520300, 6610300 and 7731300 arrive within 24h, confirmed and low risk.
 Proactive: Lotus Trails booking 7731204 is still on request 14h before check-in and nobody has
 written, so the proactive watch opens a case for it on its first run (within a minute of seeding).
 
@@ -508,6 +509,11 @@ def seed(db: Session, now: datetime | None = None, history: int = 0) -> None:
     )
     _booking(db, "6610777", nor, rng, now - 1 * D, now - 4 * D)
 
+    # Arrival radar: ordinary confirmed arrivals in the next 24 hours (low risk), next to the
+    # risky ones above (unconfirmed, at Marine Lights, with open cases). Own rng: no shift.
+    for tboh, agency, hours in (("4471300", sky, 9), ("5520300", glo, 11), ("6610300", nor, 16), ("7731300", lot, 20)):
+        _booking(db, tboh, agency, random.Random(int(tboh)), now + hours * H, now - 1 * D)
+
     # SLA calendar: each region's public holidays (P3/P4 targets skip them).
     for region, day, name in calendar.defaults(now.year):
         db.add(Holiday(region=region, day=day, name=name))
@@ -571,7 +577,7 @@ def reset(attempts: int = 5) -> None:
                 db.execute(text("SET LOCAL lock_timeout = '10s'"))
                 db.execute(
                     text(
-                        "TRUNCATE promises, handovers, holidays, surveys, webhook_receipts, webhook_deliveries, webhook_subscriptions, api_keys, tracker_lookups, incident_updates, incidents, proactive_signals, inbound_emails, automation_changes, automations, idempotency_keys, pilot_settings, routing_config, backlog_items, contacts, side_thread_messages, side_thread_participants, side_threads, comments, "
+                        "TRUNCATE reconfirmations, promises, handovers, holidays, surveys, webhook_receipts, webhook_deliveries, webhook_subscriptions, api_keys, tracker_lookups, incident_updates, incidents, proactive_signals, inbound_emails, automation_changes, automations, idempotency_keys, pilot_settings, routing_config, backlog_items, contacts, side_thread_messages, side_thread_participants, side_threads, comments, "
                         "timeline_events, ticket_links, tickets, bookings, users, agencies RESTART IDENTITY CASCADE"
                     )
                 )

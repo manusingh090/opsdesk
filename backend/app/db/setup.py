@@ -47,6 +47,7 @@ _POLICIES: dict[str, str] = {
     "surveys": "app_is_staff() OR agency_id = app_agency()",
     "handovers": "app_is_staff()",
     "promises": "app_is_staff()",
+    "reconfirmations": "app_is_staff()",
     "playbooks": "app_is_staff()",
     "playbook_steps": "app_is_staff()",
     "ticket_playbook_steps": "app_is_staff()",

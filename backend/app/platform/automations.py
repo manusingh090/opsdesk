@@ -67,6 +67,11 @@ SPECS: dict[str, Spec] = {
             "The handover brief is still built from OpsDesk's own data; there is just no AI summary. Nothing is sent to the LLM provider.",
         ),
         Spec(
+            "auto_reconfirm", "Automatic reconfirmation",
+            "The arrival radar asks the hotel to reconfirm every high-risk arrival in the next 24 hours.",
+            "The radar still ranks arrivals; staff ask hotels to reconfirm by hand. Silence 4h before check-in is still chased.",
+        ),
+        Spec(
             "email_intake", "Email intake",
             "Turns emails to the support mailbox into tickets and replies.",
             "Emails are kept in the Inbox as 'held' and processed when intake is switched back on.",

@@ -1117,3 +1117,32 @@ def test_promise_ledger_tracks_what_we_told_the_agency():
     assert lead.post(f"/api/promises/{pr['id']}", json={"action": "withdraw"}).status_code == 409
     lead.post(f"/api/tickets/{t['id']}/comments", json={"body": "Noted, thank you."})  # no time commitment, no promise
     assert len(lead.get(f"/api/tickets/{t['id']}").json()["promises"]) == 1
+
+
+def test_arrival_radar_and_hotel_reconfirmation():
+    lead, sky = client("lead@opsdesk.demo"), client("ops@skyline.demo")
+    assert sky.get("/api/arrivals").status_code == 403
+    radar = {a["tboh"]: a for a in lead.get("/api/arrivals").json()["arrivals"]}
+    assert radar["4472610"]["level"] == "high" and "Not confirmed yet" in radar["4472610"]["reasons"]  # Journey C
+    assert radar["4471300"]["level"] == "low"
+
+    r = lead.post("/api/arrivals/4472610/reconfirm").json()
+    url = f"{API}/api/public/reconfirm/{r['path'].removeprefix('/c/')}"
+    seen = httpx.get(url).json()  # the hotel, no sign-in
+    assert seen["booking"]["tboh"] == "4472610" and "Skyline" not in str(seen)
+    assert httpx.post(url, json={"confirmed": True}).status_code == 422  # number needed
+    done = httpx.post(url, json={"confirmed": True, "confirmation_number": "CP-55120"}).json()
+    assert done["status"] == "confirmed"
+    after = {a["tboh"]: a for a in lead.get("/api/arrivals").json()["arrivals"]}
+    assert after["4472610"]["risk"] == 0 and after["4472610"]["reconfirmation"]["confirmation_number"] == "CP-55120"
+    t = next(i for i in sky.get("/api/tickets").json()["items"] if i["tboh"] == "4472610")
+    assert any(e["kind"] == "reconfirm" for e in sky.get(f"/api/tickets/{t['id']}").json()["timeline"])  # the agency hears it
+    assert httpx.post(url, json={"confirmed": True, "confirmation_number": "again"}).status_code == 422
+
+    # A problem reported by the hotel opens a proactive case for a booking nobody wrote about.
+    p = lead.post("/api/arrivals/6610300/reconfirm").json()
+    purl = f"{API}/api/public/reconfirm/{p['path'].removeprefix('/c/')}"
+    httpx.post(purl, json={"confirmed": False, "note": "We are overbooked tonight; we can offer our sister hotel."})
+    case = next(i for i in lead.get("/api/tickets", params={"view": "all", "tboh": "6610300"}).json()["items"])
+    assert case["channel"] == "proactive"
+    lead.post("/api/booking-feed/4472610", json={"status": "on request"})  # leave Journey C as seeded

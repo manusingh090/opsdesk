@@ -815,6 +815,28 @@ class Promise(Base):
     closed_at: Mapped[datetime | None] = mapped_column(TS)
 
 
+
+class Reconfirmation(Base):
+    """A hotel asked to reconfirm a booking before the guest arrives (arrival radar). Staff only."""
+
+    __tablename__ = "reconfirmations"
+    __table_args__ = (
+        CheckConstraint("status in ('requested','confirmed','problem','no_answer')", name="reconfirmations_status_ck"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tboh: Mapped[str] = mapped_column(String(20), index=True)
+    agency_id: Mapped[int] = mapped_column(ForeignKey("agencies.id"), index=True)
+    recipient_name: Mapped[str] = mapped_column(String(200))
+    recipient_email: Mapped[str] = mapped_column(String(200))
+    status: Mapped[str] = mapped_column(String(10), default="requested")
+    requested_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+    requested_by_label: Mapped[str] = mapped_column(String(200))
+    answered_at: Mapped[datetime | None] = mapped_column(TS)
+    confirmation_number: Mapped[str | None] = mapped_column(String(60))
+    note: Mapped[str | None] = mapped_column(Text)
+
+
 @event.listens_for(Ticket, "before_insert")
 def _ticket_language(_mapper: Any, _conn: Any, t: Ticket) -> None:
     if t.language is None:
