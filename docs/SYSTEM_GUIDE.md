@@ -1165,6 +1165,39 @@ the background reading runs it shows a turning ring and updates by itself.
 - Add `Content-Security-Policy`, `X-Frame-Options` and `Referrer-Policy` in
   nginx, and cache `index.html` with `no-cache`.
 
+### Urgency board
+
+**What it does.** `/board` (every staff role, under Queues) shows all open
+tickets in columns by SLA time left: Breached, Under 1 hour, Today (under 8
+hours), Later, and No SLA when any ticket lacks a clock. Above the columns is
+the team (agents and EMs) with each person's load against their capacity and
+whether they are off shift. Filters: All, Unassigned, Escalated, P1 only.
+
+**How it works.** `frontend/src/pages/BoardPage.tsx`, front end only. It reads
+`GET /api/tickets?view=open&limit=500` and `GET /api/agents`, reloads on live
+ticket events and polls when the live connection is down. SLA columns are
+recomputed every 15 seconds in the browser.
+
+- **Assigning:** drag a ticket onto a person, or click a ticket and pick a
+  person in the side panel (the keyboard path). Both call the existing
+  `POST /api/tickets/{id}/assign`, so the same rules, timeline entry and alert
+  apply. Any staff member can assign, as on the ticket page.
+- **Undo:** the toast after each assignment has Undo for 10 seconds, which
+  assigns the ticket back to its previous owner (or to triage).
+- **Warnings, not blocks:** assigning past someone's capacity, or to someone
+  off shift, goes through and the toast says so.
+- **Escalated tickets** can't be dragged or reassigned here, because the assign
+  API refuses them; an EM handles those.
+
+**Weak spots.**
+
+- **500 tickets at most** (read). Past that the board shows the most urgent
+  500 only.
+- **Undo is a second assignment** (read). It adds its own timeline entry and
+  alert rather than erasing the first.
+- **Drag and drop needs a mouse** (read). Touch screens and keyboards use the
+  side panel instead.
+
 ### Keyboard shortcuts
 
 **What it does.** `?` opens a list of the keys that work on the current page.
