@@ -787,9 +787,16 @@ The provider webhook checks a shared secret with a constant-time comparison.
 ### Correcting intake from the Inbox
 
 Intake never waits for a person: every email is acted on as it arrives. The
-Inbox shows, on each row, what OpsDesk read ("Read by AI: Refund delay · 92%
-sure · booking 4471882 · urgent"; the booking is the one intake matched, not
-only numbers the reader pulled out), and offers two corrections afterwards.
+Inbox (`pages/InboxPage.tsx`) has two panes. The left lists emails (sender,
+time, subject, a snippet and what intake did), unknown senders first, with
+filters for All, Needs an agency, New tickets and Added to cases, and a count
+for today in the header. The right shows the selected email in full and a
+"What OpsDesk read" panel: the AI summary, type, how sure and by what (AI or
+keyword rules), the booking intake matched (not only numbers the reader pulled
+out), what intake did, and the step-by-step flow on request. Under it are large
+buttons: open the ticket, the two corrections below, or, for an unknown sender,
+choose the agency. Below 900px wide the list shows alone and an email opens in
+its place. The demo test-email form sits behind "Send a test email".
 Both are staff only (`api/routes/inbox.py`, `mail/intake.split` and
 `mail/intake.join`), take a row lock on the email, and add an internal timeline
 note plus a "Corrected" step to the email's flow.
