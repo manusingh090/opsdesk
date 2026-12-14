@@ -9,9 +9,10 @@ from sqlalchemy.orm import Session
 
 from app.ai.language import LANGUAGES
 from app.api.schemas import AgentOut, AgentPatch
-from app.auth import Principal, get_db, require_staff
+from app.auth import Principal, get_db, require_roles, require_staff
 from app.db.models import ACTIVE_STATUSES, Ticket, User
 from app.db.session import utcnow
+from app.reports import staffing
 from app.tickets import routing
 
 router = APIRouter(prefix="/api", tags=["agents"])
@@ -48,6 +49,12 @@ class StaffOut(BaseModel):
     id: int
     name: str
     role: str
+
+
+@router.get("/agents/staffing")
+def staffing_forecast(_: Principal = Depends(require_roles("lead", "em")), db: Session = Depends(get_db)) -> dict:
+    """Tickets expected per region per hour for the next 24 hours, against who is on shift."""
+    return staffing.compute(db)
 
 
 @router.get("/staff", response_model=list[StaffOut])

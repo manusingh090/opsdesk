@@ -1073,3 +1073,14 @@ pre.code { background: #0f172a; color: #e2e8f0; padding: 12px 14px; border-radiu
 .learned-list > li { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
 .learned-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .learned-text { margin: 8px 0 10px; line-height: 1.55; }
+
+/* Staffing forecast (Team page). */
+.staffing-short { margin: 0 0 12px; padding-left: 18px; color: var(--red); font-weight: 600; font-size: 13.5px; }
+.staffing-grid { display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
+.staffing-row { display: grid; grid-template-columns: 170px 1fr; gap: 12px; align-items: center; }
+.staffing-strip { display: grid; grid-template-columns: repeat(24, 1fr); gap: 2px; }
+.staffing-cell { position: relative; height: 26px; border-radius: 3px; background: var(--teal); }
+.staffing-cell.short { background: var(--red); }
+.staffing-cell.empty { background: var(--line); }
+.staffing-cell i { position: absolute; left: 2px; bottom: -15px; font-size: 10px; font-style: normal; color: var(--muted); }
+.staffing-grid .staffing-row { padding-bottom: 12px; }

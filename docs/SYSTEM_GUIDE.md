@@ -797,6 +797,23 @@ theme, more common on well-rated tickets, and two vague ones.
 **Weak spots.** Exact shapes only: two replies that differ by a word are two
 candidates. Correlation, not cause: a reply rated well may just sit on easier tickets.
 
+### Staffing forecast
+
+**What it does.** On the Team page (lead, EM): tickets expected per region per hour
+for the next 24 hours, against agents on shift, with shortfalls as sentences.
+
+**How it works.** `backend/app/reports/staffing.py`, `GET /api/agents/staffing`. Each
+region's tickets a day over the last 28 days are spread over a fixed business-day
+curve in the region's time zone; each high-risk arrival from the radar adds half a
+ticket over the 6 hours before check-in; an open disruption adds 30% for 6 hours.
+Agents needed = expected ÷ 4 tickets an agent-hour; on shift = available agents whose
+UTC shift covers the hour, a two-region agent counting half in each. A gap under a
+quarter of an agent is absorbed; otherwise it is rounded to whole agents (at least
+one). Short hours merge into windows, bridging one-hour dips.
+
+**Weak spots.** The curve is an assumption: the synthetic history has no daily
+pattern. EMs are not counted as capacity.
+
 ### Instant answers to "any update?"
 
 **What it does.** When an agency message only asks for an update, OpsDesk answers

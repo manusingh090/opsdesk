@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api, useApi } from "../api/client";
+import StaffingCard from "../components/StaffingCard";
 import { useAuth } from "../app/auth";
 import { useLiveReload, usePollMs } from "../app/live";
 import { Empty, ErrorBox, Loading } from "../components/ui";
@@ -209,6 +210,7 @@ export default function AgentsPage() {
           </table>
         </div>
       )}
+      {(user?.role === "lead" || user?.role === "em") && <StaffingCard />}
     </div>
   );
 }

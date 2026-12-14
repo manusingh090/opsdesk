@@ -1186,6 +1186,13 @@ def test_learned_replies_are_for_leads_and_ems():
     assert client("agent07@opsdesk.demo").get("/api/templates/learned").status_code == 403
 
 
+def test_staffing_forecast_is_for_leads_and_ems():
+    r = client("lead@opsdesk.demo").get("/api/agents/staffing").json()
+    assert r["regions"] and all(len(x["slots"]) == 24 for x in r["regions"])
+    assert all(w["text"].endswith(" time") for w in r["shortfalls"])
+    assert client("agent07@opsdesk.demo").get("/api/agents/staffing").status_code == 403
+
+
 def test_arrival_radar_and_hotel_reconfirmation():
     lead, sky = client("lead@opsdesk.demo"), client("ops@skyline.demo")
     assert sky.get("/api/arrivals").status_code == 403
