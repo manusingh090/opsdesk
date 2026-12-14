@@ -109,6 +109,8 @@ _MIGRATIONS = [
     "ALTER TABLE side_thread_participants ADD COLUMN IF NOT EXISTS portal_seen_at timestamptz",
     "ALTER TABLE side_thread_messages ADD COLUMN IF NOT EXISTS via varchar(10)",
     "ALTER TABLE contacts ADD COLUMN IF NOT EXISTS level integer NOT NULL DEFAULT 1",
+    "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS group_ref varchar(20)",
+    "CREATE INDEX IF NOT EXISTS ix_bookings_group_ref ON bookings (group_ref)",
     "ALTER TABLE notifications DROP CONSTRAINT IF EXISTS notifications_kind_ck",
     "ALTER TABLE notifications ADD CONSTRAINT notifications_kind_ck CHECK (kind in ('assigned','agency_reply','sla_at_risk','sla_breached','escalated','mention','reminder','supplier_reply','low_csat','handover','promise_due','promise_broken','arrival_risk','supplier_silent'))",
     "ALTER TABLE agencies ADD COLUMN IF NOT EXISTS tier varchar(10) NOT NULL DEFAULT 'silver'",

@@ -1222,6 +1222,24 @@ def test_archive_months_follow_row_level_security():
     assert client("agent07@opsdesk.demo").get("/api/exports/archive").status_code == 403
 
 
+def test_a_group_booking_is_one_case_and_reconfirms_in_one_click():
+    lead, lotus = client("lead@opsdesk.demo"), client("team@lotus.demo")
+    first = lead.get("/api/tickets", params={"view": "all", "tboh": "7720107"}).json()["items"][0]
+    g = lead.get(f"/api/tickets/{first['id']}/group").json()
+    assert g["group_ref"] == "GRP-7720" and g["counts"]["rooms"] == 8 and g["counts"]["confirmed"] == 6
+    assert g["can_reconfirm"] == 2 and next(r for r in g["rooms"] if r["this"])["tboh"] == "7720107"
+    assert lead.post(f"/api/tickets/{first['id']}/group/reconfirm").json()["asked"] == 2
+    assert lead.post(f"/api/tickets/{first['id']}/group/reconfirm").json()["asked"] == 0  # already asked
+    # Another room's ticket joins the same case.
+    t = lotus.post("/api/tickets", json={"title": "Room 7720103 needs a cot", "description": "Please add a baby cot.",
+                                         "tboh": "7720103", "priority": "P3"}).json()
+    d = read_ticket(lead, t["id"])
+    assert first["id"] in [c["id"] for c in d["case"]]
+    assert lotus.get(f"/api/tickets/{first['id']}/group").status_code == 403  # staff only
+    tick = lead.get("/api/tickets", params={"view": "all", "tboh": "4471882"}).json()["items"][0]
+    assert lead.get(f"/api/tickets/{tick['id']}/group").json() is None  # not a group booking
+
+
 def test_arrival_radar_and_hotel_reconfirmation():
     lead, sky = client("lead@opsdesk.demo"), client("ops@skyline.demo")
     assert sky.get("/api/arrivals").status_code == 403

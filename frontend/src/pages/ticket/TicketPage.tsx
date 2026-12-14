@@ -1,5 +1,6 @@
 import { useContext, useState } from "react";
 import CaseHistoryCard from "./CaseHistoryCard";
+import GroupCard from "./GroupCard";
 import PlanBCard from "./PlanBCard";
 import PromisesCard from "./PromisesCard";
 import PlaybookCard from "./PlaybookCard";
@@ -130,6 +131,7 @@ function TicketBody({ id }: { id: number }) {
             </div>
 
             {staff && <CaseHistoryCard t={t} />}
+            {staff && <GroupCard t={t} onChanged={ticket.reload} />}
             {staff && <PromisesCard t={t} onChanged={ticket.reload} now={now} />}
             {staff && <PlaybookCard t={t} onChanged={ticket.reload} now={now} />}
             {staff && <PlanBCard t={t} onChanged={ticket.reload} now={now} />}

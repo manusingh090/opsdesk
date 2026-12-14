@@ -18,12 +18,12 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.ai.intent_data import INTENTS
-from app.db.models import Ticket, TicketLink
+from app.db.models import Booking, Ticket, TicketLink
 
 SUGGEST_WINDOW = timedelta(days=14)
 MAX_SUGGESTIONS = 3
 CASE_STATUSES = ("auto", "confirmed")
-CASE_KINDS = ("tboh", "manual")  # "intent" links are related, never part of the case
+CASE_KINDS = ("tboh", "group", "manual")  # "intent" links are related, never part of the case
 
 
 def _pair(x: int, y: int) -> tuple[int, int]:
@@ -75,6 +75,21 @@ def link_on_create(db: Session, ticket: Ticket, auto: bool = True) -> tuple[list
             else:
                 add_link(db, ticket, other, "tboh", "suggested", f"Same TBOH {ticket.tboh} (auto-linking paused)")
                 suggested.append(other)
+            already.add(other.id)
+
+    # Rooms booked as one group (a wedding, a conference) are one case: link the group's other tickets.
+    ref = db.scalar(select(Booking.group_ref).where(Booking.tboh == ticket.tboh)) if ticket.tboh else None
+    if ref:
+        siblings = select(Booking.tboh).where(Booking.group_ref == ref, Booking.tboh != ticket.tboh)
+        for other in db.scalars(
+            select(Ticket).where(Ticket.agency_id == ticket.agency_id, Ticket.tboh.in_(siblings), Ticket.id != ticket.id)
+            .order_by(Ticket.created_at)
+        ):
+            if other.id in already:
+                continue
+            add_link(db, ticket, other, "group", "auto" if auto else "suggested",
+                     f"Same group booking {ref}" + ("" if auto else " (auto-linking paused)"))
+            (linked if auto else suggested).append(other)
             already.add(other.id)
 
     if ticket.intent:

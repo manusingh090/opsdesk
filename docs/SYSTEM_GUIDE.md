@@ -870,6 +870,23 @@ downloads one, checked against the index under the caller's RLS. Kill switch
 or GCS with lifecycle rules. A failure after writing files but before the commit leaves
 those records in the file twice on the next run; the index (one row per ticket) stays right.
 
+### Group bookings as one case
+
+**What it does.** Rooms booked as one group are one case: tickets about any room
+link together, and the ticket page shows every room with one reconfirm-all action.
+
+**How it works.** `Booking.group_ref`. `linkage.link_on_create` links a new ticket to
+the same agency's tickets on the group's other bookings (kind `group`, part of the case
+like same-booking links; only suggested while auto-linking is paused).
+`backend/app/tickets/groups.py` and `api/routes/groups.py`:
+`GET /api/tickets/{id}/group` lists the rooms (status, latest reconfirmation, open
+ticket), `POST /api/tickets/{id}/group/reconfirm` calls the arrival radar's `request`
+for every unconfirmed room not already asked (once per booking while open).
+
+**Weak spots.** The group reference is mocked on the bookings table; the real TBO
+Booking API would supply it. There is no bulk Plan B for a group yet (disruption mode
+rehouses by hotel, which covers an overbooked group's hotel).
+
 ### Instant answers to "any update?"
 
 **What it does.** When an agency message only asks for an update, OpsDesk answers

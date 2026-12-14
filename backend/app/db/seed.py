@@ -599,6 +599,24 @@ def seed(db: Session, now: datetime | None = None, history: int = 0) -> None:
     add_event(db, t_w, "status", "Status open → pending (waiting for the agency): SLA paused", actor_label=staff["a15"].name, public=True, at=now - 2 * H)
     _booking(db, "4473009", sky, rng, now + 6 * D, now + 3 * D)
 
+    # A wedding block for Lotus: 8 rooms at Marina Bay Lotus arriving in 26 hours, two still on request.
+    # Its own random source and created last, so no other demo ticket or number moves.
+    grp_rng, group = random.Random(7720), []
+    for n in range(1, 9):
+        b = _booking(db, f"77201{n:02d}", lot, grp_rng, now + 26 * H, now - 1 * D)
+        b.hotel_name, b.city, b.hotel_tz, b.supplier_name = "Marina Bay Lotus", "Singapore", "Asia/Singapore", "Atlas Room Exchange"
+        b.status, b.group_ref = ("on request" if n >= 7 else "confirmed"), "GRP-7720"
+        group.append(b)
+    db.flush()
+    _ticket(
+        db, agency=lot, requester=requesters["APAC"], booking=group[6], intent="booking_confirmation", priority="P2",
+        title="Wedding group GRP-7720: 2 of 8 rooms still on request",
+        description="Our wedding group GRP-7720 arrives tomorrow. Rooms 7720107 and 7720108 are still on request; "
+                    "the other six are confirmed. Please get the last two confirmed before the guests travel.",
+        created_at=now - 2 * H, status="open", assignee=staff["a15"],
+        routing_reason="Asia-Pacific region · P2 skill · load 1/8", routing_score=0.84,
+    )
+
     if history:
         # Optional resolved history for Insights, export and the pilot gate (COPY, a few seconds).
         agent_ids = {r: [u.id for u in staff.values() if u.role == "agent" and r in u.regions] for r in {a.region for a in agencies.values()}}

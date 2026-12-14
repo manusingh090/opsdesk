@@ -295,6 +295,7 @@ If you have a sixth minute, add the **pilot gate** from segment 13: *Go, 3 of 3*
 - **Agency isolation:** as Skyline, search Globetrek's TBOH 5520417: it doesn't exist for them. This is enforced by Postgres row-level security, not just the UI.
 - **Learned replies:** as the lead, **Templates → Learned from your best replies**: five replies agents keep typing by hand that agencies rate 4.6 against their theme's 4.3, each used hundreds of times. **Add as template** and agents see it suggested on that theme; {tboh} and {hotel} fill in, [date] is left for them. The history's replies are synthetic.
 - **Staffing forecast:** as the lead, **Team → Staffing forecast**: tickets expected per region per hour for the next 24 hours against who is on shift. Asia Pacific shows red while Wei is off shift: *Asia Pacific is short 1 agent from 06:00 to 15:00 Singapore time*. "Routing for tomorrow, not just today."
+- **Group bookings:** as Wei or the lead, open #1011 *Wedding group GRP-7720: 2 of 8 rooms still on request*. The **Group booking** card shows all eight rooms: six confirmed, two waiting for the hotel. **Ask the hotel to reconfirm 2 unconfirmed rooms** sends one no-login link per room. A ticket Lotus raises about any other room of the group joins this case.
 - **No double tickets:** the test suite fires the same ticket four times at once with one `Idempotency-Key` and gets one ticket.
 
 ## What each segment changes (reseed to run it again)

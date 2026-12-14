@@ -1094,3 +1094,10 @@ pre.code { background: #0f172a; color: #e2e8f0; padding: 12px 14px; border-radiu
 .emerging-list > li { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
 .emerging-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
 .emerging-list .links { gap: 4px; }
+
+/* Group bookings. */
+.group-rooms { list-style: none; margin: 0 0 12px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.group-room { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); }
+.group-room.ok { background: var(--green-soft); border-color: #a7f3d0; }
+.group-room.open { background: var(--amber-soft); border-color: #fcd9a0; }
+.group-room.this { box-shadow: inset 0 0 0 2px var(--teal); }

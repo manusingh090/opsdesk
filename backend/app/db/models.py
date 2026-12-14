@@ -84,6 +84,7 @@ class Booking(Base):
     __tablename__ = "bookings"
 
     tboh: Mapped[str] = mapped_column(String(20), primary_key=True)
+    group_ref: Mapped[str | None] = mapped_column(String(20), index=True)  # rooms booked as one group (wedding, MICE)
     agency_id: Mapped[int] = mapped_column(ForeignKey("agencies.id"), index=True)
     hotel_name: Mapped[str] = mapped_column(String(200))
     city: Mapped[str] = mapped_column(String(100))
@@ -189,7 +190,7 @@ class TicketLink(Base):
     agency_id: Mapped[int] = mapped_column(ForeignKey("agencies.id"), index=True)
     a_id: Mapped[int] = mapped_column(ForeignKey("tickets.id", ondelete="CASCADE"), index=True)
     b_id: Mapped[int] = mapped_column(ForeignKey("tickets.id", ondelete="CASCADE"), index=True)
-    kind: Mapped[str] = mapped_column(String(12))  # tboh | intent | manual
+    kind: Mapped[str] = mapped_column(String(12))  # tboh | group | intent | manual
     status: Mapped[str] = mapped_column(String(12))  # auto | suggested | confirmed | dismissed
     reason: Mapped[str] = mapped_column(String(200))
     created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())

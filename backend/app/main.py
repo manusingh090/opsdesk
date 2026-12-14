@@ -14,6 +14,7 @@ from app.api.routes import (
     automations,
     briefing,
     case_history,
+    groups,
     drafts,
     exports,
     inbox,
@@ -100,6 +101,7 @@ app.include_router(alerts.router)
 app.include_router(reminders.router)
 app.include_router(similar.router)
 app.include_router(case_history.router)
+app.include_router(groups.router)
 app.include_router(drafts.router)
 app.include_router(briefing.router)
 app.include_router(proactive.router)
