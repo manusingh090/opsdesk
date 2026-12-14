@@ -270,10 +270,6 @@ frontend/src/
   components/        shared pieces: Layout, RoutingBreakdown, charts (stat tile, sparkline), icons, UI
 ```
 
-## AI tools used
-
-- **Claude Code** (Anthropic): scaffolding, backend and frontend implementation, tests. *(Team: add any others you use and what for.)*
-
 ## Licences
 
 All dependencies allow commercial use: React, React Router, Vite (MIT); TypeScript (Apache-2.0); FastAPI, Pydantic, SQLAlchemy, PyJWT, Uvicorn (MIT / BSD); psycopg (LGPL-3.0); scikit-learn (BSD-3); PostgreSQL (PostgreSQL licence); pgvector (PostgreSQL licence); nginx (BSD-2). The architecture sketch embeds the Kalam font (SIL Open Font License 1.1).
