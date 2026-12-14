@@ -2,7 +2,7 @@
 
 The five journeys from the brief (A–E), each followed by the features we built beyond it. They run in this order because later steps depend on earlier ones (for example, the handover at the end picks up the Hindi ticket raised in Journey B).
 
-- **Full run:** about 16 minutes.
+- **Full run:** about 17 minutes.
 - **8-minute cut:** only the rows marked ★ in the table.
 - **5-minute run:** the brief's 3–5 minute script (linkage → routing → side conversation → escalate → insights), in [its own section](#the-5-minute-run) below.
 
@@ -34,7 +34,7 @@ Then open http://localhost:8080. Every account uses the password in `OPSDESK_DEM
 
 ## Slides around the demo
 
-The deck is [OpsDesk_Solution_v12.pptx](OpsDesk_Solution_v12.pptx) (9 slides, in this folder). Slide time is not counted in the 16 minutes. For the 5-minute run, show slide 5 only, or go straight to the app.
+The deck is [OpsDesk_Solution_v12.pptx](OpsDesk_Solution_v12.pptx) (9 slides, in this folder). Slide time is not counted in the 17 minutes. For the 5-minute run, show slide 5 only, or go straight to the app.
 
 | Slide | When | What to do |
 |---|---|---|
@@ -56,7 +56,7 @@ Then go on to slides 6–8. The screens on the slide come from a seed taken on 1
 |---|---|---|---|---|
 | 1 | Opener: we spotted it before they wrote (proactive cases, arrival radar) | P1 P4 | 1:30 | ★ |
 | 2 | Journey A: one refund, three contacts | P1 | 1:30 | ★ |
-| 3 | Why Skyline came back: promise ledger, playbook, rating, tracker | P1 P2 | 1:30 | ★ promise and playbook |
+| 3 | Why Skyline came back: promise ledger, playbook, rating, tracker, instant answers, agency health | P1 P2 P5 | 2:15 | ★ promise, playbook and agency health |
 | 4 | Journey B: routing by region, priority and availability | P2 | 1:15 | ★ |
 | 5 | Multilingual desk | P2 | 0:45 | |
 | 6 | Journey C: a supplier thread survives a transfer | P3 | 1:15 | ★ |
@@ -134,7 +134,7 @@ If you have a sixth minute, add the **pilot gate** from segment 13: *Go, 3 of 3*
      It ends with what the next reply must do: say the promise was missed, give a new date, answer the complaint. "Nobody has to open three tickets to know why this agency is angry." With an AI provider, **AI summary** rewrites it from every message on the case, and **Draft reply** uses the same history.
    - The **Gold** badge: Skyline's account tier (segment 9).
 
-## 3. Why Skyline came back, and how it doesn't happen again, 1:30 (★ promise and playbook)
+## 3. Why Skyline came back, and how it doesn't happen again, 2:15 (★ promise, playbook and agency health)
 
 1. **Promise ledger.** Open Journey A's first, resolved ticket. **Promises to the agency** shows Aisha's *"within 48 hours"*, **broken**: the reply was read, the due time set in Dubai time, and nobody went back to Skyline in time.
    - "Promises are tracked like SLAs: the owner is alerted before one lapses."
@@ -149,6 +149,19 @@ If you have a sixth minute, add the **pilot gate** from segment 13: *Go, 3 of 3*
    - 4471905: credited.
 
    **Share status with the traveller** opens a no-login page for the guest with no amounts or supplier.
+5. **"Any update?" answered at once.** Still as Skyline, open the follow-up ticket (#1002). The card **When to expect an answer** says *Cases like this are usually resolved within about 10 hours*, worked out from hundreds of resolved refund-delay cases. The agency's list shows the same on every open ticket.
+   - Write *Any update on our refund please?* and send. An answer from **TBO Ops Desk (automatic update)** appears at once:
+     - Aisha owns it;
+     - the refund of ₹1,16,400 is at *supplier approved*, 2 days late;
+     - Aisha has been told, so there's no need to write again.
+   - As **Aisha**, the answer is marked **Automatic · not a reply from us**. The case history now counts the agency chasing, and Aisha got one alert. "Most 'any update?' messages are answered in a second, and the agent still owes a real reply."
+   - A real request ("change the dates") or a complaint is never answered automatically, and a ticket gets at most one automatic answer every 4 hours.
+6. **Agency health.** As the lead, open **Accounts**. **Agency health** puts Skyline first: **At risk · 57, ▼ −11** against the 30 days before. The reasons:
+   - repeat contacts and missed SLAs;
+   - low ratings;
+   - the broken promise and the late refund.
+
+   "Call Skyline this week, before they move their bookings elsewhere." Agents see **Agency at risk ▼** on every Skyline ticket.
 
 ## 4. Journey B: routing by region, priority and availability, 1:15 ★
 
@@ -284,7 +297,7 @@ If you have a sixth minute, add the **pilot gate** from segment 13: *Go, 3 of 3*
 |---|---|
 | 1 | a supplier-cancelled case on 5520999; booking 4472610 reconfirmed by the hotel |
 | 2 | a new Skyline ticket on 4471882 |
-| 3 | the playbook ticks, a reminder, the new ticket set to pending |
+| 3 | the playbook ticks, a reminder, the new ticket set to pending; an automatic answer on #1002 (the next one on that ticket waits 4 hours) |
 | 4 | Priya unavailable (set her back), Journey B ticket routed |
 | 5 | a Hindi ticket for Rohan |
 | 6 | the Journey C ticket transferred |

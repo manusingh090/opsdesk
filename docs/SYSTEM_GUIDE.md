@@ -739,6 +739,75 @@ their ratings, and what the next reply must do.
 - **Related tickets on other bookings are included** (read). Their promises
   appear, but the refund line is always for this ticket's booking.
 
+### Instant answers to "any update?"
+
+**What it does.** When an agency message only asks for an update, OpsDesk answers
+at once with the case's real status: who owns it, the refund's stage and whether
+it is late, our open promise and when it is due (in the agency's time), and how long
+cases like this usually take. The owner gets one alert saying it was answered.
+
+**How it works.** `backend/app/tickets/chasers.py`:
+
+- **A chaser** is short (300 characters or less), matches a chase phrase ("any
+  update", "still waiting", "kindly revert", "koi update"…) and nothing that needs
+  a person: a new request (cancel, change, add), a complaint, or a request for a
+  manager. The usual time is left out when the refund is late or a promise has
+  passed, where it would read as an excuse.
+- **Portal messages** are answered right after the agency's comment is saved, in
+  a system session (`after_agency_message`), because the agency's own session
+  cannot read the kill switch or promises or queue email. It never fails the
+  agency's request. **Email replies** are answered inline by intake, which already
+  runs as the system, and the answer is emailed through the outbox.
+- **Not our update:** the answer is a comment with `source = "auto_status"`. Case
+  history skips it (and says how many were sent), the handover still shows a
+  reply owed, and promises are only kept by staff replies.
+- **Limits:** one per ticket every 4 hours, none within 15 minutes of a staff
+  reply, only on active tickets. Kill switch *Instant answers*.
+
+**Weak spots.**
+
+- **Rules, not understanding** (read). An unusual chaser is not caught; an
+  update request that hides a new ask without a listed word could be answered.
+  The owner is alerted either way.
+- **English answers only** (read). A chaser in Hindi gets an English answer.
+
+### Resolution time for agencies
+
+**What it does.** Every open ticket shows the agency how long cases like it
+usually take: on the ticket ("When to expect an answer") and in its list.
+
+**How it works.** `backend/app/tickets/eta.py`: one query over the last 90 days of
+resolved tickets with `GROUPING SETS` gives the median and 80th percentile time
+to resolve per intent + priority + region, intent + priority, intent, and the whole
+desk. The most specific group with 20+ tickets is used. It is read in a system
+session (only the numbers leave it) and cached for 10 minutes. Past the 80th
+percentile the ticket says it is taking longer than usual; while pending, that it
+is waiting for the agency. Without statistics there is no estimate, never an error.
+
+**Weak spots.** History, not a promise: a ticket can show "usually 10 hours" while
+its SLA says 6. The synthetic history makes the numbers illustrative.
+
+### Agency health and churn warning
+
+**What it does.** One score out of 100 per agency over the last 30 days, with
+the reasons and a trend, so account managers call unhappy agencies before they
+move their bookings.
+
+**How it works.** `backend/app/reports/agency_health.py`. Points lost, each capped:
+repeat contacts (share of new tickets linked to an earlier one on the same
+booking, up to 25), SLA missed (up to 25), ratings of 1 or 2 (up to 20), broken
+promises (6 each, up to 15), refunds late now (4 each plus 1 per ₹50,000, up to
+15), open escalations (3 each, up to 9). 80+ healthy, 60–79 watch, below 60 at
+risk. Shares need 5 tickets or 3 answers before they count. The trend compares
+the first four factors with the 30 days before ("falling" at 8 points or more).
+`GET /api/accounts/health` (lead, EM) feeds the Accounts page; ticket detail
+carries `agency_health` for staff when an agency is not healthy (cached 10 minutes,
+system session).
+
+**Weak spots.** The weights are a starting point to tune on real churn. The
+synthetic history puts every agency near 70, so only Skyline's demo story stands
+out.
+
 ---
 
 ## 10. Email intake
