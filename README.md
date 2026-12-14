@@ -56,6 +56,19 @@ Every account uses the password in `OPSDESK_DEMO_PASSWORD` (default in `.env.exa
 
 Demo script: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md). How the system works inside, its weak spots and ranked improvements: [docs/SYSTEM_GUIDE.md](docs/SYSTEM_GUIDE.md).
 
+Pitch deck: [docs/OpsDesk_Solution_v12.pptx](docs/OpsDesk_Solution_v12.pptx) (9 slides):
+
+| Slides | Content |
+|---|---|
+| 1–2 | The problem, and the solution set against Zendesk |
+| 3 | Architecture |
+| 4 | The five journeys |
+| 5 | Screens from the running app: the agent's case, the lead's arrival radar and the agency's tracker |
+| 6–8 | The 17 features beyond the brief |
+| 9 | The pilot ask |
+
+The demo script says when to show each slide. It also says how to use slide 5 if the live app is unavailable.
+
 ## Feature checklist (mapped to the brief)
 
 | Brief | Feature | Status |
@@ -166,7 +179,7 @@ Colours in the sketch: blue runs in the browser, green is the API container (Pyt
 - **Idempotency** keys are claimed with `INSERT … ON CONFLICT DO NOTHING` in the same transaction as the write. A concurrent duplicate waits on the unique index, then replays the first result (`200` + `Idempotent-Replayed: true`). Reusing a key for a different request is refused. Keys expire after 24 hours.
 - **Intent model** trains in under a second at startup on synthetic labelled examples (`backend/app/ai/intent_data.py`). It is applied automatically at confidence ≥ 0.45; below that the ticket is flagged "needs review".
 
-### Differences from the pitch deck (on purpose, for the 48-hour build)
+### Differences from the pitch deck's architecture slide (slide 3; on purpose, for the 48-hour build)
 
 | Deck | Now | Why |
 |---|---|---|

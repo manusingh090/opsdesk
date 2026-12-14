@@ -33,7 +33,7 @@ Then open http://localhost:8080. Every account uses the password in `OPSDESK_DEM
 
 ## Slides around the demo
 
-The deck is `OpsDesk_Solution_v12.pptx` (9 slides). Slide time is not counted in the 16 minutes.
+The deck is [OpsDesk_Solution_v12.pptx](OpsDesk_Solution_v12.pptx) (9 slides, in this folder). Slide time is not counted in the 16 minutes.
 
 | Slide | When | What to do |
 |---|---|---|
