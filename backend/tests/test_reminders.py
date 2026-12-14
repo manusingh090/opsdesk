@@ -4,6 +4,7 @@ Each test makes its own Skyline ticket and only looks at reminders and alerts on
 the test database keeps rows between runs. Skipped when the database is down.
 """
 
+import time
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -88,6 +89,18 @@ def _make_due(t: int) -> None:
     with session_for(SYSTEM) as db:
         db.execute(update(Reminder).where(Reminder.ticket_id == t).values(due_at=utcnow() - timedelta(seconds=5)))
         db.commit()
+
+
+def _fire_until_done(t: int, tries: int = 30):
+    """Fire due reminders until this ticket's has gone. The test database keeps rows between runs and
+    fire_due takes a batch, oldest first, skipping rows a worker holds: one call may not reach ours."""
+    for _ in range(tries):
+        reminders.fire_due()
+        [r] = _rows(t)
+        if r.status != "pending":
+            return r
+        time.sleep(0.1)
+    return r
 
 
 # --- setting and listing ---
@@ -184,8 +197,7 @@ def test_due_reminder_becomes_an_alert_and_an_internal_timeline_entry_once(clien
     t = _ticket()
     _add(client, t, note="Chase the refund")
     _make_due(t)
-    assert reminders.fire_due() >= 1
-    [r] = _rows(t)
+    r = _fire_until_done(t)
     assert r.status == "fired" and r.fired_at is not None
     with session_for(SYSTEM) as db:
         [a] = db.scalars(select(Notification).where(Notification.ticket_id == t)).all()
