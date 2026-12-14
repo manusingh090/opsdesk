@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { api, useApi } from "../api/client";
+import LearnedReplies from "../components/LearnedReplies";
 import { useAuth } from "../app/auth";
 import { ErrorBox, Loading, fmt } from "../components/ui";
 import type { Meta, ReplyTemplate } from "../api/types";
@@ -147,6 +148,7 @@ export default function TemplatesPage() {
         )}
       </header>
       {error && <div className="form-error">{error}</div>}
+      {canEdit && <LearnedReplies onApproved={data.reload} />}
       {editing === "new" && (
         <div className="card">
           <h3>New template</h3>

@@ -777,6 +777,26 @@ link self-join badly (minutes instead of a third of a second).
 **Weak spots.** The unit costs are assumptions to replace with TBO's goodwill policy
 and staff costs. A miss is charged once per ticket, however late.
 
+### Learned replies
+
+**What it does.** Proposes new templates from replies agents keep typing by hand that
+agencies rate well; the lead or an EM approves or dismisses each.
+
+**How it works.** `backend/app/tickets/learned_replies.py`; `GET /api/templates/learned`,
+`POST /api/templates/learned/{fingerprint}/approve|dismiss`. Staff replies on tickets
+resolved in the last 90 days (not automatic answers) are reduced to a shape: greeting
+dropped, 7-digit booking numbers to `{tboh}`, known hotel names to `{hotel}`, dates to
+`[date]`, amounts to `[amount]`. Shapes are grouped by theme. A proposal needs 15 uses,
+8 ratings averaging 4 or more and 0.3 above the theme's average, and under 60% word
+overlap with every active agency template on that theme. Approving adds a template with
+`Hello {requester},` and `{agent}` around it; approved and dismissed shapes are kept in
+`learned_reply_dismissals` so they are not proposed again. The seeded history adds one
+synthetic staff reply to 60% of resolved tickets with a booking: a specific phrasing per
+theme, more common on well-rated tickets, and two vague ones.
+
+**Weak spots.** Exact shapes only: two replies that differ by a word are two
+candidates. Correlation, not cause: a reply rated well may just sit on easier tickets.
+
 ### Instant answers to "any update?"
 
 **What it does.** When an agency message only asks for an update, OpsDesk answers

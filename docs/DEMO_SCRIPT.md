@@ -290,6 +290,7 @@ If you have a sixth minute, add the **pilot gate** from segment 13: *Go, 3 of 3*
 - **Email intake:** **Inbox → Deliver email** (Skyline refund preset). A ticket appears *via email*, with the TBOH found and the signature stripped. **Same email delivered twice** is recorded once.
 - **Kill switches:** **Automations** pauses any automation with a reason, for example auto-routing, proactive cases, machine translation or the AI handover summary. Everyone sees a notice, and the change log keeps who and why.
 - **Agency isolation:** as Skyline, search Globetrek's TBOH 5520417: it doesn't exist for them. This is enforced by Postgres row-level security, not just the UI.
+- **Learned replies:** as the lead, **Templates → Learned from your best replies**: five replies agents keep typing by hand that agencies rate 4.6 against their theme's 4.3, each used hundreds of times. **Add as template** and agents see it suggested on that theme; {tboh} and {hotel} fill in, [date] is left for them. The history's replies are synthetic.
 - **No double tickets:** the test suite fires the same ticket four times at once with one `Idempotency-Key` and gets one ticket.
 
 ## What each segment changes (reseed to run it again)

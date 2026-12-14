@@ -11,7 +11,7 @@ from app.ai.intent_data import INTENTS
 from app.auth import Principal, get_db, require_roles, require_staff
 from app.db.models import ReplyTemplate, Ticket
 from app.db.session import utcnow
-from app.tickets import templates
+from app.tickets import learned_replies, templates
 
 router = APIRouter(prefix="/api", tags=["templates"])
 Channel = Literal["agency", "supplier"]
@@ -101,6 +101,32 @@ def update_template(
     r.updated_by_label, r.updated_at = p.name, utcnow()
     db.commit()
     return _out(r)
+
+
+class ApproveIn(BaseModel):
+    name: str | None = Field(None, max_length=80)
+
+
+@router.get("/templates/learned")
+def learned(p: Principal = Depends(require_roles("em", "lead")), db: Session = Depends(get_db)) -> dict:
+    """Replies agents keep typing that agencies rate well, proposed as templates."""
+    return {"proposals": learned_replies.proposals(db), "window_days": learned_replies.WINDOW.days}
+
+
+@router.post("/templates/learned/{fingerprint}/approve", status_code=status.HTTP_201_CREATED)
+def approve_learned(fingerprint: str, body: ApproveIn, p: Principal = Depends(require_roles("em", "lead")), db: Session = Depends(get_db)) -> dict:
+    try:
+        t = learned_replies.approve(db, fingerprint, body.name, p.name)
+    except LookupError as e:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(e)) from e
+    db.commit()
+    return {"id": t.id, "name": t.name}
+
+
+@router.post("/templates/learned/{fingerprint}/dismiss", status_code=status.HTTP_204_NO_CONTENT)
+def dismiss_learned(fingerprint: str, p: Principal = Depends(require_roles("em", "lead")), db: Session = Depends(get_db)) -> None:
+    learned_replies.dismiss(db, fingerprint[:16], p.name)
+    db.commit()
 
 
 @router.get("/tickets/{ticket_id}/templates")

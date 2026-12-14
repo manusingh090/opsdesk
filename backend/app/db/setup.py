@@ -80,6 +80,7 @@ _POLICIES: dict[str, str] = {
     # Recipients and delivery errors are internal; agencies see the reply itself in the portal.
     "outbound_emails": "app_is_staff()",
     "reply_templates": "app_is_staff()",
+    "learned_reply_dismissals": "app_is_staff()",
     "template_uses": "app_is_staff()",
 }
 

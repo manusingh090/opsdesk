@@ -46,7 +46,7 @@ from sqlalchemy.orm import Session
 from app.ai.intent_data import INTENTS, THEMES
 from app.auth import hash_password
 from app.config import get_settings
-from app.db.history import PLAYBOOK_STEPS_SQL, SURVEYS_SQL, generate_history
+from app.db.history import PLAYBOOK_STEPS_SQL, REPLIES_SQL, SURVEYS_SQL, generate_history
 from app.db.models import (
     Agency,
     Booking,
@@ -616,6 +616,7 @@ def seed(db: Session, now: datetime | None = None, history: int = 0) -> None:
         for stmt in SURVEYS_SQL.strip().split(";\n"):
             db.execute(text(stmt))
         db.execute(text(PLAYBOOK_STEPS_SQL))
+        db.execute(text(REPLIES_SQL))
     db.commit()
     log.info(
         "seeded %d agencies, %d staff, the six demo tickets and %d history tickets", len(agencies), len(staff), history

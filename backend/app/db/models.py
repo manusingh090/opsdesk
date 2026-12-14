@@ -464,6 +464,16 @@ class OutboundEmail(Base):
     sent_at: Mapped[datetime | None] = mapped_column(TS)
 
 
+class LearnedReplyDismissal(Base):
+    """A learned-reply shape the lead dismissed or approved: it is not proposed again."""
+
+    __tablename__ = "learned_reply_dismissals"
+
+    fingerprint: Mapped[str] = mapped_column(String(16), primary_key=True)
+    by_label: Mapped[str] = mapped_column(String(200))
+    at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+
+
 class ReplyTemplate(Base):
     """A saved reply staff insert and edit before sending; {fields} are filled from the ticket."""
 

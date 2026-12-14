@@ -1178,6 +1178,14 @@ def test_cost_of_misses_is_for_leads_and_ems():
     assert client("agent07@opsdesk.demo").get("/api/pilot/breach-cost").status_code == 403
 
 
+def test_learned_replies_are_for_leads_and_ems():
+    lead = client("lead@opsdesk.demo")
+    r = lead.get("/api/templates/learned").json()
+    assert r["window_days"] == 90 and isinstance(r["proposals"], list)
+    assert lead.post("/api/templates/learned/0000000000000000/approve", json={}).status_code == 404
+    assert client("agent07@opsdesk.demo").get("/api/templates/learned").status_code == 403
+
+
 def test_arrival_radar_and_hotel_reconfirmation():
     lead, sky = client("lead@opsdesk.demo"), client("ops@skyline.demo")
     assert sky.get("/api/arrivals").status_code == 403

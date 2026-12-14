@@ -131,6 +131,53 @@ WHERE t.status IN ('resolved', 'closed') AND t.resolved_at IS NOT NULL AND t.sla
 """
 
 
+# Agent replies on resolved history tickets with a booking (synthetic): each theme has one specific,
+# proactive way of answering and two vague ones. The specific one is more common where the agency
+# rated the ticket 4 or 5, so "learned replies" has something real to find. Deterministic (hashes).
+REPLIES_SQL = """
+INSERT INTO comments (agency_id, ticket_id, author_id, author_label, visibility, body, created_at)
+SELECT t.agency_id, t.id, t.assignee_id, u.name, 'external',
+       CASE
+         WHEN t.intent = 'refund_delay' AND x.k = 0 THEN 'Hello, ' || 'I have checked booking ' || t.tboh || ' with the supplier: the refund is approved and will reach your wallet by ' || to_char(t.resolved_at + interval '1 day', 'FMDD Mon') || '. I have set a reminder and will confirm here the moment it lands.'
+         WHEN t.intent = 'refund_delay' AND x.k = 1 THEN 'Hello, ' || 'We are checking the refund for ' || t.tboh || ' and will update you soon.'
+         WHEN t.intent = 'refund_delay' AND x.k = 2 THEN 'Hello, ' || 'Refund for booking ' || t.tboh || ' is under process. Kindly allow some more time.'
+         WHEN t.intent = 'cancellation_request' AND x.k = 0 THEN 'Hello, ' || 'Booking ' || t.tboh || ' is cancelled within the free cancellation window, so there is no charge. The full refund is on its way and should reach your wallet by ' || to_char(t.resolved_at + interval '1 day', 'FMDD Mon') || '.'
+         WHEN t.intent = 'cancellation_request' AND x.k = 1 THEN 'Hello, ' || 'Cancellation request for ' || t.tboh || ' received, we will update.'
+         WHEN t.intent = 'cancellation_request' AND x.k = 2 THEN 'Hello, ' || 'We have forwarded the cancellation of ' || t.tboh || ' to the supplier.'
+         WHEN t.intent = 'amendment_request' AND x.k = 0 THEN 'Hello, ' || 'The change on booking ' || t.tboh || ' is done and ' || coalesce(t.hotel_name, 'The hotel') || ' has confirmed it. The updated voucher is attached; nothing else is needed from you.'
+         WHEN t.intent = 'amendment_request' AND x.k = 1 THEN 'Hello, ' || 'Amendment for ' || t.tboh || ' is in process, will update shortly.'
+         WHEN t.intent = 'amendment_request' AND x.k = 2 THEN 'Hello, ' || 'We have asked the supplier to change booking ' || t.tboh || '.'
+         WHEN t.intent = 'booking_confirmation' AND x.k = 0 THEN 'Hello, ' || '' || coalesce(t.hotel_name, 'The hotel') || ' has confirmed booking ' || t.tboh || '; the confirmation number is on the updated voucher. The guest is all set for check-in.'
+         WHEN t.intent = 'booking_confirmation' AND x.k = 1 THEN 'Hello, ' || 'We are following up with the supplier for confirmation of ' || t.tboh || '.'
+         WHEN t.intent = 'booking_confirmation' AND x.k = 2 THEN 'Hello, ' || 'Booking ' || t.tboh || ' is still on request, will update.'
+         WHEN t.intent = 'payment_issue' AND x.k = 0 THEN 'Hello, ' || 'I have corrected the invoice for booking ' || t.tboh || ' and reversed the duplicate charge; you will see the credit by ' || to_char(t.resolved_at + interval '1 day', 'FMDD Mon') || '.'
+         WHEN t.intent = 'payment_issue' AND x.k = 1 THEN 'Hello, ' || 'Payment issue for ' || t.tboh || ' shared with our finance team.'
+         WHEN t.intent = 'payment_issue' AND x.k = 2 THEN 'Hello, ' || 'We are checking the payment for ' || t.tboh || '.'
+         WHEN t.intent = 'special_request' AND x.k = 0 THEN 'Hello, ' || '' || coalesce(t.hotel_name, 'The hotel') || ' has noted the request for booking ' || t.tboh || ' and confirmed it in writing; it is on the reservation for check-in.'
+         WHEN t.intent = 'special_request' AND x.k = 1 THEN 'Hello, ' || 'Special request for ' || t.tboh || ' is passed to the hotel, subject to availability.'
+         WHEN t.intent = 'special_request' AND x.k = 2 THEN 'Hello, ' || 'We have informed the hotel about the request for ' || t.tboh || '.'
+         WHEN t.intent = 'inventory_sync' AND x.k = 0 THEN 'Hello, ' || 'The rate for booking ' || t.tboh || ' was out of date in our system. I have honoured the booked rate with the supplier, so there is nothing extra to pay.'
+         WHEN t.intent = 'inventory_sync' AND x.k = 1 THEN 'Hello, ' || 'We have raised the rate mismatch for ' || t.tboh || ' with our content team.'
+         WHEN t.intent = 'inventory_sync' AND x.k = 2 THEN 'Hello, ' || 'Checking the rate difference for ' || t.tboh || ' with the supplier.'
+         WHEN t.intent = 'supplier_no_show' AND x.k = 0 THEN 'Hello, ' || 'I spoke to ' || coalesce(t.hotel_name, 'The hotel') || ' directly: booking ' || t.tboh || ' is now in their system and the guest can check in as planned. I will stay on this until the guest is in the room.'
+         WHEN t.intent = 'supplier_no_show' AND x.k = 1 THEN 'Hello, ' || 'We are checking with the supplier about ' || t.tboh || '.'
+         WHEN t.intent = 'supplier_no_show' AND x.k = 2 THEN 'Hello, ' || 'Please ask the guest to wait, we are following up with the hotel for ' || t.tboh || '.'
+       END,
+       t.created_at + (t.resolved_at - t.created_at) * 0.6
+FROM (
+    SELECT t.id,
+           CASE WHEN (abs(hashtext(t.id::text || 'r')) % 100) < (CASE WHEN s.csat >= 4 THEN 70 WHEN s.csat IS NULL THEN 40 ELSE 12 END)
+                THEN 0 ELSE 1 + abs(hashtext(t.id::text || 'v')) % 2 END AS k
+    FROM tickets t LEFT JOIN surveys s ON s.ticket_id = t.id
+    WHERE t.status IN ('resolved', 'closed') AND t.tboh IS NOT NULL AND t.assignee_id IS NOT NULL
+      AND (abs(hashtext(t.id::text || 'c')) % 100) < 60
+      AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.ticket_id = t.id)
+) x
+JOIN tickets t ON t.id = x.id
+JOIN users u ON u.id = t.assignee_id
+"""
+
+
 def generate_history(
     raw_conn,  # noqa: ANN001  psycopg Connection
     n: int,
