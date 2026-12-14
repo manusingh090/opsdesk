@@ -130,6 +130,8 @@ def facts(db: Session, user: User, now: datetime) -> list[Item]:
     for c in db.scalars(select(Comment).where(Comment.ticket_id.in_(ids)).order_by(Comment.created_at)):
         if c.visibility == "internal":
             last_note[c.ticket_id] = c.body
+        elif c.source == "auto_status":
+            continue  # an automatic status answer is not a reply from us
         elif (c.author_id in staff_ids) or c.author_label.startswith(DESK_PREFIX):
             last_staff[c.ticket_id] = c.created_at
         else:

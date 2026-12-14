@@ -51,7 +51,7 @@ from app.ai.triage import read as read_email
 from app.db.models import ACTIVE_STATUSES, Agency, Booking, Comment, InboundEmail, OutboundEmail, Ticket, TicketLink, User
 from app.db.session import SYSTEM, session_for, utcnow
 from app.platform import alerts, automations
-from app.tickets import bookings, linkage, pipeline
+from app.tickets import bookings, chasers, linkage, pipeline
 from app.tickets.bookings import tboh_candidates
 from app.tickets.factory import new_ticket
 from app.tickets.timeline import add_event
@@ -225,12 +225,11 @@ def _append(db: Session, row: InboundEmail, t: Ticket, who: str, requester: User
         follow = _create(db, row, agency, who, requester, tri, _bookings_for(db, row, agency, tri), title=f"Follow-up: {t.title}")
         linkage.add_link(db, t, follow, "manual", "confirmed", f"Follow-up email on closed #{t.id}")
         return f"#{t.id} is closed; opened follow-up #{follow.id}"
-    db.add(
-        Comment(
-            agency_id=t.agency_id, ticket_id=t.id, author_id=requester.id if requester else None,
-            author_label=f"{who} (email)", visibility="external", body=row.body, created_at=utcnow(),
-        )
+    message = Comment(
+        agency_id=t.agency_id, ticket_id=t.id, author_id=requester.id if requester else None,
+        author_label=f"{who} (email)", visibility="external", body=row.body, created_at=utcnow(),
     )
+    db.add(message)
     note = f"added to #{t.id}"
     if t.status in ("pending", "resolved"):
         old, t.status = t.status, "open"
@@ -239,10 +238,17 @@ def _append(db: Session, row: InboundEmail, t: Ticket, who: str, requester: User
         note += f" and reopened it ({old} → open)"
     else:
         add_event(db, t, "reply", f"{who} replied by email", actor_label=who, public=True)
-    alerts.alert(
-        db, user_id=t.assignee_id, ticket=t, kind="agency_reply",
-        text_=f"{who} replied by email: {alerts.snippet(row.body)}", actor_label=who,
-    )
+    if chasers.is_chaser(row.body):  # "any update?": answered at once by email with the case's real status
+        db.flush()
+        answer = chasers.handle(db, t, message, utcnow())
+        chasers.alert_owner(db, t, who, row.body, answer)
+        if answer is not None:
+            note += "; answered the request for an update automatically"
+    else:
+        alerts.alert(
+            db, user_id=t.assignee_id, ticket=t, kind="agency_reply",
+            text_=f"{who} replied by email: {alerts.snippet(row.body)}", actor_label=who,
+        )
     row.ticket_id = t.id
     return note
 

@@ -225,6 +225,8 @@ class Comment(Base):
     translation: Mapped[str | None] = mapped_column(Text)
     translation_language: Mapped[str | None] = mapped_column(String(8))
     translation_status: Mapped[str | None] = mapped_column(String(8))  # done | failed | sent
+    # Written by OpsDesk rather than a person: "auto_status" answers an agency's request for an update.
+    source: Mapped[str | None] = mapped_column(String(20))
     created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
     # Staff @mentioned in an internal note (user ids); always empty on agency-visible replies.
     mentions: Mapped[list[int]] = mapped_column(ARRAY(Integer), default=list, server_default="{}")

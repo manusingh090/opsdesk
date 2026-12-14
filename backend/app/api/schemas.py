@@ -239,6 +239,7 @@ class CommentOut(BaseModel):
     translation: str | None = None  # inbound: English for the agent; outbound: the agent's English
     translation_language: str | None = None
     translation_status: str | None = None
+    source: str | None = None  # "auto_status": OpsDesk's automatic answer to a request for an update
 
 
 class ParticipantOut(BaseModel):

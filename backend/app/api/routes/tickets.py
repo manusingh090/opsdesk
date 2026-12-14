@@ -37,7 +37,7 @@ from app.db.models import (
 from app.db.session import SYSTEM, session_for, utcnow
 from app.mail import outbox
 from app.platform import alerts, automations
-from app.tickets import escalation, idempotency, linkage, merge, pipeline, playbooks, promises, routing
+from app.tickets import chasers, escalation, idempotency, linkage, merge, pipeline, playbooks, promises, routing
 from app.tickets.factory import new_ticket
 from app.tickets.priority import AGENCY_PRIORITIES
 from app.tickets.side_threads import note_transfer
@@ -391,7 +391,8 @@ def add_comment(
             promises.capture(db, t, comment)  # "within 2 working days" becomes a tracked promise
     else:
         add_event(db, t, "note", f"Internal note by {p.name}", actor_label=p.name, actor_id=p.user_id)
-    if not p.is_staff:
+    chaser = not p.is_staff and chasers.is_chaser(comment.body)
+    if not p.is_staff and not chaser:
         alerts.alert(
             db, user_id=t.assignee_id, ticket=t, kind="agency_reply", text_=f"{p.name} replied: {alerts.snippet(comment.body)}",
             actor_id=p.user_id, actor_label=p.name,
@@ -402,6 +403,8 @@ def add_comment(
             actor_id=p.user_id, actor_label=p.name,
         )
     db.commit()
+    if chaser:  # "any update?": answered at once with the case's real status, and the owner alerted
+        chasers.after_agency_message(t.id, comment.id, p.name, p.user_id)
     return _detail(db, p, t.id)
 
 

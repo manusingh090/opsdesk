@@ -93,6 +93,7 @@ class Facts:
     promises: list[dict[str, Any]] = field(default_factory=list)
     refund: dict[str, Any] | None = None
     escalations: int = 0
+    auto_answers: int = 0  # requests for an update OpsDesk answered automatically (not our update)
 
 
 def gather(db: Session, t: Ticket, now: datetime) -> Facts:
@@ -110,9 +111,13 @@ def gather(db: Session, t: Ticket, now: datetime) -> Facts:
     for x in tickets:
         who = x.requester.name if x.requester else "The agency"
         messages.append(Message(x.id, x.created_at, "agency", who, f"{x.title}\n{x.description}"))
+    auto_answers = 0
     for c in db.scalars(
         select(Comment).where(Comment.ticket_id.in_(ids), Comment.visibility == "external").order_by(Comment.created_at, Comment.id)
     ):
+        if c.source == "auto_status":  # an automatic status answer is not our update
+            auto_answers += 1
+            continue
         tbo = c.author_id in staff_ids or c.author_label.startswith(DESK_PREFIX)
         messages.append(Message(c.ticket_id, c.created_at, "tbo" if tbo else "agency", c.author_label, c.body))
     messages.sort(key=lambda m: (m.at, m.ticket_id))
@@ -141,6 +146,7 @@ def gather(db: Session, t: Ticket, now: datetime) -> Facts:
         promises=promises,
         refund=tracker.refund_view(booking, now) if booking else None,
         escalations=escalations,
+        auto_answers=auto_answers,
     )
 
 
@@ -209,6 +215,8 @@ def brief(f: Facts, now: datetime) -> dict[str, Any]:
         advice.append("the agency rated the earlier ticket poorly, so answer the complaint, not only the question")
     if f.escalations:
         points.append(f"Escalated {_plural(f.escalations, 'time')} on this case.")
+    if f.auto_answers:
+        points.append(f"OpsDesk answered {_plural(f.auto_answers, 'request')} for an update automatically; that is not a reply from us.")
 
     return {
         "ticket_id": f.ticket_id,

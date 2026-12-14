@@ -1136,6 +1136,26 @@ def test_case_history_reads_every_linked_ticket():
         assert h["ai_available"] is False
 
 
+def test_any_update_is_answered_at_once_with_the_real_status():
+    sky, lead = client("ops@skyline.demo"), client("lead@opsdesk.demo")
+    t = sky.post("/api/tickets", json={"title": "Voucher shows the wrong dates", "description": "The voucher says 12 to 14 Dec; we booked 14 to 16 Dec.", "priority": "P3"}).json()
+    owner = read_ticket(lead, t["id"])["assignee_name"]
+    d = sky.post(f"/api/tickets/{t['id']}/comments", json={"body": "Any update on this please?"}).json()
+    auto = [c for c in d["comments"] if c.get("source") == "auto_status"]
+    assert len(auto) == 1 and auto[0]["author_label"] == "TBO Ops Desk (automatic update)"
+    assert f"case #{t['id']} stands right now" in auto[0]["body"] and "You don't need to send another message." in auto[0]["body"]
+    if owner:
+        assert f"{owner} is handling it." in auto[0]["body"]
+    assert any(e["kind"] == "auto_reply" for e in d["timeline"])
+    # a second chaser within 4 hours waits for a person; a real request is never answered automatically
+    d = sky.post(f"/api/tickets/{t['id']}/comments", json={"body": "Still waiting, any update?"}).json()
+    d = sky.post(f"/api/tickets/{t['id']}/comments", json={"body": "Any update? Also please change the dates on the voucher."}).json()
+    assert sum(1 for c in d["comments"] if c.get("source") == "auto_status") == 1
+    # it is not our update: the case history still counts the agency chasing
+    h = lead.get(f"/api/tickets/{t['id']}/history").json()
+    assert any("answered 1 request for an update automatically" in p for p in h["points"])
+
+
 def test_arrival_radar_and_hotel_reconfirmation():
     lead, sky = client("lead@opsdesk.demo"), client("ops@skyline.demo")
     assert sky.get("/api/arrivals").status_code == 403

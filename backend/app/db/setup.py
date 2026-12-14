@@ -115,6 +115,7 @@ _MIGRATIONS = [
     "ALTER TABLE comments ADD COLUMN IF NOT EXISTS translation text",
     "ALTER TABLE comments ADD COLUMN IF NOT EXISTS translation_language varchar(8)",
     "ALTER TABLE comments ADD COLUMN IF NOT EXISTS translation_status varchar(8)",
+    "ALTER TABLE comments ADD COLUMN IF NOT EXISTS source varchar(20)",
     "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS refund_status varchar(20)",
     "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS refund_amount double precision",
     "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS refund_eta timestamptz",

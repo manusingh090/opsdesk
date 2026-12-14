@@ -200,6 +200,7 @@ def detail(db: Session, p: Principal, t: Ticket, now: datetime) -> TicketDetail:
                 translation=c.translation if p.is_staff else None,
                 translation_language=c.translation_language if p.is_staff else None,
                 translation_status=c.translation_status if p.is_staff else None,
+                source=c.source,
             )
             for c in comments
         ],

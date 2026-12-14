@@ -1037,3 +1037,7 @@ pre.code { background: #0f172a; color: #e2e8f0; padding: 12px 14px; border-radiu
 .eta-card.eta-on_track { border-left: 3px solid var(--teal); }
 .eta-line { font-size: 11.5px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .eta-line.eta-longer_than_usual { color: #b45309; font-weight: 600; }
+
+/* Automatic answers to "any update?" */
+.comment.auto { background: var(--teal-soft); border-color: var(--teal-line); }
+.auto-chip { margin-left: 8px; color: var(--teal-2); border-color: var(--teal-line); background: #fff; }

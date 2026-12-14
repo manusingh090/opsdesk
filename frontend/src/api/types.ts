@@ -88,6 +88,7 @@ export interface TicketDetail extends TicketSummary {
     translation?: string | null; // staff: inbound English, or the agent's English for a reply sent translated
     translation_language?: string | null;
     translation_status?: "done" | "failed" | "sent" | null;
+    source?: "auto_status" | null; // OpsDesk's automatic answer to a request for an update
   }[];
   language?: string | null;
   translation?: { status: string; title?: string; description?: string } | null;

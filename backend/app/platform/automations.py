@@ -67,6 +67,12 @@ SPECS: dict[str, Spec] = {
             "The handover brief is still built from OpsDesk's own data; there is just no AI summary. Nothing is sent to the LLM provider.",
         ),
         Spec(
+            "auto_answer_chasers", "Instant answers to \"any update?\"",
+            "When an agency only asks for an update, replies at once with the case's real status (owner, refund stage, "
+            "our open promise, how long cases like this take) and alerts the owner. At most once every 4 hours per ticket.",
+            "Requests for an update wait for a person, as before. The owner is still alerted.",
+        ),
+        Spec(
             "ai_case_history", "AI case history (LLM)",
             "Summarises a case's linked tickets and messages for the agent, and lets AI reply drafts read that history.",
             "The case history brief is still built from OpsDesk's own data; there is no AI summary, and AI drafts "

@@ -190,9 +190,14 @@ function Messages({
       {items.length > 0 && (
         <ul className="comments">
           {items.map((c) => (
-            <li key={c.id} className={`comment${internal ? " internal" : ""}`}>
+            <li key={c.id} className={`comment${internal ? " internal" : ""}${c.source === "auto_status" ? " auto" : ""}`}>
               <div className="comment-head">
                 <strong>{c.author_label}</strong>
+                {c.source === "auto_status" && staff && (
+                  <span className="chip auto-chip" title="OpsDesk answered a request for an update with the case's status. It is not a reply from the owner.">
+                    Automatic · not a reply from us
+                  </span>
+                )}
                 <span className="muted small push-right">{ago(c.at, now)}</span>
               </div>
               <p className="pre">{internal && c.mentions?.length ? withMentions(c.body, c.mentions, mention.staff) : c.body}</p>
