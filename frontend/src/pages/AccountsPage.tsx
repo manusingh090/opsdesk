@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api, useApi } from "../api/client";
+import { AgencyHealthCard } from "../components/AgencyHealth";
 import { useAuth } from "../app/auth";
 import { useLiveReload } from "../app/live";
 import { formatMoney } from "../components/Money";
@@ -86,6 +87,7 @@ export default function AccountsPage() {
       {note && <div className="state">{note}</div>}
       {data.loading && !data.data && <Loading />}
       {data.error && <ErrorBox message={data.error} onRetry={data.reload} />}
+      {(user?.role === "lead" || user?.role === "em") && <AgencyHealthCard />}
       {data.data && (
         <>
           <div className="tier-cards">

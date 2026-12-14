@@ -982,6 +982,7 @@ pre.code { background: #0f172a; color: #e2e8f0; padding: 12px 14px; border-radiu
 .page-head p + p { margin-top: 8px; }
 .page-head > :not(:first-child) { flex: none; display: flex; gap: 8px; align-items: center; }
 .page-head > select, .page-head > .btn { display: inline-flex; }
+.page-head select { width: auto; }
 
 /* Cards: one header style, one inner spacing. */
 /* Card padding lives on the base .card rule, so variants such as .threads can still set their own. */
@@ -1041,3 +1042,16 @@ pre.code { background: #0f172a; color: #e2e8f0; padding: 12px 14px; border-radiu
 /* Automatic answers to "any update?" */
 .comment.auto { background: var(--teal-soft); border-color: var(--teal-line); }
 .auto-chip { margin-left: 8px; color: var(--teal-2); border-color: var(--teal-line); background: #fff; }
+
+/* Agency health and churn warning. */
+.health { display: inline-block; border-radius: 6px; padding: 0 8px; font-size: 12px; font-weight: 700; line-height: 20px; white-space: nowrap; }
+.health-healthy { background: var(--green-soft); color: var(--green); }
+.health-watch { background: var(--amber-soft); color: #b45309; }
+.health-at_risk { background: var(--red-soft); color: var(--red); }
+.trend { font-size: 12px; font-weight: 600; white-space: nowrap; }
+.trend-falling { color: var(--red); }
+.trend-rising { color: var(--green); }
+.trend-steady { color: var(--muted); }
+.health-reasons { margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 2px; }
+.chip.health-chip.health-at_risk { border-color: #fecaca; }
+.chip.health-chip.health-watch { border-color: #fcd9a0; }

@@ -55,6 +55,7 @@ export interface LinkedTicket {
 }
 
 export interface TicketDetail extends TicketSummary {
+  agency_health?: { score: number; level: "watch" | "at_risk"; reasons: string[]; trend: "falling" | "rising" | "steady" | null } | null; // staff only
   promises?: import("../pages/ticket/PromisesCard").PromiseItem[];
   playbook?: import("../pages/ticket/PlaybookCard").PlaybookState | null;
   survey?: import("../components/Survey").SurveyState | null;

@@ -120,6 +120,15 @@ export default function CaseHeader({ t, staff, busy, act, now }: { t: TicketDeta
                 </span>
               )
             )}
+            {staff && t.agency_health && (
+              <span
+                className={`chip health-chip health-${t.agency_health.level}`}
+                title={`${t.agency_name} health ${t.agency_health.score}/100${t.agency_health.trend === "falling" ? ", falling" : ""}: ${t.agency_health.reasons.join("; ")}`}
+              >
+                {t.agency_health.level === "at_risk" ? "Agency at risk" : "Agency on watch"}
+                {t.agency_health.trend === "falling" ? " ▼" : ""}
+              </span>
+            )}
             {t.channel === "proactive" && (
               <span className="chip chip-proactive" title="OpsDesk spotted this problem and opened the case before the agency got in touch">
                 <Icon name="zap" size={12} /> Opened by OpsDesk

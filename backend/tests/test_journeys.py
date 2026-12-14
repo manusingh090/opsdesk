@@ -1156,6 +1156,21 @@ def test_any_update_is_answered_at_once_with_the_real_status():
     assert any("answered 1 request for an update automatically" in p for p in h["points"])
 
 
+def test_agency_health_ranks_every_agency_for_leads():
+    lead, agent = client("lead@opsdesk.demo"), client("agent07@opsdesk.demo")
+    rows = lead.get("/api/accounts/health").json()["agencies"]
+    names = {r["name"] for r in rows}
+    assert {"Skyline Travels", "Globetrek Holidays", "Northwind Journeys", "Lotus Trails"} <= names
+    assert [r["score"] for r in rows] == sorted(r["score"] for r in rows)  # least healthy first
+    sky = next(r for r in rows if r["name"] == "Skyline Travels")
+    assert any("promise" in x["why"] for x in sky["reasons"])  # Journey A's broken "48 hours"
+    assert agent.get("/api/accounts/health").status_code == 403
+    assert client("ops@skyline.demo").get("/api/accounts/health").status_code == 403
+    h = lead.get("/api/tickets/1002").json().get("agency_health")
+    assert h is None or (h["level"] in ("watch", "at_risk") and h["reasons"])
+    assert client("ops@skyline.demo").get("/api/tickets/1002").json().get("agency_health") is None  # staff only
+
+
 def test_arrival_radar_and_hotel_reconfirmation():
     lead, sky = client("lead@opsdesk.demo"), client("ops@skyline.demo")
     assert sky.get("/api/arrivals").status_code == 403

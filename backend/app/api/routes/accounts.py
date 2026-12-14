@@ -10,10 +10,17 @@ from sqlalchemy.orm import Session, selectinload
 from app.auth import Principal, get_db, get_principal, require_roles, require_staff
 from app.db.models import Agency, Ticket
 from app.reports import accounts as report
+from app.reports import agency_health
 from app.tickets import pipeline, tiers
 from app.tickets.timeline import add_event
 
 router = APIRouter(prefix="/api/accounts", tags=["accounts"])
+
+
+@router.get("/health")
+def health(_: Principal = Depends(require_roles("lead", "em")), db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Every agency's health over the last 30 days, least healthy first (churn warning)."""
+    return {"days": agency_health.WINDOW.days, "agencies": agency_health.compute(db)}
 
 
 class TierIn(BaseModel):

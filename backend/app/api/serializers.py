@@ -1,13 +1,16 @@
 """Turn ORM rows into API responses, hiding internal fields from agencies."""
 
+import logging
 from datetime import datetime
 
 from sqlalchemy import or_, select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 
 from app.db.models import Incident, Promise, Survey
 from app.tickets import eta, playbooks, promises, surveys
 from app.tickets.money import at_stake_dict
+from app.reports import agency_health
 from app.ai.intent_data import INTENTS
 from app.api.schemas import (
     CommentOut,
@@ -36,6 +39,8 @@ TRANSITIONS: dict[str, tuple[str, ...]] = {
     "closed": (),
 }
 
+
+log = logging.getLogger(__name__)
 
 def allowed_transitions(p: Principal, t: Ticket) -> list[str]:
     if not p.is_staff:
@@ -89,6 +94,19 @@ def summary(t: Ticket, now: datetime, staff: bool = False, my_reminder_at: datet
         my_reminder_at=my_reminder_at if staff else None,
         eta=eta.for_ticket(t, now),
     )
+
+
+def _health(agency_id: int, now: datetime) -> dict | None:
+    """The agency's health for the ticket header: only when it is not healthy. Never fails the request."""
+    try:
+        h = agency_health.for_agency(agency_id, now)
+    except SQLAlchemyError:
+        log.warning("agency health unavailable", exc_info=True)
+        return None
+    if not h or h["level"] == "healthy":
+        return None
+    return {"score": h["score"], "level": h["level"], "reasons": [r["why"] for r in h["reasons"][:3]],
+            "trend": (h["trend"] or {}).get("direction")}
 
 
 def _linked(t: Ticket) -> LinkedTicket:
@@ -225,6 +243,7 @@ def detail(db: Session, p: Principal, t: Ticket, now: datetime) -> TicketDetail:
     if p.is_staff:
         out.playbook = playbooks.state(db, t)
         out.promises = [promises.out(x, now) for x in db.scalars(select(Promise).where(Promise.ticket_id == t.id).order_by(Promise.due_at))]
+        out.agency_health = _health(t.agency_id, now)
     if t.incident_id is not None:
         inc = db.get(Incident, t.incident_id)  # RLS lets an agency read it only through its own ticket
         if inc is not None:
