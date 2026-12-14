@@ -56,7 +56,7 @@ Every account uses the password in `OPSDESK_DEMO_PASSWORD` (default in `.env.exa
 
 Demo script: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md), with a 5-minute run in the brief's order (linkage → routing → side conversation → escalate → insights), an 8-minute cut and the full 16-minute run. How the system works inside, its weak spots and ranked improvements: [docs/SYSTEM_GUIDE.md](docs/SYSTEM_GUIDE.md).
 
-Pitch deck: [docs/OpsDesk_Solution_v12.pptx](docs/OpsDesk_Solution_v12.pptx) (9 slides):
+Pitch deck: [docs/OpsDesk_Solution_v13.pptx](docs/OpsDesk_Solution_v13.pptx) (10 slides):
 
 | Slides | Content |
 |---|---|
@@ -64,8 +64,8 @@ Pitch deck: [docs/OpsDesk_Solution_v12.pptx](docs/OpsDesk_Solution_v12.pptx) (9 
 | 3 | Architecture |
 | 4 | The five journeys |
 | 5 | Screens from the running app: the agent's case, the lead's arrival radar and the agency's tracker |
-| 6–8 | The 17 features beyond the brief |
-| 9 | The pilot ask |
+| 6–9 | The 20 features beyond the brief |
+| 10 | The pilot ask |
 
 The demo script says when to show each slide. It also says how to use slide 5 if the live app is unavailable.
 

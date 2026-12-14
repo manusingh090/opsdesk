@@ -34,21 +34,21 @@ Then open http://localhost:8080. Every account uses the password in `OPSDESK_DEM
 
 ## Slides around the demo
 
-The deck is [OpsDesk_Solution_v12.pptx](OpsDesk_Solution_v12.pptx) (9 slides, in this folder). Slide time is not counted in the 17 minutes. For the 5-minute run, show slide 5 only, or go straight to the app.
+The deck is [OpsDesk_Solution_v13.pptx](OpsDesk_Solution_v13.pptx) (10 slides, in this folder). Slide time is not counted in the 17 minutes. For the 5-minute run, show slide 5 only, or go straight to the app.
 
 | Slide | When | What to do |
 |---|---|---|
 | 1–4: problem, solution, architecture, the five journeys | Before the app | Keep it to about 2 minutes; slide 4 lists what the panel is about to see. |
 | **5: What the agent, the lead and the agency see** | Last slide before switching to the app | 30 seconds. "This is the real product, not a mock-up." Point at the three screens: Journey A's follow-up as the agent sees it, with the **case history** read from every linked ticket (the broken "48 hours" promise, the refund 2 days late, the first ticket's 2/5 and what this reply must do), the lead's arrival radar, and the agency's own view of the same refund. Then: "Let's do it live." |
-| 6–8: the seventeen features beyond the brief | After segment 13, or skip | The run has already shown them. Use them as a recap, or for questions. |
-| 9: the ask | Close | Follows the pilot gate in segment 13. |
+| 6–9: the twenty features beyond the brief | After segment 13, or skip | The run has already shown them. Use them as a recap, or for questions. |
+| 10: the ask | Close | Follows the pilot gate in segment 13. |
 
 **If the app or network fails:** stay on slide 5. It covers segments 1 to 3 from real screens:
 - the radar for the opener;
 - case #1002 for Journey A: its case history covers the linked tickets, the broken promise and the rating;
 - the tracker for "Why Skyline came back".
 
-Then go on to slides 6–8. The screens on the slide come from a seed taken on 14 Dec, so a live radar will show slightly different counts.
+Then go on to slides 6–9. The screens on the slide come from a seed taken on 14 Dec, so a live radar will show slightly different counts.
 
 ## Run order
 
