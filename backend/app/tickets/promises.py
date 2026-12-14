@@ -187,7 +187,14 @@ def sweep(now: datetime | None = None) -> dict[str, int]:
     now = now or utcnow()
     counts = {"warned": 0, "kept": 0, "broken": 0}
     with session_for(SYSTEM) as db:
-        for p in db.scalars(select(Promise).where(Promise.status == "open").with_for_update(skip_locked=True)):
+        ids = list(db.scalars(select(Promise.id).where(Promise.status == "open").order_by(Promise.id)))
+        db.rollback()
+        # One promise per transaction: an alert locks its owner's user row (foreign key), and routing
+        # locks every agent row in id order, so a long transaction alerting several owners can deadlock.
+        for pid in ids:
+            p = db.scalar(select(Promise).where(Promise.id == pid, Promise.status == "open").with_for_update(skip_locked=True))
+            if p is None:
+                continue
             if now >= p.due_at:
                 res = settle(db, p, now)
                 if res:
@@ -202,7 +209,7 @@ def sweep(now: datetime | None = None) -> dict[str, int]:
                                  actor_label="Promise ledger", dedupe_key=f"promise_due:{p.id}")
                     counts["warned"] += 1
                 p.warned_at = now
-        db.commit()
+            db.commit()
     return counts
 
 

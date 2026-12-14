@@ -282,7 +282,15 @@ def sweep(now: datetime | None = None) -> dict[str, int]:
                     b = db.get(Booking, a["tboh"])
                     _rec, created = request(db, b, "Arrival radar", now)
                     counts["asked"] += created
-        for rec in db.scalars(select(Reconfirmation).where(Reconfirmation.status == "requested").with_for_update(skip_locked=True)):
+        db.commit()
+        # One reconfirmation per transaction: opening a case routes it (which locks every agent row),
+        # so it must not share a transaction with alerts already sent to other owners.
+        ids = list(db.scalars(select(Reconfirmation.id).where(Reconfirmation.status == "requested").order_by(Reconfirmation.id)))
+        for rid in ids:
+            rec = db.scalar(select(Reconfirmation).where(Reconfirmation.id == rid, Reconfirmation.status == "requested")
+                            .with_for_update(skip_locked=True))
+            if rec is None:
+                continue
             b = db.get(Booking, rec.tboh)
             if b is None or now < answer_deadline(b.check_in, rec.requested_at):
                 continue
@@ -292,5 +300,6 @@ def sweep(now: datetime | None = None) -> dict[str, int]:
                    f"{rec.recipient_name} has not reconfirmed booking {b.tboh}; check-in is in under 4 hours",
                    f"Hello, this is TBO Ops Desk. Your guest arrives at {b.hotel_name} soon and the hotel has not yet "
                    f"reconfirmed booking {b.tboh}. We are calling them now and will update you here.")
+            db.commit()
         db.commit()
     return counts

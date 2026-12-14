@@ -175,5 +175,8 @@ def sweep(now: datetime | None = None) -> list[str]:
                 if what:
                     done.append(what)
                 break  # one step per thread per sweep: the new message restarts the wait for everyone
+            # Commit per thread: an alert locks its owner's user row (foreign key), and routing locks
+            # every agent row in id order; holding several owners' rows in one long transaction can deadlock.
+            db.commit()
         db.commit()
     return done
