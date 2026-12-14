@@ -29,6 +29,29 @@ BASE_WEIGHTS = {
     "inventory_sync": 14,
     "supplier_no_show": 6,
 }
+# Topics the 8 intents do not cover, written into part of the low-confidence history tickets so
+# Insights has emerging themes to find. Visa letters are a new problem: only in the last week.
+NOVEL_TOPICS: dict[str, list[str]] = {
+    "rooming": ["Rooming list for our group not received by the hotel", "Please send the rooming list to the hotel",
+                "Hotel says the group rooming list has wrong names", "Updated rooming list for the group attached"],
+    "loyalty": ["Hotel loyalty points not credited for the stay", "Guest wants loyalty points added to this booking",
+                "Loyalty number missing from the hotel reservation", "Please ask the hotel to add the guest's loyalty points"],
+    "visa": ["Hotel visa invitation letter needed for the embassy", "Need a visa support letter from the hotel",
+             "Embassy wants a hotel visa letter with the booking dates", "Visa letter from the hotel for the guest please"],
+}
+NOVEL_SHARE = 0.6  # of low-confidence tickets
+
+
+def novel_title(i: int, days_old: int) -> str | None:
+    """A topic outside the taxonomy for low-confidence ticket ``i``, or None. Its own random source,
+    so the main stream (and every other demo number) is unchanged."""
+    r = random.Random(i * 7919 + 13)
+    if r.random() >= NOVEL_SHARE:
+        return None
+    topics = ["rooming", "loyalty"] + (["visa"] * 6 if days_old < 7 else [])
+    return r.choice(NOVEL_TOPICS[r.choice(topics)])
+
+
 PRIORITIES = ("P1", "P2", "P3", "P4")
 PRIORITY_WEIGHTS = (1, 3, 5, 2)
 SPAN_DAYS = 180
@@ -213,7 +236,7 @@ def generate_history(
     tboh_pool: dict[int, list[str]] = {aid: [] for aid, _ in agencies}
 
     with raw_conn.cursor() as cur, cur.copy(f"COPY tickets ({', '.join(_COLUMNS)}) FROM STDIN") as cp:
-        for _ in range(n):
+        for row_no in range(n):
             age = timedelta(hours=rng.uniform(6, SPAN_DAYS * 24))
             created = now - age
             intent = rng.choices(intents, weights=weights[age.days // 7])[0]
@@ -246,6 +269,8 @@ def generate_history(
 
             low = rng.random() < 0.03
             title = rng.choice(TRAINING_EXAMPLES[intent])
+            if low:
+                title = novel_title(row_no, age.days) or title
             cp.write_row(
                 (
                     agency_id,

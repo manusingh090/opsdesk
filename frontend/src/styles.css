@@ -1088,3 +1088,9 @@ pre.code { background: #0f172a; color: #e2e8f0; padding: 12px 14px; border-radiu
 /* Pending: who we are waiting on. */
 .pending-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .status-step .linkish { margin: 0 0 0 4px; }
+
+/* Emerging themes (Insights). */
+.emerging-list { list-style: none; margin: 0 0 8px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.emerging-list > li { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.emerging-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.emerging-list .links { gap: 4px; }

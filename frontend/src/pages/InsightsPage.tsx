@@ -249,6 +249,37 @@ export default function InsightsPage() {
             </table>
           </div>
 
+          {d.emerging && d.emerging.length > 0 && (
+            <div className="card emerging">
+              <div className="card-head">
+                <h3>Emerging themes</h3>
+                <span className="muted small">recurring in tickets the classifier couldn't place, and not in the taxonomy</span>
+              </div>
+              <ul className="emerging-list">
+                {d.emerging.map((e) => (
+                  <li key={e.label}>
+                    <div className="emerging-head">
+                      <strong>{e.label}</strong>
+                      <span className="count">{e.tickets}</span>
+                      {e.rising && <span className="chip chip-flag">▲ Rising: {e.last_7} this week, {e.prev_7} the week before</span>}
+                    </div>
+                    <ul className="links small">
+                      {e.samples.map((s) => (
+                        <li key={s.id}>
+                          <Link to={`/tickets/${s.id}`}>#{s.id}</Link> {s.title}
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                ))}
+              </ul>
+              <p className="muted small">
+                Each is a phrase that keeps coming up where no theme fits. Adding one as a theme needs labelled examples
+                and a retrained classifier (see the README).
+              </p>
+            </div>
+          )}
+
           <div className="card">
             <h3>
               Needs a theme <span className="count">{d.needs_review.count}</span>

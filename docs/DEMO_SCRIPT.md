@@ -258,7 +258,8 @@ If you have a sixth minute, add the **pilot gate** from segment 13: *Go, 3 of 3*
 
 1. As the lead, open **Insights**:
    - KPI row: tickets this week vs last, repeat contacts, SLA missed, money at stake;
-   - top row: **Inventory / rate mismatch ▲ Rising**.
+   - top row: **Inventory / rate mismatch ▲ Rising**;
+   - **Emerging themes**: problems no theme covers yet, found in tickets the classifier couldn't place. This week: **Visa letter ▲ Rising** (none the week before). Over 30 days also *Rooming list* and *Loyalty points*. "The taxonomy doesn't have to know a problem exists for the desk to see it coming."
 2. **Details**: the mined phrases and latest tickets. **Send to product backlog** → the theme shows **OPS-1**.
 3. **Data export → Prepare export**: **about 50,000 rows ready**, and **Download** streams them in seconds.
 

@@ -237,6 +237,15 @@ export interface Insights {
     open_value_inr?: number;
   };
   themes: InsightTheme[];
+  emerging?: {
+    label: string;
+    words: string[];
+    tickets: number;
+    last_7: number;
+    prev_7: number;
+    rising: boolean;
+    samples: { id: number; title: string }[];
+  }[];
   needs_review: {
     count: number;
     samples: { id: number; title: string; agency: string; created_at: string; intent_label: string | null; confidence: number | null }[];

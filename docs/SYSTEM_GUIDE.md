@@ -832,6 +832,24 @@ supplier when a supplier or hotel answers, logged or through the portal.
 **Weak spots.** The cap is per wait: moving out of Pending and back starts a new one.
 A wait on another team has no link to that team's own queue.
 
+### Emerging themes
+
+**What it does.** On Insights, groups the tickets the classifier could not place by
+the problems they share that the 8 intents do not cover, with a "rising" flag.
+
+**How it works.** `insights.emerging_themes`, pure and unit-tested. Input: the
+low-confidence tickets in the period and every ticket's text. Word pairs (stop words
+removed, never across a sentence end) that appear in 8+ unplaced tickets, are 3x more
+common there than overall, and are absent from the intent training examples become
+phrases. Phrases sharing 30% of their tickets merge into one group, then groups sharing
+a distinctive word ("visa", "gst" and "gstin") merge. A theme is named by its most common
+word pair without an everyday word (in 8%+ of all tickets). Rising: 5+ this week and
+twice last week. The history writes three outside-the-taxonomy topics into part of its
+low-confidence tickets, with a separate random source so no other demo number moves.
+
+**Weak spots.** Word pairs, not meaning: two phrasings with no shared word or pair stay
+apart. Turning a theme into an intent is still manual.
+
 ### Instant answers to "any update?"
 
 **What it does.** When an agency message only asks for an update, OpsDesk answers
