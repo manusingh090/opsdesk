@@ -25,6 +25,8 @@ services:
       OPSDESK_DB_PORT: "5432"
     ports:
       - "8000:8000"
+    volumes:
+      - archive:/srv/archive  # closed cases past retention (object storage in production)
     depends_on:
       db:
         condition: service_healthy
@@ -38,3 +40,4 @@ services:
 
 volumes:
   pgdata:
+  archive:

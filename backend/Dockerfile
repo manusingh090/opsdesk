@@ -8,7 +8,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
 
-RUN useradd --system --uid 10001 opsdesk
+RUN useradd --system --uid 10001 opsdesk && mkdir -p /srv/archive && chown opsdesk /srv/archive
 USER opsdesk
 
 EXPOSE 8000

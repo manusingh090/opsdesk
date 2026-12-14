@@ -1211,6 +1211,17 @@ def test_pending_on_a_supplier_pauses_with_a_limit_and_their_answer_reopens():
     assert d["status"] == "open" and d["pending_on"] is None  # the supplier answered
 
 
+def test_archive_months_follow_row_level_security():
+    lead, sky = client("lead@opsdesk.demo"), client("ops@skyline.demo")
+    r = lead.get("/api/exports/archive").json()
+    assert r["after_days"] >= 30 and isinstance(r["months"], list)
+    assert sky.get("/api/exports/archive").status_code == 200
+    assert all(m["agency"] == "Skyline Travels" for m in sky.get("/api/exports/archive").json()["months"])
+    assert sky.get("/api/exports/archive/1/1999-01").status_code == 404
+    assert lead.get("/api/exports/archive/1/not-a-month").status_code == 422
+    assert client("agent07@opsdesk.demo").get("/api/exports/archive").status_code == 403
+
+
 def test_arrival_radar_and_hotel_reconfirmation():
     lead, sky = client("lead@opsdesk.demo"), client("ops@skyline.demo")
     assert sky.get("/api/arrivals").status_code == 403

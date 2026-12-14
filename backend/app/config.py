@@ -84,6 +84,9 @@ class Settings(BaseSettings):
     # monthly infrastructure estimate. LLM spend comes from the llm_calls log.
     cost_zendesk_seat_usd: float = Field(215.0, ge=0)
     cost_infra_monthly_usd: float = Field(150.0, ge=0)
+    # Archiving: closed cases older than this move to the archive directory (object storage in production).
+    archive_after_days: int = Field(365, ge=30)
+    archive_dir: str = "/srv/archive"
 
     @property
     def support_addresses(self) -> list[str]:

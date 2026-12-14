@@ -1,3 +1,4 @@
+import ArchiveCard from "../components/ArchiveCard";
 import { useEffect, useState, type FormEvent } from "react";
 import { api, useApi } from "../api/client";
 import { isStaff, useAuth } from "../app/auth";
@@ -192,11 +193,12 @@ export default function ExportPage() {
             ClickHouse warehouse for live dashboards.
           </li>
           <li>
-            <strong>Retention (proposed):</strong> closed cases stay hot for 12 months, then move to object storage,
-            still exportable. No archive fee.
+            <strong>Retention:</strong> closed cases stay hot for 12 months, then the archiving job moves them to object
+            storage (a gzipped file per agency and month), still downloadable below. No archive fee.
           </li>
         </ul>
       </div>
+      <ArchiveCard />
     </div>
   );
 }

@@ -19,8 +19,8 @@ from collections.abc import Iterator
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, Query
-from fastapi.responses import StreamingResponse
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, aliased
@@ -34,7 +34,9 @@ from app.auth import (
     issue_export_token,
     require_roles,
 )
-from app.db.models import Agency, Ticket, User
+from app.config import get_settings
+from app.db.models import Agency, ArchivedTicket, Ticket, User
+from app.platform import archive
 from app.db.session import RlsContext, session_for, utcnow
 
 log = logging.getLogger(__name__)
@@ -171,3 +173,26 @@ def download(token: str = Query(..., max_length=4000)) -> StreamingResponse:
             "Cache-Control": "no-store",
         },
     )
+
+
+# ---------------- archive (closed cases past the retention period) ----------------
+
+
+@router.get("/archive")
+def archived_months(p: Principal = Depends(require_export), db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Archived months the caller can see (an agency only its own), and the retention stance."""
+    names = dict(db.execute(select(Agency.id, Agency.name)).all())
+    rows = [{**m, "agency": names.get(m["agency_id"])} for m in archive.months(db)]
+    return {"after_days": get_settings().archive_after_days, "months": rows}
+
+
+@router.get("/archive/{agency_id}/{month}")
+def archived_file(agency_id: int, month: str, p: Principal = Depends(require_export), db: Session = Depends(get_db)) -> FileResponse:
+    """One agency's archived month as gzipped NDJSON. RLS on the index decides who may see it."""
+    if len(month) != 7 or month[4] != "-" or not (month[:4] + month[5:]).isdigit():
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Month must be YYYY-MM")
+    seen = db.scalar(select(ArchivedTicket.id).where(ArchivedTicket.agency_id == agency_id, ArchivedTicket.month == month).limit(1))
+    path = archive.month_file(agency_id, month)
+    if seen is None or not path.exists():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No archive for that agency and month")
+    return FileResponse(path, media_type="application/gzip", filename=f"opsdesk-archive-agency-{agency_id}-{month}.ndjson.gz")

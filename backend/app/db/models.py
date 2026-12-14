@@ -465,6 +465,22 @@ class OutboundEmail(Base):
     sent_at: Mapped[datetime | None] = mapped_column(TS)
 
 
+class ArchivedTicket(Base):
+    """Index of a closed ticket moved to the archive (platform/archive.py): the full record is in its month's file."""
+
+    __tablename__ = "archived_tickets"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)  # the ticket's own number
+    agency_id: Mapped[int] = mapped_column(ForeignKey("agencies.id"), index=True)
+    title: Mapped[str] = mapped_column(String(200))
+    tboh: Mapped[str | None] = mapped_column(String(20), index=True)
+    intent: Mapped[str | None] = mapped_column(String(40))
+    created_at: Mapped[datetime | None] = mapped_column(TS)
+    resolved_at: Mapped[datetime | None] = mapped_column(TS)
+    month: Mapped[str] = mapped_column(String(7), index=True)  # YYYY-MM of resolution: names the file
+    archived_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+
+
 class LearnedReplyDismissal(Base):
     """A learned-reply shape the lead dismissed or approved: it is not proposed again."""
 

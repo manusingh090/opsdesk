@@ -850,6 +850,26 @@ low-confidence tickets, with a separate random source so no other demo number mo
 **Weak spots.** Word pairs, not meaning: two phrasings with no shared word or pair stay
 apart. Turning a theme into an intent is still manual.
 
+### Archiving closed cases
+
+**What it does.** Every 6 hours, closed cases resolved more than
+`OPSDESK_ARCHIVE_AFTER_DAYS` (365) ago leave the live tables for the archive, and stay
+downloadable.
+
+**How it works.** `backend/app/platform/archive.py`. In batches of 2,000: each ticket's
+full record (ticket, comments, timeline, side conversations with participants and
+messages, links, rating) is appended as one JSON line to
+`OPSDESK_ARCHIVE_DIR/agency-<id>/<YYYY-MM>.ndjson.gz` (each run adds a gzip member, still
+one valid file), indexed in `archived_tickets` (RLS: staff, or the agency for its own),
+then the ticket is deleted; every table pointing at it cascades or sets null.
+`GET /api/exports/archive` lists months; `/api/exports/archive/{agency}/{month}`
+downloads one, checked against the index under the caller's RLS. Kill switch
+*Archive closed cases*. In Docker the directory is the `archive` volume.
+
+**Weak spots.** A local volume, not real object storage: production would write to S3
+or GCS with lifecycle rules. A failure after writing files but before the commit leaves
+those records in the file twice on the next run; the index (one row per ticket) stays right.
+
 ### Instant answers to "any update?"
 
 **What it does.** When an agency message only asks for an update, OpsDesk answers

@@ -67,6 +67,12 @@ SPECS: dict[str, Spec] = {
             "The handover brief is still built from OpsDesk's own data; there is just no AI summary. Nothing is sent to the LLM provider.",
         ),
         Spec(
+            "archive_closed", "Archive closed cases",
+            "Every 6 hours, moves closed cases resolved more than 12 months ago (OPSDESK_ARCHIVE_AFTER_DAYS) to the archive: "
+            "a gzipped file per agency and month, indexed and downloadable from the Export page.",
+            "Closed cases stay in the live tables however old they are. Nothing is moved or deleted.",
+        ),
+        Spec(
             "supplier_ladder", "Supplier escalation ladder",
             "When a supplier or hotel does not answer a side conversation in time (1h for P1 up to 8h for P4, at most "
             "1h when check-in is near), adds their next contact (duty desk, then manager) and writes to them.",

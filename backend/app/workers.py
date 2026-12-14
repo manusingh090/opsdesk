@@ -29,7 +29,7 @@ from app.ai import similar, ticket_reading, translate
 from app.config import Settings
 from app.mail import intake, outbox
 from app.mail.imap_poller import ImapPoller
-from app.platform import alerts, reminders, webhooks
+from app.platform import alerts, archive, reminders, webhooks
 from app.tickets import arrivals, pipeline, planb, proactive, promises, supplier_ladder, surveys
 from app.tickets.escalation import sweep_breaches
 from app.tickets.idempotency import purge_expired as purge_expired_keys
@@ -39,6 +39,7 @@ log = logging.getLogger(__name__)
 READING_SWEEP_SECONDS = 60
 REMINDER_SECONDS = 30
 PROACTIVE_SECONDS = 60
+ARCHIVE_SECONDS = 6 * 3600
 WEBHOOK_SECONDS = 5
 ARRIVAL_SECONDS = 120
 
@@ -85,6 +86,11 @@ def arrival_job() -> str | None:
     c["holds released"] = planb.expire()
     done = [f"{v} {k}" for k, v in c.items() if v]
     return f"arrival radar: {', '.join(done)}" if done else None
+
+
+def archive_job() -> str | None:
+    n = archive.sweep()
+    return f"archived {n} closed case(s)" if n else None
 
 
 def ladder_job() -> str | None:
@@ -156,6 +162,7 @@ def start(stop: asyncio.Event, settings: Settings) -> list[asyncio.Task[None]]:
         asyncio.create_task(every(stop, PROACTIVE_SECONDS, "Promise ledger", promise_job)),
         asyncio.create_task(every(stop, ARRIVAL_SECONDS, "Arrival radar", arrival_job)),
         asyncio.create_task(every(stop, PROACTIVE_SECONDS, "Supplier ladder", ladder_job)),
+        asyncio.create_task(every(stop, ARCHIVE_SECONDS, "Archive", archive_job)),
     ]
     if settings.mail_send_mode != "off":
         log.info("Outbox sending in %s mode%s", settings.mail_send_mode,

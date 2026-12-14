@@ -81,6 +81,7 @@ _POLICIES: dict[str, str] = {
     "outbound_emails": "app_is_staff()",
     "reply_templates": "app_is_staff()",
     "learned_reply_dismissals": "app_is_staff()",
+    "archived_tickets": "app_is_staff() OR agency_id = app_agency()",
     "template_uses": "app_is_staff()",
 }
 
