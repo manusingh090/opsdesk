@@ -10,8 +10,10 @@ when it is created. What is *at stake* depends on the problem and the travel dat
 - Hotel can't find booking, or booking not confirmed, before check-in: the guest's stay.
 - Anything else, or a resolved ticket: just the booking value, not flagged as at risk.
 
-Amounts are also converted to USD with fixed demo rates, so cases in different
-currencies can be ranked together. A real deployment would take daily rates.
+The desk works in Indian rupees: TBO bills its agencies in INR, and every total, sort
+and comparison is in INR. Bookings and partner hotels in another currency (AED, GBP,
+SGD, USD, EUR) are converted with fixed demo rates; a real deployment would take daily
+reference rates. INR amounts are written the Indian way (₹1,16,400).
 """
 
 from dataclasses import asdict, dataclass
@@ -20,15 +22,18 @@ from typing import Any
 
 from sqlalchemy import case
 
-FX_TO_USD: dict[str, float] = {
-    "USD": 1.0,
-    "AED": 0.2723,
-    "INR": 0.0119,
-    "GBP": 1.27,
-    "EUR": 1.08,
-    "SGD": 0.74,
+BASE_CURRENCY = "INR"
+# Rupees per unit of each currency (demo rates).
+FX_TO_INR: dict[str, float] = {
+    "INR": 1.0,
+    "USD": 88.0,
+    "AED": 24.0,
+    "GBP": 117.0,
+    "EUR": 102.0,
+    "SGD": 68.0,
 }
-REGION_CURRENCY = {"ME": "AED", "IN": "INR", "EU": "GBP", "APAC": "SGD", "AM": "USD"}
+# The currency each region's agencies are billed in. All INR; a region could bill in its own currency.
+REGION_CURRENCY = {"ME": "INR", "IN": "INR", "EU": "INR", "APAC": "INR", "AM": "INR"}
 CLOSED = ("resolved", "closed")
 
 
@@ -36,20 +41,47 @@ CLOSED = ("resolved", "closed")
 class AtStake:
     amount: float
     currency: str
-    amount_usd: float
+    amount_inr: float
     kind: str  # refund_owed | lcd_penalty | penalty_applies | stay_at_risk | booking
     label: str
     at_risk: bool
     deadline: datetime | None = None
 
 
-def to_usd(amount: float, currency: str) -> float:
-    return round(amount * FX_TO_USD.get(currency.upper(), 0.0), 2)
+def to_inr(amount: float, currency: str) -> float:
+    return round(amount * FX_TO_INR.get(currency.upper(), 0.0), 2)
 
 
-def usd_sql(amount_col, currency_col):  # noqa: ANN001, ANN201
-    """SQL expression: amount converted to USD with the same rates (for ordering and sums)."""
-    return amount_col * case(*((currency_col == c, r) for c, r in FX_TO_USD.items()), else_=0.0)
+def convert(amount: float, frm: str, to: str) -> float:
+    """Between any two known currencies, through INR. Unknown currencies are treated as INR."""
+    return round(amount * FX_TO_INR.get(frm.upper(), 1.0) / FX_TO_INR.get(to.upper(), 1.0), 2)
+
+
+def inr_sql(amount_col, currency_col):  # noqa: ANN001, ANN201
+    """SQL expression: amount converted to INR with the same rates (for ordering and sums)."""
+    return amount_col * case(*((currency_col == c, r) for c, r in FX_TO_INR.items()), else_=0.0)
+
+
+def _indian_groups(whole: int) -> str:
+    """1234567 -> 12,34,567: the last three digits, then pairs."""
+    s = str(whole)
+    if len(s) <= 3:
+        return s
+    head, tail = s[:-3], s[-3:]
+    pairs = []
+    while len(head) > 2:
+        pairs.insert(0, head[-2:])
+        head = head[:-2]
+    return ",".join([head, *pairs, tail])
+
+
+def fmt(amount: float, currency: str | None = None) -> str:
+    """Money for messages: ₹1,16,400 in rupees, otherwise "AED 4,850"."""
+    cur = (currency or BASE_CURRENCY).upper()
+    if cur == "INR":
+        sign = "-" if amount < 0 else ""
+        return f"{sign}₹{_indian_groups(round(abs(amount)))}"
+    return f"{cur} {amount:,.0f}"
 
 
 def at_stake(
@@ -66,7 +98,7 @@ def at_stake(
         return None
 
     def out(kind: str, label: str, at_risk: bool, deadline: datetime | None = None) -> AtStake:
-        return AtStake(round(amount, 2), currency, to_usd(amount, currency), kind, label, at_risk, deadline)
+        return AtStake(round(amount, 2), currency, to_inr(amount, currency), kind, label, at_risk, deadline)
 
     if status in CLOSED:
         return out("booking", "Booking value", False)

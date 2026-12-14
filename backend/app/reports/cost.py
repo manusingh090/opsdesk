@@ -1,4 +1,4 @@
-"""Running cost vs Zendesk (deck slide 5), from real numbers where we have them.
+"""Running cost vs Zendesk (deck slide 7, feature 14), from real numbers where we have them.
 
 OpsDesk's monthly cost = infrastructure + LLM tokens.
 - LLM spend is real: the sum of ``llm_calls.cost_usd`` this calendar month (UTC),
@@ -11,7 +11,9 @@ Suite Professional $115 + Copilot $50 + Workforce Engagement $50 per agent per m
 list price, billed annually, as on the deck). Seats = agents, Escalation Managers and
 leads in OpsDesk. Agencies are not seats in either tool.
 
-Illustrative list-price arithmetic, not TBO's contract.
+Prices are configured in USD, as the vendors quote them, and every figure is reported in
+INR at the desk's demo rate (app.tickets.money). Illustrative list-price arithmetic, not
+TBO's contract.
 """
 
 import calendar
@@ -24,6 +26,7 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.db.models import LlmCall, Ticket, User
+from app.tickets.money import FX_TO_INR, fmt
 
 STAFF_ROLES = ("agent", "em", "lead")
 
@@ -53,11 +56,11 @@ def month_bounds(now: datetime) -> tuple[datetime, float]:
 
 
 def compute_numbers(
-    *, seats: int, seat_usd: float, infra_monthly: float, llm_mtd: float, tickets_mtd: int, elapsed: float
+    *, seats: int, seat_price: float, infra_monthly: float, llm_mtd: float, tickets_mtd: int, elapsed: float
 ) -> CostNumbers:
     # Project LLM spend at the month's daily rate so far; very early in a month, don't extrapolate wildly.
     llm_projected = llm_mtd / elapsed if elapsed >= 1 / 31 else llm_mtd
-    zendesk = seats * seat_usd
+    zendesk = seats * seat_price
     opsdesk = infra_monthly + llm_projected
     spent_so_far = infra_monthly * elapsed + llm_mtd
     return CostNumbers(
@@ -78,6 +81,7 @@ def compute_numbers(
 
 def compute(db: Session, now: datetime) -> dict[str, Any]:
     s = get_settings()
+    usd_inr = FX_TO_INR["USD"]
     start, elapsed = month_bounds(now)
     seats = db.scalar(select(func.count(User.id)).where(User.role.in_(STAFF_ROLES))) or 0
     llm_mtd = float(db.scalar(select(func.coalesce(func.sum(LlmCall.cost_usd), 0.0)).where(LlmCall.at >= start)) or 0.0)
@@ -87,9 +91,9 @@ def compute(db: Session, now: datetime) -> dict[str, Any]:
     tickets_mtd = db.scalar(select(func.count(Ticket.id)).where(Ticket.created_at >= start)) or 0
     n = compute_numbers(
         seats=seats,
-        seat_usd=s.cost_zendesk_seat_usd,
-        infra_monthly=s.cost_infra_monthly_usd,
-        llm_mtd=llm_mtd,
+        seat_price=s.cost_zendesk_seat_usd * usd_inr,
+        infra_monthly=s.cost_infra_monthly_usd * usd_inr,
+        llm_mtd=llm_mtd * usd_inr,
         tickets_mtd=tickets_mtd,
         elapsed=elapsed,
     )
@@ -100,10 +104,18 @@ def compute(db: Session, now: datetime) -> dict[str, Any]:
         "llm_model": s.llm_model if s.llm_enabled else None,
         "llm_calls_month_to_date": sum(calls.values()),
         "llm_calls_by_purpose": calls,
+        "currency": "INR",
         "assumptions": {
-            "zendesk_seat_usd": s.cost_zendesk_seat_usd,
-            "zendesk_seat_note": "Suite Professional $115 + Copilot $50 + Workforce Engagement $50, list price, annual",
-            "infra_monthly_usd": s.cost_infra_monthly_usd,
-            "infra_note": "Estimate (OPSDESK_COST_INFRA_MONTHLY_USD); set it to the real hosting bill",
+            "zendesk_seat_inr": round(s.cost_zendesk_seat_usd * usd_inr, 2),
+            "zendesk_seat_note": (
+                f"Suite Professional $115 + Copilot $50 + Workforce Engagement $50 = ${s.cost_zendesk_seat_usd:,.0f}, "
+                "list price, annual"
+            ),
+            "infra_monthly_inr": round(s.cost_infra_monthly_usd * usd_inr, 2),
+            "infra_note": (
+                f"Estimate of ${s.cost_infra_monthly_usd:,.0f} (OPSDESK_COST_INFRA_MONTHLY_USD); set it to the real hosting bill"
+            ),
+            "usd_inr": usd_inr,
+            "rate_note": f"US dollar prices converted at {fmt(usd_inr)} per USD (demo rate)",
         },
     }

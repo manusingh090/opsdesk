@@ -36,7 +36,7 @@ from app.db.models import (
     SideThreadParticipant,
     Ticket,
 )
-from app.tickets.money import usd_sql
+from app.tickets.money import inr_sql
 
 MIN_VOLUME = 20
 WATCH_BELOW = 70
@@ -111,7 +111,7 @@ def _reply_times(db: Session, since: datetime, now: datetime) -> tuple[dict[str,
 
 
 def _rows(db: Session, column, since: datetime, now: datetime) -> list[dict[str, Any]]:  # noqa: ANN001
-    usd = usd_sql(Ticket.booking_amount, Ticket.booking_currency)
+    inr = inr_sql(Ticket.booking_amount, Ticket.booking_currency)
     q = (
         select(
             column.label("name"),
@@ -120,13 +120,13 @@ def _rows(db: Session, column, since: datetime, now: datetime) -> list[dict[str,
             func.count(Ticket.id).filter(Ticket.intent == "booking_confirmation"),
             func.count(Ticket.id).filter(Ticket.sla_due_at.is_not(None), func.coalesce(Ticket.resolved_at, now) > Ticket.sla_due_at),
             func.count(Ticket.id).filter(Ticket.escalated_at.is_not(None)),
-            func.coalesce(func.sum(usd).filter(Ticket.status.in_(ACTIVE_STATUSES)), 0.0),
+            func.coalesce(func.sum(inr).filter(Ticket.status.in_(ACTIVE_STATUSES)), 0.0),
         )
         .where(column.is_not(None), Ticket.created_at >= since)
         .group_by(column)
     )
     return [
-        {"name": r[0], "tickets": r[1], "no_show": r[2], "unconfirmed": r[3], "breached": r[4], "escalated": r[5], "open_value_usd": round(float(r[6]), 2)}
+        {"name": r[0], "tickets": r[1], "no_show": r[2], "unconfirmed": r[3], "breached": r[4], "escalated": r[5], "open_value_inr": round(float(r[6]), 2)}
         for r in db.execute(q).all()
     ]
 

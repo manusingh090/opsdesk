@@ -675,7 +675,7 @@ def test_cost_meter_compares_against_zendesk_seats():
     c = lead.get("/api/pilot/cost").json()
     staff = [a for a in lead.get("/api/agents").json()]  # agents and EMs
     assert c["seats"] >= len(staff)  # plus the lead
-    assert c["zendesk_monthly"] == round(c["seats"] * c["assumptions"]["zendesk_seat_usd"], 2)
+    assert c["zendesk_monthly"] == round(c["seats"] * c["assumptions"]["zendesk_seat_inr"], 2)
     assert c["opsdesk_monthly"] == round(c["infra_monthly"] + c["llm_projected_month"], 2)
     assert c["saving_monthly"] == round(c["zendesk_monthly"] - c["opsdesk_monthly"], 2)
     assert client("agent07@opsdesk.demo").get("/api/pilot/cost").status_code == 403
@@ -686,16 +686,16 @@ def test_money_at_stake_on_tickets_queues_and_insights():
     t = next(i for i in agent.get("/api/tickets", params={"view": "open"}).json()["items"] if i["tboh"] == "5520417")
     m = t["money"]
     assert m["amount"] == 184000 and m["currency"] == "INR" and m["kind"] == "stay_at_risk" and m["at_risk"]
-    assert m["amount_usd"] == round(184000 * 0.0119, 2)
+    assert m["amount_inr"] == 184000
 
     by_money = agent.get("/api/tickets", params={"view": "open", "sort": "money"}).json()["items"]
-    usd = [i["money"]["amount_usd"] for i in by_money if i["money"]]
-    assert usd == sorted(usd, reverse=True) and usd
+    inr = [i["money"]["amount_inr"] for i in by_money if i["money"]]
+    assert inr == sorted(inr, reverse=True) and inr
 
     lead = client("lead@opsdesk.demo")
     ins = lead.get("/api/insights", params={"days": 7}).json()
-    assert ins["kpis"]["open_value_usd"] > 0
-    assert any(th.get("open_value_usd", 0) > 0 for th in ins["themes"])
+    assert ins["kpis"]["open_value_inr"] > 0
+    assert any(th.get("open_value_inr", 0) > 0 for th in ins["themes"])
 
     globetrek = client("desk@globetrek.demo")  # the agency sees its own booking's value too
     mine = next(i for i in globetrek.get("/api/tickets").json()["items"] if i["tboh"] == "5520417")

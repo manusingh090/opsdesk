@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.ai.intent_data import INTENTS, THEMES
 from app.db.models import ACTIVE_STATUSES, BacklogItem, Ticket
-from app.tickets.money import usd_sql
+from app.tickets.money import inr_sql
 
 THEME_TO_INTENT = {v: k for k, v in THEMES.items()}
 RISING_MIN_COUNT = 20
@@ -196,21 +196,21 @@ def compute(db: Session, days: int, now: datetime) -> dict[str, Any]:
         )
     themes.sort(key=lambda t: (-t["count"], t["theme"]))
 
-    # Money at stake in open tickets, per theme and in total (USD-converted with the demo rates).
-    usd = usd_sql(Ticket.booking_amount, Ticket.booking_currency)
+    # Money at stake in open tickets, per theme and in total (INR-converted with the demo rates).
+    inr = inr_sql(Ticket.booking_amount, Ticket.booking_currency)
     theme_col = func.unnest(Ticket.themes).label("theme")
     open_value = dict(
         db.execute(
-            select(theme_col, func.sum(usd))
+            select(theme_col, func.sum(inr))
             .where(Ticket.status.in_(ACTIVE_STATUSES), Ticket.booking_amount.is_not(None))
             .group_by("theme")
         ).all()
     )
     open_value_total = db.scalar(
-        select(func.coalesce(func.sum(usd), 0.0)).where(Ticket.status.in_(ACTIVE_STATUSES), Ticket.booking_amount.is_not(None))
+        select(func.coalesce(func.sum(inr), 0.0)).where(Ticket.status.in_(ACTIVE_STATUSES), Ticket.booking_amount.is_not(None))
     )
     for th in themes:
-        th["open_value_usd"] = round(float(open_value.get(th["theme"]) or 0.0), 2)
+        th["open_value_inr"] = round(float(open_value.get(th["theme"]) or 0.0), 2)
 
     review = db.execute(text(_REVIEW_SQL), params).mappings().all()
     return {
@@ -222,7 +222,7 @@ def compute(db: Session, days: int, now: datetime) -> dict[str, Any]:
             "repeat_rate": _rate(kpi["repeat"] or 0, total),
             "sla_missed_rate": _rate(kpi["missed"] or 0, total),
             "median_resolve_hours": _hours(kpi["median_resolve_s"]),
-            "open_value_usd": round(float(open_value_total or 0.0), 2),
+            "open_value_inr": round(float(open_value_total or 0.0), 2),
         },
         "themes": themes,
         "needs_review": {

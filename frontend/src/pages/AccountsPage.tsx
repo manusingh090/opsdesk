@@ -29,7 +29,7 @@ interface Account {
   open: number;
   at_risk: number;
   breached: number;
-  open_value_usd: number;
+  open_value_inr: number;
 }
 
 interface Overview {
@@ -156,7 +156,7 @@ export default function AccountsPage() {
                       <span className={a.at_risk ? "warn-text" : ""}>{a.at_risk}</span> /{" "}
                       <span className={a.breached ? "bad-text" : ""}>{a.breached}</span>
                     </td>
-                    <td className="num">{a.open_value_usd ? formatMoney(a.open_value_usd, "USD") : "—"}</td>
+                    <td className="num">{a.open_value_inr ? formatMoney(a.open_value_inr, "INR") : "—"}</td>
                   </tr>
                 ))}
               </tbody>

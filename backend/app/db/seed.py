@@ -185,21 +185,22 @@ def _contacts(db: Session) -> dict[str, Contact]:
 
 # Booking values (money at stake). The demo bookings get fixed, realistic amounts; any other
 # booking's value comes from its number, so adding it never shifts the seed's other random picks.
+# Every agency is billed in rupees (see app.tickets.money).
 STORY_AMOUNTS: dict[str, float] = {
-    "4471882": 4850,     # Journey A: Skyline refund, AED
-    "4472610": 7300,     # Journey C: on request, AED
-    "5520417": 184000,   # Journey D: hotel can't find booking, INR
-    "5520660": 96500,    # Journey B: refused at check-in, INR
-    "6610233": 2140,     # Journey D: name change before LCD, GBP
+    "4471882": 116400,   # Journey A: Skyline refund
+    "4472610": 175200,   # Journey C: on request
+    "5520417": 184000,   # Journey D: hotel can't find booking
+    "5520660": 96500,    # Journey B: refused at check-in
+    "6610233": 250400,   # Journey D: name change before LCD
 }
-AMOUNT_RANGE = {"ME": (1500, 12000), "IN": (25000, 300000), "EU": (300, 4000), "APAC": (400, 5000), "AM": (300, 4000)}
+AMOUNT_RANGE = {"ME": (36000, 288000), "IN": (25000, 300000), "EU": (35000, 470000), "APAC": (27000, 340000), "AM": (26000, 350000)}
 
 
 def _booking_value(tboh: str, region: str) -> tuple[float, str]:
     if tboh in STORY_AMOUNTS:
-        return STORY_AMOUNTS[tboh], REGION_CURRENCY.get(region, "USD")
+        return STORY_AMOUNTS[tboh], REGION_CURRENCY.get(region, "INR")
     lo, hi = AMOUNT_RANGE.get(region, (300, 4000))
-    return round(random.Random(int(tboh)).uniform(lo, hi), -1), REGION_CURRENCY.get(region, "USD")
+    return round(random.Random(int(tboh)).uniform(lo, hi), -2), REGION_CURRENCY.get(region, "INR")
 
 
 def _booking(db: Session, tboh: str, agency: Agency, rng: random.Random, check_in: datetime, lcd: datetime | None) -> Booking:

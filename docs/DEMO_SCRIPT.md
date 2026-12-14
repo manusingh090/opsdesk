@@ -80,7 +80,7 @@ P1 to P6 are the six gaps in the brief: no context, rigid routing, fragile threa
    - **Opened by OpsDesk**;
    - P1 from the travel clock;
    - the desk's message to the agency already in the Agency tab;
-   - **Money at stake: SGD 770, guest's stay at risk**.
+   - **Money at stake: ₹52,500, guest's stay at risk**.
 3. **Admin → Booking feed (demo)**: on booking **5520999** click **Supplier cancels**. A *Supplier cancelled booking 5520999: rebooking needed* case opens at once, before Globetrek knows. "The agency hears it from us first."
 4. **Arrival radar**: every guest arriving in the next 24 hours, ranked by risk.
    - The Marine Lights arrivals score **80, high**: the hotel and its supplier are on the scorecard watch list, 3 other open problems at the hotel, a case open, arriving within 6 hours.
@@ -100,7 +100,7 @@ P1 to P6 are the six gaps in the brief: no context, rigid routing, fragile threa
 4. **Create ticket.** It shows **P1**: check-in is within 24 hours, so the travel clock raised it, and the timeline says why. The agency sees the **linked case: 3** and a clean public timeline with no internal routing detail.
 5. Sign in as **Aisha Khan (Agent 07)** and open the new ticket from **My queue**. Point out:
    - **Ownership → Why · 0.94:** *Keeps the booking with its owner · Middle East region · P1 skill · load …*. "It came back to the agent who already owns this booking, and the reason is on screen."
-   - **Money at stake:** *AED 4,850, refund owed to the agency*. The queue can be sorted by it.
+   - **Money at stake:** *₹1,16,400, refund owed to the agency*. The queue can be sorted by it.
    - **Linked case:** the two earlier tickets, linked automatically by TBOH, with no third-party app.
    - The **Gold** badge: Skyline's account tier (segment 9).
 
@@ -235,7 +235,7 @@ P1 to P6 are the six gaps in the brief: no context, rigid routing, fragile threa
    - The Hindi ticket from segment 5 is under **Act first** (*No reply sent to the agency yet*).
    - Choose **Priya**, tick **Reassign** and **Mark Rohan unavailable**, and **Hand over**: notes go on every ticket and Priya gets one alert.
    - "Nothing is dropped at shift change."
-3. **Pilot gate** (0:30). **Pilot gate** shows *Go, 3 of 3 gates passing* (repeat contacts linked, time to owner, SLA breach rate against the baseline). **Running cost vs Zendesk**: 9 seats × $215 is about $1,935 a month, against OpsDesk's ~$150 hosting plus measured AI tokens.
+3. **Pilot gate** (0:30). **Pilot gate** shows *Go, 3 of 3 gates passing* (repeat contacts linked, time to owner, SLA breach rate against the baseline). **Running cost vs Zendesk**: 9 seats × ₹18,920 ($215) is about ₹1,70,280 a month, against OpsDesk's ~₹13,200 hosting plus measured AI tokens.
    - **Say:** "Pilot one desk for four weeks; scale only if it beats Zendesk."
 
 ---

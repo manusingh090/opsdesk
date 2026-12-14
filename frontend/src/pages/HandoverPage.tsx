@@ -19,7 +19,7 @@ interface Item {
   group: "act" | "waiting" | "watch";
   flags: string[];
   last_note: string | null;
-  money: { amount: number; currency: string; usd: number } | null;
+  money: { amount: number; currency: string; amount_inr: number } | null;
 }
 
 interface Brief {

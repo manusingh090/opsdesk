@@ -213,7 +213,7 @@ export interface InsightTheme {
   sla_missed_rate: number | null;
   median_resolve_hours: number | null;
   agencies: number;
-  open_value_usd?: number;
+  open_value_inr?: number;
   trend: number[];
   phrases: string[];
   samples: { id: number; title: string; status: string; created_at: string; agency: string }[];
@@ -229,7 +229,7 @@ export interface Insights {
     repeat_rate: number | null;
     sla_missed_rate: number | null;
     median_resolve_hours: number | null;
-    open_value_usd?: number;
+    open_value_inr?: number;
   };
   themes: InsightTheme[];
   needs_review: {
@@ -490,13 +490,21 @@ export interface CostMeter {
   llm_model: string | null;
   llm_calls_month_to_date: number;
   llm_calls_by_purpose: Record<string, number>;
-  assumptions: { zendesk_seat_usd: number; zendesk_seat_note: string; infra_monthly_usd: number; infra_note: string };
+  currency: string;
+  assumptions: {
+    zendesk_seat_inr: number;
+    zendesk_seat_note: string;
+    infra_monthly_inr: number;
+    infra_note: string;
+    usd_inr: number;
+    rate_note: string;
+  };
 }
 
 export interface MoneyAtStake {
   amount: number;
   currency: string;
-  amount_usd: number;
+  amount_inr: number;
   kind: "refund_owed" | "lcd_penalty" | "penalty_applies" | "stay_at_risk" | "booking";
   label: string;
   at_risk: boolean;
@@ -518,7 +526,7 @@ export interface ScoreRow {
   unconfirmed: number;
   breached: number;
   escalated: number;
-  open_value_usd: number;
+  open_value_inr: number;
   score: number;
   factors: ScoreFactor[];
   no_show_rate: number | null;

@@ -26,13 +26,14 @@ from sqlalchemy.orm import Session
 from app.db.models import ACTIVE_STATUSES, Booking, Comment, InventoryHotel, Rebooking, Ticket
 from app.db.session import SYSTEM, session_for, utcnow
 from app.mail import outbox
-from app.tickets.money import FX_TO_USD
+from app.tickets.money import BASE_CURRENCY, convert, fmt, to_inr
 from app.tickets.timeline import add_event
 
 HOLD = timedelta(hours=2)
 SUPPLIER_FAULT_INTENTS = ("supplier_no_show", "booking_confirmation", "inventory_sync")
 DEFAULT_NIGHTS = 2
 OPTIONS = 3
+KM_WORTH_INR = 2200
 
 
 class PlanBError(ValueError):
@@ -46,10 +47,6 @@ def km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     dp, dl = p2 - p1, math.radians(lon2 - lon1)
     a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
     return round(2 * r * math.asin(math.sqrt(a)), 1)
-
-
-def convert(amount: float, frm: str, to: str) -> float:
-    return round(amount * FX_TO_USD.get(frm, 1.0) / FX_TO_USD.get(to, 1.0), 2)
 
 
 def liability(t: Ticket, b: Booking) -> str:
@@ -73,9 +70,9 @@ class Option:
         if self.difference <= 0:
             pays = "No extra cost"
         elif who == "supplier":
-            pays = f"TBO pays {currency} {self.difference:,.0f} now and claims it from the supplier"
+            pays = f"TBO pays {fmt(self.difference, currency)} now and claims it from the supplier"
         else:
-            pays = f"{currency} {self.difference:,.0f} more, to agree with the agency"
+            pays = f"{fmt(self.difference, currency)} more, to agree with the agency"
         return {
             "inventory_id": h.id, "hotel_name": h.name, "stars": h.stars, "supplier_name": h.supplier_name,
             "distance_km": self.distance_km, "nights": self.nights, "rate": h.nightly_rate, "rate_currency": h.currency,
@@ -100,8 +97,8 @@ def rank(origin: InventoryHotel | None, candidates: list[InventoryHotel], *, nig
         in_booking = convert(total, c.currency, paid_currency)
         diff = round(in_booking - paid, 2) if paid is not None else in_booking
         out.append(Option(c, km(lat, lon, c.lat, c.lon), nights, total, in_booking, diff, lower and c.stars < stars))
-    # A kilometre is worth about USD 25 of price difference to a guest standing at reception.
-    out.sort(key=lambda o: (o.distance_km * 25 + max(o.difference, 0) * FX_TO_USD.get(paid_currency, 1.0), o.distance_km))
+    # A kilometre is worth about ₹2,200 of price difference to a guest standing at reception.
+    out.sort(key=lambda o: (o.distance_km * KM_WORTH_INR + to_inr(max(o.difference, 0), paid_currency), o.distance_km))
     return out[:OPTIONS]
 
 
@@ -118,7 +115,7 @@ def _context(db: Session, t: Ticket) -> tuple[Booking, InventoryHotel | None, li
 
 def options(db: Session, t: Ticket) -> dict[str, Any]:
     b, origin, others = _context(db, t)
-    currency = b.currency or "USD"
+    currency = b.currency or BASE_CURRENCY
     who = liability(t, b)
     nights = b.nights or DEFAULT_NIGHTS
     ranked = rank(origin, others, nights=nights, paid=b.amount, paid_currency=currency)
@@ -151,7 +148,7 @@ def hold(db: Session, t: Ticket, inventory_id: int, actor: str) -> Rebooking:
         raise PlanBError("That hotel is not an option for this booking")
     if h.rooms_left <= 0:
         raise PlanBError(f"{h.name} has no rooms left")
-    currency = b.currency or "USD"
+    currency = b.currency or BASE_CURRENCY
     (opt,) = rank(origin, [h], nights=b.nights or DEFAULT_NIGHTS, paid=b.amount, paid_currency=currency) or [None]
     if opt is None:
         raise PlanBError("That hotel is not equivalent to the booking")
@@ -197,7 +194,7 @@ def confirm(db: Session, r: Rebooking, actor: str, actor_id: int | None) -> Book
     if r.liability == "supplier" and r.difference > 0:
         r.claim_amount = r.difference
     cost = ("at no extra cost to you" if r.difference <= 0 or r.liability == "supplier"
-            else f"with a difference of {r.currency} {r.difference:,.0f} we will confirm with you")
+            else f"with a difference of {fmt(r.difference, r.currency)} we will confirm with you")
     body = (
         f"We have moved your guest to {h.name} ({h.stars}★, {r.distance_km} km away) for the same dates, {cost}. "
         f"New booking reference: {new_tboh}. The guest can go straight there; the hotel has the booking."
@@ -208,7 +205,7 @@ def confirm(db: Session, r: Rebooking, actor: str, actor_id: int | None) -> Book
     outbox.queue_reply(db, t, c)
     add_event(db, t, "planb", f"Rebooked to {h.name} as {new_tboh}; booking {old.tboh} marked rebooked", actor_label=actor, actor_id=actor_id, public=True)
     if r.claim_amount:
-        add_event(db, t, "planb", f"Supplier claim recorded: {r.currency} {r.claim_amount:,.0f} from {old.supplier_name} (supplier at fault)",
+        add_event(db, t, "planb", f"Supplier claim recorded: {fmt(r.claim_amount, r.currency)} from {old.supplier_name} (supplier at fault)",
                   actor_label=actor, actor_id=actor_id)
     return nb
 

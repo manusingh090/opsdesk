@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.db.models import ACTIVE_STATUSES, Agency, Ticket
 from app.db.session import utcnow
 from app.tickets import sla, tiers
-from app.tickets.money import usd_sql
+from app.tickets.money import inr_sql
 
 
 def met_rate(met: int, missed: int) -> float | None:
@@ -30,7 +30,7 @@ def compute(db: Session, days: int = 30, now: datetime | None = None) -> dict[st
             func.count().filter(Ticket.status.in_(ACTIVE_STATUSES)),
             func.coalesce(func.sum(case(
                 (and_(Ticket.status.in_(ACTIVE_STATUSES), Ticket.booking_amount.is_not(None)),
-                 usd_sql(Ticket.booking_amount, Ticket.booking_currency)),
+                 inr_sql(Ticket.booking_amount, Ticket.booking_currency)),
                 else_=0.0,
             )), 0.0),
         ).group_by(Ticket.agency_id)
@@ -60,7 +60,7 @@ def compute(db: Session, days: int = 30, now: datetime | None = None) -> dict[st
             "id": a.id, "name": a.name, "city": a.city, "region": a.region, "tier": tier, "tier_label": tiers.label(tier),
             "targets": tiers.targets(tier), "tickets": tickets, "sla_met": met, "sla_missed": missed,
             "sla_met_rate": met_rate(met, missed), "open": open_, "at_risk": at_risk, "breached": breached,
-            "open_value_usd": round(float(value), 2),
+            "open_value_inr": round(float(value), 2),
         })
     order = list(tiers.TIERS)
     accounts.sort(key=lambda x: (order.index(x["tier"]), x["name"]))

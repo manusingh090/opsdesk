@@ -11,7 +11,8 @@ ORIGIN = _h("Marine Lights Hotel", 4, 18.943, 72.823, 9800, rooms=0)
 
 def test_distance_and_currency():
     assert km(18.943, 72.823, 18.940, 72.826) == 0.5
-    assert convert(100, "GBP", "USD") == 127.0 and convert(1000, "INR", "INR") == 1000
+    assert convert(100, "GBP", "INR") == 11700 and convert(1000, "INR", "INR") == 1000
+    assert convert(240, "AED", "USD") == round(240 * 24 / 88, 2)
 
 
 def test_nearest_equivalent_room_first_and_no_downgrade():
@@ -32,7 +33,7 @@ def test_one_star_lower_only_when_nothing_else_is_free():
 
 def test_difference_is_in_the_agency_currency():
     (o,) = rank(ORIGIN, [_h("Gateway Grand", 5, 18.922, 72.834, 14200)], nights=1, paid=100, paid_currency="USD")
-    assert o.total_in_booking == round(14200 * 0.0119, 2) and o.difference == round(14200 * 0.0119 - 100, 2)
+    assert o.total_in_booking == round(14200 / 88, 2) and o.difference == round(14200 / 88 - 100, 2)
 
 
 def test_supplier_pays_when_it_is_at_fault():

@@ -1,6 +1,6 @@
 from datetime import UTC, datetime, timedelta
 
-from app.tickets.money import at_stake, to_usd
+from app.tickets.money import at_stake, fmt, to_inr
 
 NOW = datetime(2026, 12, 13, 12, 0, tzinfo=UTC)
 H = timedelta(hours=1)
@@ -22,6 +22,14 @@ def test_what_is_at_stake_depends_on_the_problem():
 
 
 def test_currency_conversion_and_missing_value():
-    assert stake("refund_delay").amount_usd == to_usd(4850, "AED") == round(4850 * 0.2723, 2)
-    assert to_usd(100, "XYZ") == 0.0
+    assert stake("refund_delay").amount_inr == to_inr(4850, "AED") == 4850 * 24.0
+    assert stake("refund_delay", amount=116400, currency="INR").amount_inr == 116400
+    assert to_inr(100, "XYZ") == 0.0
     assert stake("refund_delay", amount=None) is None
+
+
+def test_rupees_are_written_the_indian_way():
+    assert fmt(116400) == "₹1,16,400"
+    assert fmt(12345678.4, "INR") == "₹1,23,45,678"
+    assert fmt(950, "INR") == "₹950" and fmt(-1200, "INR") == "-₹1,200"
+    assert fmt(4850, "AED") == "AED 4,850"

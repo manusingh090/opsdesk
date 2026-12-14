@@ -60,7 +60,7 @@ function Table({ rows, kind, deskNoShow }: { rows: ScoreRow[]; kind: "supplier" 
                 </td>
                 <td className="num">{r.replies_waiting || "—"}</td>
                 {kind === "supplier" && <td className="num">{r.cancellations || "—"}</td>}
-                <td className="num">{r.open_value_usd ? formatMoney(r.open_value_usd, "USD") : "—"}</td>
+                <td className="num">{r.open_value_inr ? formatMoney(r.open_value_inr, "INR") : "—"}</td>
                 <td>
                   <button className="btn btn-small btn-ghost" aria-expanded={open === r.name} onClick={() => setOpen(open === r.name ? null : r.name)}>
                     {open === r.name ? "Hide" : "Why"}

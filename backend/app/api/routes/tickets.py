@@ -5,7 +5,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, 
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from app.tickets.money import usd_sql
+from app.tickets.money import inr_sql
 from app.ai import ticket_reading
 from app.ai.intent_data import INTENTS, THEMES
 from app.api.schemas import (
@@ -95,7 +95,7 @@ def list_tickets(
     tboh: str | None = Query(None, max_length=20),
     q: str | None = Query(None, max_length=100),
     active_only: bool = False,  # drop resolved and closed tickets (any view, including an agency's)
-    sort: Literal["urgency", "money"] = "urgency",  # money: biggest booking value first (USD-converted)
+    sort: Literal["urgency", "money"] = "urgency",  # money: biggest booking value first (INR-converted)
     limit: int = Query(100, ge=1, le=500),
     offset: int = Query(0, ge=0),
     p: Principal = Depends(get_principal),
@@ -140,7 +140,7 @@ def list_tickets(
 
     total = db.scalar(select(func.count(Ticket.id)).where(*conds)) or 0
     if sort == "money":
-        order = (usd_sql(Ticket.booking_amount, Ticket.booking_currency).desc().nulls_last(), Ticket.sla_due_at.asc().nulls_last(), Ticket.id)
+        order = (inr_sql(Ticket.booking_amount, Ticket.booking_currency).desc().nulls_last(), Ticket.sla_due_at.asc().nulls_last(), Ticket.id)
     elif view == "all":
         order = (Ticket.created_at.desc(),)
     else:

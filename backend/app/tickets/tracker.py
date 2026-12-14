@@ -30,6 +30,7 @@ from app.config import get_settings
 from app.db.models import ACTIVE_STATUSES, Booking, Comment, Ticket, TrackerLookup
 from app.db.session import utcnow
 from app.mail import outbox
+from app.tickets.money import fmt
 from app.tickets.timeline import add_event
 
 STAGES: list[tuple[str, str]] = [
@@ -211,7 +212,7 @@ def stats(db: Session, days: int, now: datetime | None = None) -> dict[str, Any]
 
 
 def _money(amount: float | None, currency: str | None) -> str:
-    return "the refund" if amount is None else f"{currency or 'USD'} {amount:,.0f}"
+    return "the refund" if amount is None else fmt(amount, currency)
 
 
 def advance(db: Session, b: Booking, stage: str, *, eta: datetime | None = None) -> int:
