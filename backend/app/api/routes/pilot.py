@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.auth import Principal, get_db, require_roles
 from app.db.models import PilotSettings
 from app.db.session import utcnow
-from app.reports import cost, pilot
+from app.reports import breach_cost, cost, pilot
 
 router = APIRouter(prefix="/api/pilot", tags=["pilot"])
 
@@ -30,6 +30,12 @@ def get_pilot(
 def get_cost(_: Principal = Depends(require_roles("lead", "em")), db: Session = Depends(get_db)) -> dict[str, Any]:
     """Running cost this month vs Zendesk's list price for the same seats."""
     return cost.compute(db, utcnow())
+
+
+@router.get("/breach-cost")
+def get_breach_cost(_: Principal = Depends(require_roles("lead", "em")), db: Session = Depends(get_db)) -> dict[str, Any]:
+    """What missed SLAs, broken promises and repeat contacts cost in the last 30 days, in rupees."""
+    return breach_cost.compute(db)
 
 
 @router.put("/settings")

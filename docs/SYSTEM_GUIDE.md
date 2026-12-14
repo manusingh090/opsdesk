@@ -759,6 +759,24 @@ detail carries `ladder`: who we wait on and when it climbs next.
 not in the directory does not stop the ladder. Messages go through the same mock
 outbox as other side conversations.
 
+### Cost of misses
+
+**What it does.** On the Pilot page, what missed SLAs, broken promises and repeat
+contacts cost in the last 30 days, in rupees, against the 30 before, by agency.
+
+**How it works.** `backend/app/reports/breach_cost.py`, `GET /api/pilot/breach-cost`
+(lead, EM). SLA missed (deadline in the window and resolved after it, or still open
+past it): a goodwill credit by tier (₹2,500 / ₹1,500 / ₹750). Promise broken in the
+window: ₹1,000. Repeat contact (a new ticket linked to an earlier one on the same
+booking): 20 minutes at ₹450 an hour. Plan B rebookings confirmed with the supplier at
+fault: the difference paid up front, shown with what is claimable; only the part not
+recovered counts as lost. Automatic answers to "any update?" are credited with the
+same 20 minutes. The repeat count is a filtered count: as a `WHERE`, Postgres plans the
+link self-join badly (minutes instead of a third of a second).
+
+**Weak spots.** The unit costs are assumptions to replace with TBO's goodwill policy
+and staff costs. A miss is charged once per ticket, however late.
+
 ### Instant answers to "any update?"
 
 **What it does.** When an agency message only asks for an update, OpsDesk answers

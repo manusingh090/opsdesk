@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { api, useApi } from "../api/client";
 import { useAuth } from "../app/auth";
 import { Sparkline, pct } from "../components/charts";
+import BreachCostCard from "../components/BreachCostCard";
 import CostMeterCard from "../components/CostMeterCard";
 import { ErrorBox, Loading, fmt } from "../components/ui";
 import { useLiveReload } from "../app/live";
@@ -224,6 +225,7 @@ export default function PilotPage() {
           </div>
 
           <CostMeterCard />
+          <BreachCostCard />
 
           <div className="card">
             <h3>Rollout</h3>

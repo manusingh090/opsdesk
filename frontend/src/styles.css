@@ -1059,3 +1059,11 @@ pre.code { background: #0f172a; color: #e2e8f0; padding: 12px 14px; border-radiu
 /* Supplier escalation ladder. */
 .ladder-line { margin: 0 0 10px; padding: 8px 10px; border-radius: 8px; background: var(--line-2); font-size: 13px; line-height: 1.5; }
 .ladder-line.due { background: var(--amber-soft); }
+
+/* Cost of misses (Pilot page). */
+.breach-total { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.breach-amount { font-size: 28px; font-weight: 800; color: var(--red); letter-spacing: -0.01em; }
+.breach-lines { margin-bottom: 12px; }
+.breach-saved td { color: var(--green); }
+.breach-agencies { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.breach-agency { display: grid; grid-template-columns: 170px 1fr 110px; gap: 10px; align-items: center; }

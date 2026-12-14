@@ -1171,6 +1171,13 @@ def test_agency_health_ranks_every_agency_for_leads():
     assert client("ops@skyline.demo").get("/api/tickets/1002").json().get("agency_health") is None  # staff only
 
 
+def test_cost_of_misses_is_for_leads_and_ems():
+    lead = client("lead@opsdesk.demo")
+    r = lead.get("/api/pilot/breach-cost").json()
+    assert r["days"] == 30 and r["lines"][1]["count"] >= 1  # Journey A's broken promise
+    assert client("agent07@opsdesk.demo").get("/api/pilot/breach-cost").status_code == 403
+
+
 def test_arrival_radar_and_hotel_reconfirmation():
     lead, sky = client("lead@opsdesk.demo"), client("ops@skyline.demo")
     assert sky.get("/api/arrivals").status_code == 403

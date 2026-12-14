@@ -279,7 +279,7 @@ If you have a sixth minute, add the **pilot gate** from segment 13: *Go, 3 of 3*
    - The Hindi ticket from segment 5 is under **Act first** (*No reply sent to the agency yet*).
    - Choose **Priya**, tick **Reassign** and **Mark Rohan unavailable**, and **Hand over**: notes go on every ticket and Priya gets one alert.
    - "Nothing is dropped at shift change."
-3. **Pilot gate** (0:30). **Pilot gate** shows *Go, 3 of 3 gates passing* (repeat contacts linked, time to owner, SLA breach rate against the baseline). **Running cost vs Zendesk**: 9 seats × ₹18,920 ($215) is about ₹1,70,280 a month, against OpsDesk's ~₹13,200 hosting plus measured AI tokens.
+3. **Pilot gate** (0:30). **Pilot gate** shows *Go, 3 of 3 gates passing* (repeat contacts linked, time to owner, SLA breach rate against the baseline). **Running cost vs Zendesk**: 9 seats × ₹18,920 ($215) is about ₹1,70,280 a month, against OpsDesk's ~₹13,200 hosting plus measured AI tokens. Below it, **Cost of misses**: about ₹18.8 lakh in the last 30 days, mostly goodwill for missed SLAs and agent time on repeat contacts. "Every miss has a price; this is what OpsDesk is there to cut."
    - **Say:** "Pilot one desk for four weeks; scale only if it beats Zendesk."
 
 ---
