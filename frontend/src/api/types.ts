@@ -40,6 +40,7 @@ export interface TicketSummary {
   money?: MoneyAtStake | null;
   ai_summary?: string | null; // staff only
   my_reminder_at?: string | null; // staff only: your next pending reminder on this ticket
+  eta?: Eta | null; // how long cases like this usually take
 }
 
 export interface LinkedTicket {
@@ -628,4 +629,16 @@ export interface PublicTrack {
   status_label: string;
   refund: RefundView | null;
   shared_by: string | null;
+}
+
+/** How long cases like this usually take, from the last 90 days of resolved tickets. History, not a promise. */
+export interface Eta {
+  state: "on_track" | "longer_than_usual" | "waiting_on_you";
+  text: string;
+  usual: string;
+  median_seconds: number;
+  p80_seconds: number;
+  expected_at: string;
+  sample: number;
+  basis: string;
 }

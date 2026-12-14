@@ -6,7 +6,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.db.models import Incident, Promise, Survey
-from app.tickets import playbooks, promises, surveys
+from app.tickets import eta, playbooks, promises, surveys
 from app.tickets.money import at_stake_dict
 from app.ai.intent_data import INTENTS
 from app.api.schemas import (
@@ -87,6 +87,7 @@ def summary(t: Ticket, now: datetime, staff: bool = False, my_reminder_at: datet
         money=at_stake_dict(t, now),
         ai_summary=(t.triage or {}).get("summary") if staff else None,
         my_reminder_at=my_reminder_at if staff else None,
+        eta=eta.for_ticket(t, now),
     )
 
 

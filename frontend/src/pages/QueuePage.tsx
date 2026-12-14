@@ -6,6 +6,7 @@ import { useAuth } from "../app/auth";
 import { useLiveReload, usePollMs } from "../app/live";
 import { useShortcuts } from "../app/shortcuts";
 import { MoneyBadge } from "../components/Money";
+import { EtaLine } from "../components/Eta";
 import { Empty, ErrorBox, Loading, PriorityPill, SlaBadge, StatusPill, ago, fmt, liveSla, useNow } from "../components/ui";
 import { Icon } from "../components/icons";
 import { groupByBooking } from "./queueGroups";
@@ -163,6 +164,7 @@ export default function QueuePage() {
             {!isRequester && <TierBadge tier={t.agency_tier} quiet />}{" "}
             {[isRequester ? null : t.agency_name, t.intent_label, ago(t.created_at, now)].filter(Boolean).join(" · ")}
           </div>
+          {isRequester && <EtaLine eta={t.eta} />}
           <div className="qcard-foot">
             {t.tboh ? <span className="tboh">{t.tboh}</span> : <span className="muted">No TBOH</span>}
             <MoneyBadge m={t.money} />

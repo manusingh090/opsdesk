@@ -25,6 +25,7 @@ import Timeline from "./Timeline";
 import TravelClock from "./TravelClock";
 import SupplierCard from "./SupplierCard";
 import { MoneyCard } from "../../components/Money";
+import { EtaCard } from "../../components/Eta";
 
 export default function TicketPage() {
   const { id } = useParams();
@@ -152,6 +153,7 @@ function TicketBody({ id }: { id: number }) {
 
           <aside className="col-side">
             {staff && <ReadingCard t={t} />}
+            {!staff && <EtaCard eta={t.eta} />}
             <MoneyCard m={t.money} now={now} />
             {staff && <SupplierCard t={t} />}
             <TravelClock t={t} now={now} />

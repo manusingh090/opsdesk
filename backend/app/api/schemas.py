@@ -182,6 +182,7 @@ class TicketSummary(BaseModel):
     money: dict | None = None  # what the booking is worth and what this problem puts at stake
     ai_summary: str | None = None  # staff only: the LLM's one-line summary
     my_reminder_at: datetime | None = None  # staff only: your next pending reminder on this ticket
+    eta: dict | None = None  # how long cases like this usually take (from resolved history)
 
 
 class TicketPage(BaseModel):
