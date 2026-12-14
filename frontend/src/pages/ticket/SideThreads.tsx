@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api, newKey, useApi } from "../../api/client";
 import type { ContactSuggestion, Recipient, RecipientKind, SideThread, TicketDetail } from "../../api/types";
-import { ago } from "../../components/ui";
+import { ago, fmt } from "../../components/ui";
 import { usePresence } from "../../app/presence";
 import { composerKeys } from "../../app/shortcuts";
 import { TypingWarning } from "./Presence";
@@ -261,6 +261,16 @@ function Thread({ ticketId, th, busy, act, now }: { ticketId: number; th: SideTh
         </button>
       </div>
 
+      {th.ladder && (
+        <div className={`ladder-line${Date.parse(th.ladder.climbs_at) <= now ? " due" : ""}`}>
+          Waiting on <strong>{th.ladder.waiting_on}</strong> since {fmt(th.ladder.since)}.{" "}
+          {th.ladder.top
+            ? "Everyone on their ladder has been asked: call them."
+            : Date.parse(th.ladder.climbs_at) <= now
+              ? "The supplier ladder brings in their next contact now."
+              : `No reply by ${fmt(th.ladder.climbs_at)} and the supplier ladder brings in their next contact.`}
+        </div>
+      )}
       <div className="thread-recipients">
         <span className="why-label">Recipients · owned by this thread, unchanged by transfers</span>
         {!editing ? (

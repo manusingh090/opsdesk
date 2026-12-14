@@ -184,9 +184,9 @@ def rec_out(rec: Reconfirmation) -> dict[str, Any]:
 
 
 def _recipient(db: Session, b: Booking) -> tuple[str, str]:
-    c = db.scalar(select(Contact).where(Contact.kind == "hotel", Contact.hotel_name == b.hotel_name))
+    c = db.scalar(select(Contact).where(Contact.kind == "hotel", Contact.hotel_name == b.hotel_name).order_by(Contact.level, Contact.id))
     if c is None:
-        c = db.scalar(select(Contact).where(Contact.kind == "supplier", Contact.supplier_name == b.supplier_name).order_by(Contact.id))
+        c = db.scalar(select(Contact).where(Contact.kind == "supplier", Contact.supplier_name == b.supplier_name).order_by(Contact.level, Contact.id))
     if c is None:
         return f"{b.hotel_name}, Front office", "frontoffice@hotel.example"
     return c.name, c.email

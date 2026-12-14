@@ -213,6 +213,7 @@ If you have a sixth minute, add the **pilot gate** from segment 13: *Go, 3 of 3*
 1. Sign in as **Rohan Mehta** and open **SLA at risk → Hotel cannot find booking, guest arriving tonight** (TBOH 5520417).
    - **Travel clock:** about *1h left · at risk*, basis **check-in − 2h**.
    - "A generic P2 SLA would give us 8 hours: after the guest is standing at reception."
+   - **Supplier and hotel** tab: Rohan wrote to the supplier's reservations desk 90 minutes ago and nobody answered. The guest arrives tonight, so after an hour the **supplier ladder** brought in their **Escalations** desk, wrote to both with the request repeated, and alerted Rohan. The line above the recipients says when it climbs to their account manager if they stay silent. "Nobody has to remember to chase the supplier's boss."
 2. **Escalate to EM** → reason *Guest lands in 3h; supplier has not reconfirmed*. Ownership moves to **Daniel Ortiz** and the reason shows in red.
 3. Sign in as **Daniel Ortiz**. The **Escalation queue** has:
    - this ticket;

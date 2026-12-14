@@ -1055,3 +1055,7 @@ pre.code { background: #0f172a; color: #e2e8f0; padding: 12px 14px; border-radiu
 .health-reasons { margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 2px; }
 .chip.health-chip.health-at_risk { border-color: #fecaca; }
 .chip.health-chip.health-watch { border-color: #fcd9a0; }
+
+/* Supplier escalation ladder. */
+.ladder-line { margin: 0 0 10px; padding: 8px 10px; border-radius: 8px; background: var(--line-2); font-size: 13px; line-height: 1.5; }
+.ladder-line.due { background: var(--amber-soft); }

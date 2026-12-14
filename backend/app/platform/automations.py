@@ -67,6 +67,12 @@ SPECS: dict[str, Spec] = {
             "The handover brief is still built from OpsDesk's own data; there is just no AI summary. Nothing is sent to the LLM provider.",
         ),
         Spec(
+            "supplier_ladder", "Supplier escalation ladder",
+            "When a supplier or hotel does not answer a side conversation in time (1h for P1 up to 8h for P4, at most "
+            "1h when check-in is near), adds their next contact (duty desk, then manager) and writes to them.",
+            "Silent suppliers are left for the owner to chase by hand. Nothing is added to any thread.",
+        ),
+        Spec(
             "auto_answer_chasers", "Instant answers to \"any update?\"",
             "When an agency only asks for an update, replies at once with the case's real status (owner, refund stage, "
             "our open promise, how long cases like this take) and alerts the owner. At most once every 4 hours per ticket.",

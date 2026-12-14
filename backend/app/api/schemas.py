@@ -270,6 +270,7 @@ class ThreadOut(BaseModel):
     updated_at: datetime
     participants: list[ParticipantOut]
     messages: list[ThreadMessageOut]
+    ladder: dict | None = None  # who we are waiting on, and when the supplier ladder climbs next
 
 
 class TicketDetail(TicketSummary):

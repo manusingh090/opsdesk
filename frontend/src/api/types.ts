@@ -151,6 +151,7 @@ export interface SideThread {
   created_at: string;
   updated_at: string;
   participants: (Recipient & { id: number; portal_link_at?: string | null; portal_seen_at?: string | null })[];
+  ladder?: { waiting_on: string; since: string; climbs_at: string; level: number; top: boolean } | null;
   messages: {
     id: number;
     at: string;
@@ -417,7 +418,7 @@ export interface Triage {
   classifier_confidence: number | null;
 }
 
-export type AlertKind = "assigned" | "agency_reply" | "sla_at_risk" | "sla_breached" | "escalated" | "mention" | "reminder" | "supplier_reply" | "low_csat" | "handover" | "promise_due" | "promise_broken" | "arrival_risk";
+export type AlertKind = "assigned" | "agency_reply" | "sla_at_risk" | "sla_breached" | "escalated" | "mention" | "reminder" | "supplier_reply" | "low_csat" | "handover" | "promise_due" | "promise_broken" | "arrival_risk" | "supplier_silent";
 
 export interface AlertItem {
   id: number;

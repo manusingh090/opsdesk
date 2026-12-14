@@ -739,6 +739,26 @@ their ratings, and what the next reply must do.
 - **Related tickets on other bookings are included** (read). Their promises
   appear, but the refund line is always for this ticket's booking.
 
+### Supplier escalation ladder
+
+**What it does.** When a supplier or hotel goes quiet on a side conversation, OpsDesk
+moves up their contacts: first desk, then duty desk, then manager.
+
+**How it works.** `backend/app/tickets/supplier_ladder.py`, run every minute by the
+"Supplier ladder" job. Contacts carry a `level` (1–3). For each open thread on an
+active ticket, after our last outbound message, an organisation (by supplier or hotel
+name) that has not replied gets a wait: 1h P1, 2h P2, 4h P3, 8h P4, at most 1h when
+check-in is under 12 hours away. Past it, the next contact not already on the thread
+is added, a message from *OpsDesk (supplier ladder)* goes to everyone with the first
+request repeated (`via = "ladder"`), a staff timeline event is logged and the owner
+gets a *Supplier silent* alert. One step per thread per run; the new message restarts
+the wait. At the top, the owner is alerted once to call. Each thread in the ticket
+detail carries `ladder`: who we wait on and when it climbs next.
+
+**Weak spots.** Replies are matched by sender address, so an answer from an address
+not in the directory does not stop the ladder. Messages go through the same mock
+outbox as other side conversations.
+
 ### Instant answers to "any update?"
 
 **What it does.** When an agency message only asks for an update, OpsDesk answers

@@ -308,6 +308,8 @@ class Contact(Base):
     supplier_name: Mapped[str | None] = mapped_column(String(200), index=True)
     hotel_name: Mapped[str | None] = mapped_column(String(200), index=True)
     region: Mapped[str | None] = mapped_column(String(8))
+    # Escalation ladder: 1 = first desk (reservations, front office), 2 = duty desk, 3 = account or general manager.
+    level: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
 
 
 class BacklogItem(Base):
@@ -503,7 +505,7 @@ class LlmCall(Base):
 
 ALERT_KINDS = (
     "assigned", "agency_reply", "sla_at_risk", "sla_breached", "escalated", "mention", "reminder", "supplier_reply", "low_csat",
-    "handover", "promise_due", "promise_broken", "arrival_risk",
+    "handover", "promise_due", "promise_broken", "arrival_risk", "supplier_silent",
 )
 
 
@@ -517,7 +519,7 @@ class Notification(Base):
     __tablename__ = "notifications"
     __table_args__ = (
         CheckConstraint(
-            "kind in ('assigned','agency_reply','sla_at_risk','sla_breached','escalated','mention','reminder','supplier_reply','low_csat','handover','promise_due','promise_broken','arrival_risk')",
+            "kind in ('assigned','agency_reply','sla_at_risk','sla_breached','escalated','mention','reminder','supplier_reply','low_csat','handover','promise_due','promise_broken','arrival_risk','supplier_silent')",
             name="notifications_kind_ck",
         ),
         UniqueConstraint("user_id", "dedupe_key", name="notifications_user_dedupe_uq"),

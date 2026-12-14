@@ -168,14 +168,20 @@ def _slug(name: str) -> str:
 def _contacts(db: Session) -> dict[str, Contact]:
     """Mock directory. All addresses use reserved .example / .demo domains."""
     out: dict[str, Contact] = {}
+    # Each organisation has an escalation ladder: the first desk, a duty desk, then a manager.
     for supplier in SUPPLIERS:
-        for desk in ("Reservations", "Escalations"):
-            c = Contact(kind="supplier", name=f"{supplier}, {desk}", email=f"{desk.lower()}@{_slug(supplier)}.example", supplier_name=supplier)
+        for level, desk in enumerate(("Reservations", "Escalations", "Account manager"), start=1):
+            mailbox = desk.lower().replace(" ", "")
+            c = Contact(kind="supplier", name=f"{supplier}, {desk}", email=f"{mailbox}@{_slug(supplier)}.example",
+                        supplier_name=supplier, level=level)
             out[c.name] = c
     for hotels in HOTELS.values():
         for hotel, _city, _tz in hotels:
-            c = Contact(kind="hotel", name=f"{hotel}, Front office", email=f"frontoffice@{_slug(hotel)}.example", hotel_name=hotel)
-            out[c.name] = c
+            for level, desk in enumerate(("Front office", "Duty manager", "General manager"), start=1):
+                mailbox = desk.lower().replace(" ", "")
+                c = Contact(kind="hotel", name=f"{hotel}, {desk}", email=f"{mailbox}@{_slug(hotel)}.example",
+                            hotel_name=hotel, level=level)
+                out[c.name] = c
     for region, name in REGION_DESKS.items():
         c = Contact(kind="internal", name=name, email=f"ops-{region.lower()}@opsdesk.demo", region=region)
         out[c.name] = c
@@ -378,6 +384,8 @@ def seed(db: Session, now: datetime | None = None, history: int = 0) -> None:
     # Bookings with no ticket yet: for raising your own tickets and emails against.
     _booking(db, "4471950", sky, rng, now + 9 * D, now - 1 * D)
 
+    contacts = _contacts(db)  # the mock supplier and hotel directory (Journeys C and D use it)
+
     # ---------------- Journey D: travel clock + escalation ----------------
     b_d1 = _booking(db, "5520417", glo, rng, now + 3 * H, now - 2 * D)
     t_d1 = _ticket(
@@ -388,6 +396,18 @@ def seed(db: Session, now: datetime | None = None, history: int = 0) -> None:
         routing_reason="India region · P2 skill · load 0/8", routing_score=0.85,
     )
     _comment(db, t_d1, staff["a03"].name, "Called the supplier; waiting for them to reconfirm with the hotel.", now - 2 * H, internal=True)
+    # Rohan wrote to the supplier 90 minutes ago and has heard nothing: with the guest arriving in 3 hours, the
+    # supplier ladder moves it to the supplier's escalations desk within a couple of minutes of seeding.
+    db.flush()
+    res_d = contacts[f"{t_d1.supplier_name}, Reservations"]
+    side_threads.start_thread(
+        db, t_d1,
+        subject="URGENT: hotel has no record of TBOH 5520417, guest arrives tonight",
+        recipients=[side_threads.Recipient(res_d.name, res_d.email, "supplier")],
+        body="The hotel front desk has no reservation for TBOH 5520417 and the guest lands in about 4 hours. "
+             "Please reconfirm with the hotel and send us the hotel confirmation number.",
+        actor=staff["a03"], at=now - 90 * timedelta(minutes=1),
+    )
     # This one came in by email: the inbox keeps the original message.
     t_d1.channel = "email"
     db.flush()
@@ -492,7 +512,6 @@ def seed(db: Session, now: datetime | None = None, history: int = 0) -> None:
         ))
 
     # ---------------- Journey C: supplier thread survives a transfer ----------------
-    contacts = _contacts(db)
     b_c = _booking(db, "4472610", sky, rng, now + 20 * H, now + 8 * H)
     b_c.hotel_name, b_c.city, b_c.hotel_tz, b_c.supplier_name, b_c.status = (
         "Corniche Pearl Hotel", "Abu Dhabi", "Asia/Dubai", "BlueWave Beds", "on request",

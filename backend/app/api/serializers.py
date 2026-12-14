@@ -27,7 +27,7 @@ from app.api.schemas import (
 )
 from app.auth import Principal
 from app.db.models import ACTIVE_STATUSES, Comment, OutboundEmail, Ticket, TicketLink, TimelineEvent
-from app.tickets import linkage, side_threads, sla
+from app.tickets import linkage, side_threads, sla, supplier_ladder
 
 # Status changes available from the status buttons. Escalation has its own action.
 TRANSITIONS: dict[str, tuple[str, ...]] = {
@@ -232,7 +232,10 @@ def detail(db: Session, p: Principal, t: Ticket, now: datetime) -> TicketDetail:
     )
     if p.is_staff:
         _add_deliveries(db, out.comments)
-        out.side_threads = [thread_out(th) for th in side_threads.threads_for(db, t.id)]
+        out.side_threads = [
+            thread_out(th).model_copy(update={"ladder": supplier_ladder.next_step(db, t, th, now)})
+            for th in side_threads.threads_for(db, t.id)
+        ]
         out.routing_score = t.routing_score
         out.routing_reason = t.routing_reason
         out.escalated_at = t.escalated_at
