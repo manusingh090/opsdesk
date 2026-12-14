@@ -151,6 +151,7 @@ class Ticket(Base):
     sla_paused_at: Mapped[datetime | None] = mapped_column(TS)  # set while pending
     sla_paused_seconds: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # earlier pauses
     sla_paused: Mapped[bool] = mapped_column(default=False, server_default="false")  # clock stopped right now
+    pending_on: Mapped[str | None] = mapped_column(String(10))  # while pending: agency | supplier | team
     escalated_at: Mapped[datetime | None] = mapped_column(TS)
     escalation_reason: Mapped[str | None] = mapped_column(Text)
     escalated_from_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
@@ -919,8 +920,11 @@ def _pending_pauses_the_clock(t: Ticket, value: str, old: Any, _initiator: Any) 
     if value == "pending":
         t.sla_paused_at = now
     elif old == "pending" and t.sla_paused_at is not None:
-        t.sla_paused_seconds = (t.sla_paused_seconds or 0) + int((now - t.sla_paused_at).total_seconds())
+        from app.tickets.sla import credited  # a supplier or team wait counts only up to its limit
+
+        t.sla_paused_seconds = (t.sla_paused_seconds or 0) + int(credited(now - t.sla_paused_at, t.pending_on, t.priority).total_seconds())
         t.sla_paused_at = None
+        t.pending_on = None
     else:
         return
     t.__dict__["_sla_recalc"] = True

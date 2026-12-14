@@ -198,6 +198,7 @@ def log_reply(db: Session, ticket: Ticket, thread: SideThread, *, participant_id
     thread.updated_at = now
     if thread.status == "closed":
         thread.status = "open"
+    supplier_answered(db, ticket, sender.name)
     add_event(
         db,
         ticket,
@@ -288,3 +289,10 @@ def note_transfer(
         },
         at=at,
     )
+
+
+def supplier_answered(db: Session, t: Ticket, who: str) -> None:
+    """A ticket waiting on a supplier goes back to open when a supplier or hotel answers."""
+    if t.status == "pending" and t.pending_on == "supplier":
+        t.status = "open"
+        add_event(db, t, "status", f"{who} answered; status pending → open", actor_label=who, public=True)

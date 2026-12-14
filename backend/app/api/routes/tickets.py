@@ -85,6 +85,8 @@ def _detail(db: Session, p: Principal, ticket_id: int) -> TicketDetail:
     return detail(db, p, _load(db, ticket_id), utcnow())
 
 
+PENDING_LABEL = {"agency": "the agency", "supplier": "a supplier", "team": "another TBO team"}
+
 @router.get("", response_model=TicketPage)
 def list_tickets(
     view: View = "open",
@@ -272,11 +274,19 @@ def update_ticket(
         if body.status not in allowed_transitions(p, t):
             raise HTTPException(status.HTTP_409_CONFLICT, f"Cannot move a {t.status} ticket to {body.status}")
         old = t.status
+        if body.status == "pending":
+            t.pending_on = body.pending_on or "agency"
         t.status = body.status
         t.resolved_at = utcnow() if body.status == "resolved" else (t.resolved_at if body.status == "closed" else None)
-        add_event(db, t, "status", f"Status {old} → {t.status}", public=True, **actor)
+        waiting = f" (waiting on {PENDING_LABEL[t.pending_on]})" if t.status == "pending" else ""
+        add_event(db, t, "status", f"Status {old} → {t.status}{waiting}", public=True, **actor)
         if body.status == "resolved" and (skipped := playbooks.missing_required(db, t)):
             add_event(db, t, "playbook", f"Resolved with {len(skipped)} required playbook step(s) not done: " + "; ".join(skipped), **actor)
+    elif body.pending_on is not None and t.status == "pending" and body.pending_on != t.pending_on:
+        before = PENDING_LABEL.get(t.pending_on or "agency")
+        t.pending_on = body.pending_on
+        pipeline.apply_deadline(t)
+        add_event(db, t, "status", f"Now waiting on {PENDING_LABEL[t.pending_on]} (was {before})", **actor)
 
     db.commit()
     return _detail(db, p, t.id)

@@ -23,8 +23,14 @@ def paused_so_far(ticket: Ticket, now: datetime | None = None) -> timedelta:
     """Time spent pending: earlier pauses, plus the current one up to ``now`` if ``now`` is given."""
     total = timedelta(seconds=ticket.sla_paused_seconds or 0)
     if now is not None and ticket.sla_paused_at is not None:
-        total += max(now - ticket.sla_paused_at, timedelta(0))
+        total += sla.credited(max(now - ticket.sla_paused_at, timedelta(0)), ticket.pending_on, ticket.priority)
     return total
+
+
+def pause_used_up(ticket: Ticket, now: datetime) -> bool:
+    """Pending on a supplier or team for longer than its limit: the clock runs again."""
+    cap = sla.pause_cap(ticket.pending_on, ticket.priority)
+    return cap is not None and ticket.sla_paused_at is not None and now - ticket.sla_paused_at >= cap
 
 
 def apply_deadline(ticket: Ticket, now: datetime | None = None) -> sla.Deadline:
@@ -44,6 +50,13 @@ def apply_deadline(ticket: Ticket, now: datetime | None = None) -> sla.Deadline:
         ticket.created_at, ticket.priority, ticket.check_in, ticket.lcd, tier, paused=paused_so_far(ticket), holidays=holidays,
     )
     pending = ticket.status == "pending" and ticket.sla_paused_at is not None
+    if pending and pause_used_up(ticket, now or utcnow()):
+        # Waited on a supplier or team past the limit: the allowed pause is credited and the clock runs.
+        deadline = sla.compute_due(
+            ticket.created_at, ticket.priority, ticket.check_in, ticket.lcd, tier,
+            paused=paused_so_far(ticket, now or utcnow()), holidays=holidays,
+        )
+        pending = False
     if pending and not deadline.travel_bound:
         # Paused: would the deadline, pushed by the pause so far, now hit a travel anchor?
         later = sla.compute_due(
@@ -79,8 +92,15 @@ def watch_paused(now: datetime | None = None) -> int:
             before = t.sla_paused
             d = apply_deadline(t, now)
             if before and not t.sla_paused:
-                add_event(db, t, "sla", f"No longer paused: {d.basis} decides the deadline (due {d.due_at:%d %b %H:%M} UTC)",
-                          actor_label="SLA monitor", public=True)
+                if pause_used_up(t, now):
+                    cap = sla.pause_cap(t.pending_on, t.priority)
+                    who = "a supplier" if t.pending_on == "supplier" else "another TBO team"
+                    add_event(db, t, "sla", f"Clock running again: waiting on {who} pauses a {t.priority} ticket for "
+                              f"{cap.total_seconds() / 3600:g}h at most (due {d.due_at:%d %b %H:%M} UTC)",
+                              actor_label="SLA monitor", public=False)
+                else:
+                    add_event(db, t, "sla", f"No longer paused: {d.basis} decides the deadline (due {d.due_at:%d %b %H:%M} UTC)",
+                              actor_label="SLA monitor", public=True)
                 changed += 1
         db.commit()
     return changed

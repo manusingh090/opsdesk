@@ -88,6 +88,24 @@ def holiday_extension(start: datetime, work: timedelta, holidays: list[tuple[dat
     return extra, used
 
 
+# Waiting on a supplier or another TBO team pauses the clock, but only up to a limit per
+# priority (none for P1); waiting on the agency pauses it fully. Travel anchors never pause.
+PENDING_ON = ("agency", "supplier", "team")
+PAUSE_CAP: dict[str, timedelta] = {"P1": timedelta(0), "P2": timedelta(hours=1), "P3": timedelta(hours=4), "P4": timedelta(hours=8)}
+
+
+def pause_cap(pending_on: str | None, priority: str | None) -> timedelta | None:
+    """How long this wait may pause the clock: None = without limit (waiting on the agency)."""
+    if pending_on in (None, "agency"):
+        return None
+    return PAUSE_CAP.get(priority or "", PAUSE_CAP["P3"])
+
+
+def credited(elapsed: timedelta, pending_on: str | None, priority: str | None) -> timedelta:
+    cap = pause_cap(pending_on, priority)
+    return elapsed if cap is None else min(elapsed, cap)
+
+
 def compute_due(
     created_at: datetime,
     priority: str,

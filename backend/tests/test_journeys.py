@@ -1193,6 +1193,24 @@ def test_staffing_forecast_is_for_leads_and_ems():
     assert client("agent07@opsdesk.demo").get("/api/agents/staffing").status_code == 403
 
 
+def test_pending_on_a_supplier_pauses_with_a_limit_and_their_answer_reopens():
+    sky, lead = client("ops@skyline.demo"), client("lead@opsdesk.demo")
+    t = sky.post("/api/tickets", json={"title": "Pool access for the guest", "description": "Please confirm pool access.", "priority": "P3"}).json()
+    read_ticket(lead, t["id"])
+    d = lead.patch(f"/api/tickets/{t['id']}", json={"status": "pending", "pending_on": "supplier"}).json()
+    assert d["status"] == "pending" and d["pending_on"] == "supplier" and d["sla"]["state"] == "paused"
+    assert any("waiting on a supplier" in e["summary"] for e in d["timeline"])
+    d = lead.patch(f"/api/tickets/{t['id']}", json={"pending_on": "team"}).json()
+    assert d["pending_on"] == "team" and any("Now waiting on another TBO team" in e["summary"] for e in d["timeline"])
+    d = lead.patch(f"/api/tickets/{t['id']}", json={"pending_on": "supplier"}).json()
+    th = lead.post(f"/api/tickets/{t['id']}/threads", json={
+        "subject": "Pool access", "body": "Please confirm pool access for the guest.",
+        "recipients": [{"name": "Desk", "email": "desk@pool-test.example", "kind": "supplier"}]}).json()["side_threads"][0]
+    pid = th["participants"][0]["id"]
+    d = lead.post(f"/api/tickets/{t['id']}/threads/{th['id']}/messages", json={"body": "Pool access confirmed.", "direction": "inbound", "from_participant_id": pid}).json()
+    assert d["status"] == "open" and d["pending_on"] is None  # the supplier answered
+
+
 def test_arrival_radar_and_hotel_reconfirmation():
     lead, sky = client("lead@opsdesk.demo"), client("ops@skyline.demo")
     assert sky.get("/api/arrivals").status_code == 403

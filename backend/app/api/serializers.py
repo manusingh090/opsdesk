@@ -93,6 +93,7 @@ def summary(t: Ticket, now: datetime, staff: bool = False, my_reminder_at: datet
         ai_summary=(t.triage or {}).get("summary") if staff else None,
         my_reminder_at=my_reminder_at if staff else None,
         eta=eta.for_ticket(t, now),
+        pending_on=t.pending_on if t.status == "pending" else None,
     )
 
 

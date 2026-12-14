@@ -87,7 +87,10 @@ def next_step(
         return f"{who} answered {_ago(now - at)} ago: act on it", "act"
     if t.status == "pending":
         since = t.sla_paused_at or now
-        return f"Waiting for the agency since {_ago(now - since)} ago (SLA paused)", "waiting"
+        who = {"supplier": "a supplier", "team": "another TBO team"}.get(t.pending_on or "", "the agency")
+        limited = getattr(t, "pending_on", None) in ("supplier", "team")
+        clock = "SLA running: the pause limit is used up" if limited and not t.sla_paused else "SLA paused"
+        return f"Waiting for {who} since {_ago(now - since)} ago ({clock})", "waiting"
     waiting = [(w, at) for w, d, at in threads if d == "outbound"]
     if waiting:
         who, at = min(waiting, key=lambda x: x[1])

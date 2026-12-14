@@ -31,7 +31,7 @@ from app.tickets.money import fmt, to_inr
 WINDOW = timedelta(days=30)
 HEALTHY, WATCH = 80, 60
 MIN_TICKETS, MIN_ANSWERS = 5, 3
-CACHE_SECONDS = 600
+CACHE_SECONDS = 120  # short: a reseed in another process should show within two minutes
 LATE_REFUND_STATUSES = ("requested", "with_supplier", "approved")
 
 _cache: dict[str, Any] = {"at": -1e9, "by_agency": {}}
@@ -172,7 +172,7 @@ def compute(db: Session, now: datetime | None = None) -> list[dict[str, Any]]:
 
 
 def for_agency(agency_id: int, now: datetime | None = None) -> dict[str, Any] | None:
-    """One agency's health for the ticket header, cached for 10 minutes (system session)."""
+    """One agency's health for the ticket header, cached for 2 minutes (system session)."""
     if _time.monotonic() - _cache["at"] > CACHE_SECONDS:
         with session_for(SYSTEM) as db:
             _cache["by_agency"] = {r["id"]: r for r in compute(db, now)}

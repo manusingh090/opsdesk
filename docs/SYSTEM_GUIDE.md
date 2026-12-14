@@ -814,6 +814,24 @@ one). Short hours merge into windows, bridging one-hour dips.
 **Weak spots.** The curve is an assumption: the synthetic history has no daily
 pattern. EMs are not counted as capacity.
 
+### Waiting on a supplier or another team
+
+**What it does.** Pending asks who the ticket waits on. Waiting on the agency pauses
+the SLA as before; waiting on a supplier or another TBO team pauses it only for a
+limited time, so a dependency can't hide a late ticket.
+
+**How it works.** `Ticket.pending_on` (agency, supplier, team), set with the status
+(`PATCH /api/tickets/{id}` with `pending_on`, or alone to change it while pending).
+`sla.pause_cap`: none for the agency; 0 for P1, 1h P2, 4h P3, 8h P4 otherwise.
+`pipeline.paused_so_far` credits the current pause only up to the cap, and
+`apply_deadline` treats a wait past its cap as running (the SLA monitor's
+`watch_paused` logs "Clock running again"). Leaving Pending credits `credited()` and
+clears `pending_on`. `side_threads.supplier_answered` reopens a ticket waiting on a
+supplier when a supplier or hotel answers, logged or through the portal.
+
+**Weak spots.** The cap is per wait: moving out of Pending and back starts a new one.
+A wait on another team has no link to that team's own queue.
+
 ### Instant answers to "any update?"
 
 **What it does.** When an agency message only asks for an update, OpsDesk answers
@@ -876,7 +894,7 @@ promises (6 each, up to 15), refunds late now (4 each plus 1 per ₹50,000, up t
 risk. Shares need 5 tickets or 3 answers before they count. The trend compares
 the first four factors with the 30 days before ("falling" at 8 points or more).
 `GET /api/accounts/health` (lead, EM) feeds the Accounts page; ticket detail
-carries `agency_health` for staff when an agency is not healthy (cached 10 minutes,
+carries `agency_health` for staff when an agency is not healthy (cached 2 minutes,
 system session).
 
 **Weak spots.** The weights are a starting point to tune on real churn. The

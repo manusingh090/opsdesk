@@ -13,13 +13,20 @@ import type { Act } from "./shared";
 
 /** The status flow shown under the header. Escalated sits outside it and shows as a chip. */
 const FLOW = ["new", "open", "pending", "resolved", "closed"] as const;
-const FLOW_LABEL: Record<string, string> = { new: "New", open: "Open", pending: "Pending agency", resolved: "Resolved", closed: "Closed" };
+const FLOW_LABEL: Record<string, string> = { new: "New", open: "Open", pending: "Pending", resolved: "Resolved", closed: "Closed" };
+const WAITING_ON = [
+  { key: "agency", label: "The agency", note: "clock paused" },
+  { key: "supplier", label: "A supplier", note: "paused up to 1h (P2), 4h (P3), 8h (P4); never P1" },
+  { key: "team", label: "Another TBO team", note: "paused up to 1h (P2), 4h (P3), 8h (P4); never P1" },
+] as const;
+const WAITING_SHORT: Record<string, string> = { agency: "agency", supplier: "supplier", team: "TBO team" };
 
 /** Title, booking facts, intent and priority, staff actions (transfer, escalate) and the status flow. */
 export default function CaseHeader({ t, staff, busy, act, now }: { t: TicketDetail; staff: boolean; busy: boolean; act: Act; now: number }) {
   const meta = useApi<Meta>(staff ? "/meta" : null);
   const [editIntent, setEditIntent] = useState(false);
   const [mode, setMode] = useState<"escalate" | "deescalate" | "transfer" | "remind" | null>(null);
+  const [pickPending, setPickPending] = useState(false);
   const [text, setText] = useState("");
   const workable = ["new", "open", "pending"].includes(t.status);
   const agents = useApi<Agent[]>(staff && mode === "transfer" ? "/agents" : null);
@@ -176,13 +183,22 @@ export default function CaseHeader({ t, staff, busy, act, now }: { t: TicketDeta
                   disabled={busy || isCurrent || !allowed.has(s)}
                   title={isCurrent || allowed.has(s) ? undefined : "Not available from the current status"}
                   onClick={() => {
+                    if (s === "pending") {
+                      setPickPending(true);
+                      return;
+                    }
                     const open = t.playbook?.missing_required ?? [];
                     if (s === "resolved" && open.length && !window.confirm(`${open.length} required playbook step(s) not done:\n- ${open.join("\n- ")}\n\nResolve anyway?`)) return;
                     act("", { status: s }, "PATCH");
                   }}
                 >
-                  {FLOW_LABEL[s]}
+                  {s === "pending" && isCurrent && t.pending_on ? `Pending · ${WAITING_SHORT[t.pending_on]}` : FLOW_LABEL[s]}
                 </button>
+                {s === "pending" && isCurrent && (
+                  <button type="button" className="linkish small" disabled={busy} onClick={() => setPickPending(true)}>
+                    change
+                  </button>
+                )}
                 {i < FLOW.length - 1 && (
                   <span className="step-sep" aria-hidden>
                     ›
@@ -193,6 +209,30 @@ export default function CaseHeader({ t, staff, busy, act, now }: { t: TicketDeta
           })}
       </div>
 
+      {staff && pickPending && (
+        <div className="case-panel pending-pick">
+          <span className="small">Waiting on:</span>
+          {WAITING_ON.map((w) => (
+            <button
+              key={w.key}
+              type="button"
+              className={`btn btn-small${t.status === "pending" && t.pending_on === w.key ? " btn-primary" : ""}`}
+              disabled={busy}
+              title={w.note}
+              onClick={async () => {
+                const body = t.status === "pending" ? { pending_on: w.key } : { status: "pending", pending_on: w.key };
+                if (await act("", body, "PATCH")) setPickPending(false);
+              }}
+            >
+              {w.label}
+            </button>
+          ))}
+          <button type="button" className="btn btn-ghost btn-small" onClick={() => setPickPending(false)}>
+            Cancel
+          </button>
+          <span className="muted small">The agency pauses the SLA; a supplier or another team pauses it for a limited time, never for P1.</span>
+        </div>
+      )}
       {mode === "remind" && <Reminders t={t} onClose={() => setMode(null)} />}
       {mode === "transfer" && (
         <div className="case-panel">

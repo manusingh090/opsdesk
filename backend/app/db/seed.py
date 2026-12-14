@@ -595,7 +595,7 @@ def seed(db: Session, now: datetime | None = None, history: int = 0) -> None:
         routing_reason="Asia-Pacific region · P3 skill · load 0/8", routing_score=0.85,
     )
     _comment(db, t_w, staff["a15"].name, "Happy to arrange both. Please confirm the flight number and how many bags so we can book the right car.", now - 2 * H)
-    t_w.sla_paused_at, t_w.sla_paused = now - 2 * H, True
+    t_w.sla_paused_at, t_w.sla_paused, t_w.pending_on = now - 2 * H, True, "agency"
     add_event(db, t_w, "status", "Status open → pending (waiting for the agency): SLA paused", actor_label=staff["a15"].name, public=True, at=now - 2 * H)
     _booking(db, "4473009", sky, rng, now + 6 * D, now + 3 * D)
 

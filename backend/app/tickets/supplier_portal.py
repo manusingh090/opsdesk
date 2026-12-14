@@ -28,6 +28,7 @@ from app.config import get_settings
 from app.db.models import Booking, SideThread, SideThreadMessage, SideThreadParticipant, Ticket
 from app.db.session import utcnow
 from app.platform import alerts
+from app.tickets import side_threads
 from app.tickets.timeline import add_event
 
 LINK_TTL = timedelta(days=7)
@@ -138,6 +139,7 @@ def answer(
     thread.updated_at = now
     if thread.status == "closed":
         thread.status = "open"
+    side_threads.supplier_answered(db, t, p.name)
     add_event(
         db, t, "side_reply", f"{p.name} {summary} on “{thread.subject}” (supplier portal)",
         actor_label=f"{p.name} (supplier portal)", data={"thread_id": thread.id, "from": p.email, "action": action},

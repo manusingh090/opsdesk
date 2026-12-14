@@ -1084,3 +1084,7 @@ pre.code { background: #0f172a; color: #e2e8f0; padding: 12px 14px; border-radiu
 .staffing-cell.empty { background: var(--line); }
 .staffing-cell i { position: absolute; left: 2px; bottom: -15px; font-size: 10px; font-style: normal; color: var(--muted); }
 .staffing-grid .staffing-row { padding-bottom: 12px; }
+
+/* Pending: who we are waiting on. */
+.pending-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.status-step .linkish { margin: 0 0 0 4px; }

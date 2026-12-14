@@ -41,6 +41,7 @@ export interface TicketSummary {
   ai_summary?: string | null; // staff only
   my_reminder_at?: string | null; // staff only: your next pending reminder on this ticket
   eta?: Eta | null; // how long cases like this usually take
+  pending_on?: "agency" | "supplier" | "team" | null; // while pending: who it waits on
 }
 
 export interface LinkedTicket {

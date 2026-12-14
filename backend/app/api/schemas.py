@@ -68,6 +68,7 @@ class TicketCreate(BaseModel):
 
 class TicketPatch(BaseModel):
     status: Status | None = None
+    pending_on: Literal["agency", "supplier", "team"] | None = None  # who a pending ticket waits on
     priority: Priority | None = None
     intent: str | None = None
 
@@ -183,6 +184,7 @@ class TicketSummary(BaseModel):
     ai_summary: str | None = None  # staff only: the LLM's one-line summary
     my_reminder_at: datetime | None = None  # staff only: your next pending reminder on this ticket
     eta: dict | None = None  # how long cases like this usually take (from resolved history)
+    pending_on: str | None = None  # while pending: agency | supplier | team
 
 
 class TicketPage(BaseModel):

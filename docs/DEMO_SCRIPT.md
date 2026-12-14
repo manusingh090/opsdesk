@@ -14,9 +14,11 @@ Reseed so every clock is fresh, and load the history so Insights, Satisfaction, 
 docker compose exec api python -m app.db.seed --reset --history 50000
 ```
 
-Wait about a minute after reseeding:
+Wait about two minutes after reseeding:
 - the SLA monitor auto-escalates the breached Northwind ticket;
-- the proactive watch opens the Lotus case.
+- the proactive watch opens the Lotus case;
+- the supplier ladder brings in Journey D's supplier escalations desk;
+- the agency health shown on ticket headers catches up with the new data.
 
 Then open http://localhost:8080. Every account uses the password in `OPSDESK_DEMO_PASSWORD` (default `opsdesk-demo`); on the sign-in page, clicking an account fills its email.
 
@@ -227,7 +229,7 @@ If you have a sixth minute, add the **pilot gate** from segment 13: *Go, 3 of 3*
    - Globetrek is **Platinum** (P2 in 4h), Skyline **Gold** (6h), the rest Silver (8h);
    - each tier shows whether its promise is kept.
    - Move Northwind to Platinum and its open tickets tighten at once. (Move it back.)
-2. In **All open**, Lotus's late check-in request (TBOH 7731900) shows **Paused · 21h left**. It is pending on Lotus's answer and never shows as at risk while it waits. When Lotus replies, the deadline moves out by the time spent waiting.
+2. In **All open**, Lotus's late check-in request (TBOH 7731900) shows **Paused · 21h left**. It is pending on Lotus's answer and never shows as at risk while it waits. When Lotus replies, the deadline moves out by the time spent waiting. Click **Pending** on any ticket: it asks who we are waiting on. The agency pauses the clock; a supplier or another TBO team pauses it for a few hours at most (never for P1), so waiting on someone else can't hide a late ticket.
 3. **SLA calendar** shows each region's holidays (Christmas, Boxing Day, Republic Day, UAE National Day…) and what a P3 raised now would get. P3 and P4 skip holidays; P1, P2 and check-in never do.
 
 ## 10. Disruption mode and Plan B: every guest rehoused, 1:30 ★
