@@ -124,7 +124,8 @@ def compose(s: Status, now: datetime) -> str:
         else:
             lines.append(f"- We said “{p['phrase']}”, due by {_when(p['due_at'], s.tz)}; that time has passed.")
     e = s.eta
-    if e and e["state"] != "waiting_on_you":
+    behind = bool(r and r.get("late")) or bool(p and p["due_at"] <= now)
+    if e and e["state"] != "waiting_on_you" and not behind:  # a usual time beside a late refund reads as an excuse
         lines.append(f"- {e['text']}")
     lines += [
         "",

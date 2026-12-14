@@ -32,8 +32,10 @@ def test_the_answer_says_only_what_opsdesk_knows():
     assert "- Aisha Khan (Agent 07) is handling it." in text
     assert "- The refund of ₹1,16,400 is at “supplier approved”; it was expected by 12 Dec, 16:00 Dubai time, so it is 2 days late." in text
     assert "- We said “within 3 hours”; that is due by 14 Dec, 18:00 Dubai time." in text
-    assert "- Cases like this are usually resolved within about 10 hours." in text
+    assert "usually resolved" not in text  # beside a late refund the usual time reads as an excuse
     assert "Aisha has been told you asked" in text and text.endswith(chasers.LABEL)
+    on_time = chasers.compose(_status(promise=promise, eta=eta), NOW)
+    assert "- Cases like this are usually resolved within about 10 hours." in on_time
 
 
 def test_escalated_unassigned_and_passed_promises_are_said_plainly():
