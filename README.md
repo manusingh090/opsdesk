@@ -199,8 +199,9 @@ Colours in the sketch: blue runs in the browser, green is the API container (Pyt
 - TBO Booking API is mocked by the `bookings` table.
 - Email: the sender address is trusted as given. Production would verify the provider's signature and DKIM/SPF before matching a sender to an agency.
 - Pilot baseline: the Zendesk breach rate (21%) is illustrative until it is measured in pilot week 1; the lead can edit it. Repeat-contact linking is 100% by design for tickets that carry a TBOH; the page reports tickets without one separately.
-- The SLA clock keeps running while a ticket is Pending (no pause rules yet).
-- Side conversations use a mock outbox: messages are recorded with their recipients but no email leaves the system (replies to agencies do go out by email; see Replies above). Supplier replies are logged by an agent. Side conversations are internal to TBO; agencies don't see them in the portal.
+- The SLA clock pauses only while a ticket is Pending on the agency. Waiting on a supplier or another TBO team does not pause it. Check-in and the LCD never pause.
+- Regional calendars are simulated: each region starts with its main public holidays (for example Republic Day in India, UAE National Day in the Middle East, Christmas in Europe), and the lead edits them on the SLA calendar page. A region is one time zone (Middle East = Dubai, Asia Pacific = Singapore, …). Production would load holidays per country from a calendar feed.
+- Side conversations use a mock outbox: messages are recorded with their recipients but no email leaves the system (replies to agencies do go out by email; see Replies above). Suppliers and hotels answer through the no-login supplier portal (a signed link per recipient), or an agent logs a reply they received another way. Production would also read replies from the reply-to mailbox. Side conversations are internal to TBO; agencies don't see them in the portal.
 - Retention (proposed): Postgres is the system of record; closed cases stay hot for 12 months, then move to object storage and stay exportable. The archiving job is not built.
 - Export links carry a signed token in the URL (valid 2 minutes, export-only, refused as a session). Production would also make them single-use.
 

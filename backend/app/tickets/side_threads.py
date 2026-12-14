@@ -8,8 +8,9 @@ owned by the thread:
 * transfers, reroutes and escalations never touch it, and the timeline says so;
 * every outbound message stores a snapshot of exactly who it was delivered to.
 
-Delivery is a mock outbox: nothing leaves the system. Inbound replies are logged
-by an agent (production would parse them from the reply-to mailbox).
+Delivery is a mock outbox: nothing leaves the system. Suppliers and hotels answer
+through the no-login supplier portal (supplier_portal.py), or an agent logs a reply
+received another way (production would also parse the reply-to mailbox).
 """
 
 import re
