@@ -186,6 +186,8 @@ Colours in the sketch: blue runs in the browser, green is the API container (Pyt
 | Valkey for cache / queues | Postgres only | One less moving part; Postgres handles the load at demo scale |
 | pgvector semantic link suggestions | Extension installed; suggestions use agency + intent | Rules are explainable and enough for Journey A; embeddings are a stretch |
 | Kafka outbox at scale | Postgres NOTIFY | Same event contract; swap the transport when one Postgres is no longer enough |
+| Themes as weekly clusters | Themes come from the intent taxonomy. Each theme's top phrases are mined from ticket text (class-based TF-IDF), and low-confidence tickets are listed under "Needs a theme" | Fixed themes stay comparable week to week and explain themselves. Finding new themes by clustering needs real ticket volume, which the synthetic history can't stand in for |
+| Agent corrections retrain intent and themes, only if an evaluation beats the current model | Each correction is logged as `intent_corrected`, with the old intent, the new intent and the model's confidence. The model trains at startup on synthetic examples | A retrain needs real labelled tickets and a held-out test set to show it beats the current model. The correction log is that training data |
 
 ## Assumptions
 
