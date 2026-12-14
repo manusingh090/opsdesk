@@ -1020,3 +1020,11 @@ pre.code { background: #0f172a; color: #e2e8f0; padding: 12px 14px; border-radiu
 .queue td, .queue th { padding: 10px 12px; }
 /* Board: every agent visible as a drop target (wraps instead of scrolling sideways). */
 .board-team { grid-auto-flow: row; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); overflow-x: visible; }
+
+/* Case history: what happened across the linked tickets. */
+.case-history { border-left: 3px solid var(--teal); }
+.case-history-headline { margin: 0 0 8px; }
+.case-history-points { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; line-height: 1.5; }
+.case-history-advice { margin-top: 10px; padding: 8px 10px; border-radius: 8px; background: var(--teal-soft); color: var(--ink); font-size: 13px; line-height: 1.5; }
+.case-history-ai { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.case-history-ai-text { white-space: pre-wrap; font-size: 13.5px; line-height: 1.5; margin-top: 4px; }

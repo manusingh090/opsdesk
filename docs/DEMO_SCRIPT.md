@@ -4,6 +4,7 @@ The five journeys from the brief (A–E), each followed by the features we built
 
 - **Full run:** about 16 minutes.
 - **8-minute cut:** only the rows marked ★ in the table.
+- **5-minute run:** the brief's 3–5 minute script (linkage → routing → side conversation → escalate → insights), in [its own section](#the-5-minute-run) below.
 
 ## Before you start
 
@@ -69,6 +70,29 @@ Then go on to slides 6–8. The screens on the slide come from a seed taken on 1
 
 P1 to P6 are the six gaps in the brief: no context, rigid routing, fragile threads, generic SLAs, lost insights, capped data.
 
+## The 5-minute run
+
+The brief asks for a 3–5 minute script: linkage → routing → side conversation → escalate → insights. This is that script, about 4:45. It uses the same seeded data as the full run, so reseed first (see *Before you start*).
+
+**Set up:** sign each account in, in its own browser tab, before you start. Each tab keeps its own sign-in, so switching people is one click:
+- Skyline Travels (`ops@skyline.demo`);
+- Aisha Khan (`agent07@opsdesk.demo`);
+- Sara Kapoor, the lead (`lead@opsdesk.demo`);
+- Rohan Mehta (`agent03@opsdesk.demo`);
+- Daniel Ortiz (`em.global@opsdesk.demo`).
+
+| Time | Journey | What to show |
+|---|---|---|
+| 0:00 | — | **Say:** "Today's tool treats every contact as a new ticket. OpsDesk treats it as a case: linked by agency and booking, routed by reality, escalated on purpose." |
+| 0:15 | **A: linkage** (P1) | **Skyline tab** → **New ticket**, TBOH **4471882**. The booking fills in, and the intent says *Auto-detect: Refund delay*. Create it: it is **P1** because check-in is tomorrow, and the **linked case shows 3**. **Aisha tab** → open it from **My queue**. The **Linked case** lists both earlier tickets. **Case history** says *3 contacts over 4 days*, the broken "within 48 hours" promise, the refund 2 days late, the 2/5 rating, and what this reply must do. |
+| 1:30 | **B: routing** (P2) | **Lead tab** → **Triage** → *Guest refused check-in* (Globetrek, P1). **See every agent's score**: Priya leads on India region + P1 skill; Omar is *unavailable* and Wei *off shift*, so they are not eligible. **Auto-route** → Priya, with the reason on the ticket. |
+| 2:20 | **C: side conversation** (P3) | **Aisha tab** → *Booking still on request* (4472610) → **Supplier and hotel** tab. The recipients (BlueWave Beds, Corniche Pearl Hotel) belong to the thread. **Transfer → Priya**, then send a follow-up: it is **delivered to the same recipients**, and the timeline says the thread kept them. |
+| 3:05 | **D: escalate** (P4) | **Rohan tab** → **SLA at risk** → *Hotel cannot find booking* (5520417). The **travel clock** shows about 1h left, basis *check-in − 2h*. "A generic P2 SLA would give us 8 hours." **Escalate to EM** with a reason. **Daniel tab** → **Escalation queue**: this ticket, plus Northwind's ticket that the SLA monitor escalated by itself. |
+| 3:55 | **E: insights and data** (P5, P6) | **Lead tab** → **Insights**: top themes this week, each with sample tickets, and **Inventory / rate mismatch ▲ Rising**. **Data export → Prepare export**: about **50,000 rows**, streamed in seconds, not 3,000. |
+| 4:35 | — | **Say:** "One case instead of three tickets, routing you can read, threads that survive a transfer, a clock that knows when the guest lands, and data you can actually take out." |
+
+If you have a sixth minute, add the **pilot gate** from segment 13: *Go, 3 of 3*, and the running cost against Zendesk.
+
 ---
 
 ## 1. Opener: we spotted it before they wrote, 1:30 ★
@@ -102,6 +126,12 @@ P1 to P6 are the six gaps in the brief: no context, rigid routing, fragile threa
    - **Ownership → Why · 0.94:** *Keeps the booking with its owner · Middle East region · P1 skill · load …*. "It came back to the agent who already owns this booking, and the reason is on screen."
    - **Money at stake:** *₹1,16,400, refund owed to the agency*. The queue can be sorted by it.
    - **Linked case:** the two earlier tickets, linked automatically by TBOH, with no third-party app.
+   - **Case history** (AI assist over linked history): *3 contacts from the agency about booking 4471882 over 4 days, across 3 tickets*. It reads every linked ticket:
+     - Aisha's *"within 48 hours"* was not kept;
+     - the refund is at *supplier approved, 2 days late*;
+     - the first ticket was rated 2/5.
+
+     It ends with what the next reply must do: say the promise was missed, give a new date, answer the complaint. "Nobody has to open three tickets to know why this agency is angry." With an AI provider, **AI summary** rewrites it from every message on the case, and **Draft reply** uses the same history.
    - The **Gold** badge: Skyline's account tier (segment 9).
 
 ## 3. Why Skyline came back, and how it doesn't happen again, 1:30 (★ promise and playbook)
@@ -197,7 +227,7 @@ P1 to P6 are the six gaps in the brief: no context, rigid routing, fragile threa
    - each agency's case now says TBO is handling a wider disruption.
 3. **Find rooms for everyone** (Plan B):
    - it holds the nearest equivalent free room for every affected booking: **Sea Breeze Residency, 4★, 0.5 km** for all four;
-   - each is priced in its agency's own currency;
+   - each is priced in rupees (hotels quoted in other currencies are converted);
    - the supplier is at fault, so TBO would cover any extra cost and claim it back from the supplier. Here the Sea Breeze costs less, so it shows **No extra cost**.
 
    **Confirm all 4 and tell the agencies**: four new bookings (8000001…), the old ones marked rebooked, and each agency gets the new booking in its case.

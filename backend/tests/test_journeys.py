@@ -1119,6 +1119,23 @@ def test_promise_ledger_tracks_what_we_told_the_agency():
     assert len(lead.get(f"/api/tickets/{t['id']}").json()["promises"]) == 1
 
 
+def test_case_history_reads_every_linked_ticket():
+    agent, sky = client("agent07@opsdesk.demo"), client("ops@skyline.demo")
+    tickets = sorted(agent.get("/api/tickets", params={"view": "all", "tboh": "4471882"}).json()["items"], key=lambda i: i["id"])
+    first, latest = tickets[0], tickets[-1]
+    h = agent.get(f"/api/tickets/{latest['id']}/history").json()
+    assert h["tboh"] == "4471882" and h["linked"] >= 1 and h["contacts"] >= 2
+    assert "about booking 4471882" in h["headline"]
+    assert any("“within 48 hours”" in p and "not kept" in p for p in h["points"])  # Journey A's broken promise
+    assert any(p.startswith(f"#{first['id']} ") and "rated 2/5" in p for p in h["points"])  # the earlier ticket's rating
+    assert "do not repeat it" in h["advice"]
+    assert sky.get(f"/api/tickets/{latest['id']}/history").status_code == 403  # staff only
+    s = agent.post(f"/api/tickets/{latest['id']}/history/summary")
+    assert s.status_code in (200, 502, 503)  # 503 when no AI provider is set up
+    if s.status_code == 503:
+        assert h["ai_available"] is False
+
+
 def test_arrival_radar_and_hotel_reconfirmation():
     lead, sky = client("lead@opsdesk.demo"), client("ops@skyline.demo")
     assert sky.get("/api/arrivals").status_code == 403

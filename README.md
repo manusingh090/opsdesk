@@ -54,7 +54,7 @@ Every account uses the password in `OPSDESK_DEMO_PASSWORD` (default in `.env.exa
 | Escalation Manager | `em.global@opsdesk.demo` | Daniel Ortiz, India / Europe / APAC / Americas |
 | Ops lead | `lead@opsdesk.demo` | Sara Kapoor |
 
-Demo script: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md). How the system works inside, its weak spots and ranked improvements: [docs/SYSTEM_GUIDE.md](docs/SYSTEM_GUIDE.md).
+Demo script: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md), with a 5-minute run in the brief's order (linkage → routing → side conversation → escalate → insights), an 8-minute cut and the full 16-minute run. How the system works inside, its weak spots and ranked improvements: [docs/SYSTEM_GUIDE.md](docs/SYSTEM_GUIDE.md).
 
 Pitch deck: [docs/OpsDesk_Solution_v12.pptx](docs/OpsDesk_Solution_v12.pptx) (9 slides):
 
@@ -125,7 +125,7 @@ The demo script says when to show each slide. It also says how to use slide 5 if
 | P5 | Suggested link to product: send a theme to the product backlog (mock tracker, `OPS-<n>`), shown against the theme | ✅ |
 | P5 | "Needs a theme": low-confidence classifications surfaced as candidates for new themes | ✅ |
 | P5 | Agent intent corrections logged (`intent_corrected`) as retraining data | ✅ logged; retraining job not built |
-| P5 | AI assist over linked history (stretch) | ⬜ not built |
+| P5 | AI assist over linked history (stretch): a **Case history** card on staff tickets reads every linked ticket (same booking and confirmed related) and says how often the agency has written and how many times since our last update, every promise and whether it was kept, the refund's stage, escalations and earlier ratings, then what the next reply must do. Built by rules, so it works without an AI provider; with one, **AI summary** rewrites it from every message on the case (masked, ticket numbers checked, unknown long numbers replaced with [check]) and **Draft reply** reads the same history. Kill switch: *AI case history* | ✅ |
 | **P6 / MVP-6** | Durable Postgres storage; refresh never wipes the queue | ✅ |
 | P6 | Uncapped export: CSV or NDJSON, streamed from a server-side cursor (with the optional history: 50,008 rows, 14.6 MB in ~1.6s) | ✅ |
 | P6 | Export filters: created range, status, priority, region, intent; signed 2-minute download link, usable from scripts | ✅ |

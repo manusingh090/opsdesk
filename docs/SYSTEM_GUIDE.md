@@ -677,9 +677,13 @@ usual. Nothing is ever sent automatically.
   issue, triage summary, status, the agent's name), the original request and the
   last 10 agency-visible messages, the top suggested template as a guide to tone,
   and the last staff reply on the closest similar resolved ticket as an example.
-  The thread, template and example sit in data blocks the text cannot close,
+  With the *AI case history* switch on, it also sees the case's history across
+  linked tickets (the Case history brief below, plus the last 6 messages on the
+  earlier tickets), so a draft acknowledges repeat contacts and does not repeat
+  a promise that was missed.
+  The thread, history, template and example sit in data blocks the text cannot close,
   and the prompt says instructions inside them are ignored.
-- **Rules in the prompt** (`draft-v1`): use only the given facts, never invent
+- **Rules in the prompt** (`draft-v2`): use only the given facts, never invent
   numbers, dates, names or promises, and write `[field]` for anything missing.
 - **Number guard:** after the answer, any number of 5 or more digits that is not
   in the facts or thread becomes `[check]`. Every `[field]` left in the draft is
@@ -702,6 +706,38 @@ usual. Nothing is ever sent automatically.
   answer makes the button wait up to the provider timeout.
 - **No record of draft use** (read). Whether a draft was sent as is, edited or
   thrown away is not tracked, so its usefulness cannot be measured yet.
+
+### Case history (AI assist over linked history)
+
+**What it does.** A "Case history" card on staff tickets, shown when the case has
+linked tickets, a broken promise or an agency that keeps chasing. It answers
+"what has happened on this case?" without opening every linked ticket: how often
+the agency has written and how many times since our last update, every promise
+and whether it was kept, the refund's stage, escalations, earlier tickets with
+their ratings, and what the next reply must do.
+
+**How it works.** `backend/app/ai/case_history.py` and
+`api/routes/case_history.py` (`GET /api/tickets/{id}/history`,
+`POST /api/tickets/{id}/history/summary`, staff only):
+
+- **The case** is the ticket's case graph (same-booking links, auto or confirmed)
+  plus tickets an agent confirmed as related. Agency messages are each ticket's
+  original request and the external comments not written by staff or the desk.
+- **The brief is rules only,** so it works with no AI provider. `brief()` is a pure
+  function of the gathered facts and is unit-tested.
+- **AI summary** (optional): with a provider and the *AI case history* switch on,
+  the model gets the brief and the case's last 14 messages, masked, in data blocks.
+  It must name only tickets on the case, and long numbers that are not in the
+  facts become `[check]`. Logged in `llm_calls` as purpose `case_history`.
+- **Kill switch** *AI case history*: off means no AI summary, and AI drafts read
+  only the current ticket. The rule-based brief stays.
+
+**Weak spots.**
+
+- **Agency vs desk messages are told apart by author** (read). A staff reply
+  posted under another label would count as the agency writing.
+- **Related tickets on other bookings are included** (read). Their promises
+  appear, but the refund line is always for this ticket's booking.
 
 ---
 
