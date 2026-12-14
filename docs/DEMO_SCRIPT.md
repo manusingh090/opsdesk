@@ -31,6 +31,24 @@ Then open http://localhost:8080. Every account uses the password in `OPSDESK_DEM
 
 **AI features are optional.** Translation, the AI handover summary, reply drafts and AI triage need `OPSDESK_LLM_API_KEY` and `OPSDESK_LLM_MODEL`. Without them, every screen still works, and the AI buttons say why they are off. That is a point to make: nothing depends on the AI being up.
 
+## Slides around the demo
+
+The deck is `OpsDesk_Solution_v12.pptx` (9 slides). Slide time is not counted in the 16 minutes.
+
+| Slide | When | What to do |
+|---|---|---|
+| 1–4: problem, solution, architecture, the five journeys | Before the app | Keep it to about 2 minutes; slide 4 lists what the panel is about to see. |
+| **5: What the agent, the lead and the agency see** | Last slide before switching to the app | 30 seconds. "This is the real product, not a mock-up." Point at the three screens: the agent's view of Journey A with the broken "48 hours" promise flagged, the lead's arrival radar, and the agency's own view of the same refund. Then: "Let's do it live." |
+| 6–8: the seventeen features beyond the brief | After segment 13, or skip | The run has already shown them. Use them as a recap, or for questions. |
+| 9: the ask | Close | Follows the pilot gate in segment 13. |
+
+**If the app or network fails:** stay on slide 5. It covers segments 1 to 3 from real screens:
+- the radar for the opener;
+- case #1001 for Journey A and the promise ledger;
+- the tracker for "Why Skyline came back".
+
+Then go on to slides 6–8. The screens on the slide come from a seed taken on 14 Dec, so a live radar will show slightly different counts.
+
 ## Run order
 
 | # | Segment | Gap | Time | ★ |
@@ -66,7 +84,7 @@ P1 to P6 are the six gaps in the brief: no context, rigid routing, fragile threa
 3. **Admin → Booking feed (demo)**: on booking **5520999** click **Supplier cancels**. A *Supplier cancelled booking 5520999: rebooking needed* case opens at once, before Globetrek knows. "The agency hears it from us first."
 4. **Arrival radar**: every guest arriving in the next 24 hours, ranked by risk.
    - The Marine Lights arrivals score **80, high**: the hotel and its supplier are on the scorecard watch list, 3 other open problems at the hotel, a case open, arriving within 6 hours.
-   - **Hotels asked: 6**: with *Automatic reconfirmation* on, the radar already asked each high-risk hotel to reconfirm.
+   - **Hotels asked**: with *Automatic reconfirmation* on, the radar already asked each high-risk hotel to reconfirm. It is usually 6 or 7, depending on the time of day you seed.
    - On Journey C's booking **4472610** click **Copy hotel link** and open it in a private window: no sign-in. Answer **The room is ready** with `CP-55120`. Back on the radar it shows **Reconfirmed** and its risk drops to 0.
    - "If the hotel reports a problem, or is silent 4 hours before check-in, OpsDesk opens the case itself."
 
