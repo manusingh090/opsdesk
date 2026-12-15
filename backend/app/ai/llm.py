@@ -32,6 +32,11 @@ T = TypeVar("T")
 
 EMBED_DIM = 1536  # must match the embedding model and the tickets.embedding column
 _PROVIDER = {"data_collection": "deny", "require_parameters": True}
+# Output tokens added to every chat call when a reasoning effort is set. Each caller's
+# max_tokens sizes its answer; a thinking model spends its reasoning from the same limit, and
+# even at "low" effort it can use 800+ tokens, which left drafts (900) with no room to answer.
+# Only tokens actually used are billed, so the extra room costs nothing unless it is needed.
+THINKING_ALLOWANCE = 1500
 
 
 @dataclass(frozen=True)
@@ -69,6 +74,7 @@ class OpenRouter:
         # whole max_tokens and return no answer. Empty = do not send (models without thinking
         # would otherwise be filtered out by require_parameters).
         self._reasoning = {"reasoning": {"effort": reasoning_effort}} if reasoning_effort else {}
+        self._thinking_allowance = THINKING_ALLOWANCE if reasoning_effort else 0
         self._http = httpx.Client(
             base_url=base_url.rstrip("/"),
             timeout=timeout,
@@ -88,13 +94,14 @@ class OpenRouter:
         return body
 
     def chat(self, *, model, messages, schema_name, schema, max_tokens):  # noqa: ANN001, ANN201
+        limit = max_tokens + self._thinking_allowance  # the answer's room plus room to think
         body = self._post(
             "/chat/completions",
             {
                 "model": model,
                 "messages": messages,
                 "temperature": 0,
-                "max_tokens": max_tokens,
+                "max_tokens": limit,
                 "response_format": {"type": "json_schema", "json_schema": {"name": schema_name, "strict": True, "schema": schema}},
                 "provider": _PROVIDER,
                 **self._reasoning,
@@ -106,7 +113,7 @@ class OpenRouter:
         except (KeyError, IndexError, TypeError) as exc:
             raise LlmError("no message in the response") from exc
         if choice.get("finish_reason") == "length":
-            raise LlmError(f"answer cut off at the {max_tokens}-token limit (thinking used {_reasoning_tokens(body)})")
+            raise LlmError(f"answer cut off at the {limit}-token limit (thinking used {_reasoning_tokens(body)})")
         if not isinstance(content, str):
             raise LlmError("message content was not text")
         return content, _usage(body)
