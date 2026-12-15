@@ -34,6 +34,8 @@ docker compose exec api python -m app.db.seed --reset --history 50000
 
 (or set `OPSDESK_SEED_HISTORY_TICKETS=50000` in `.env` to load it on every fresh start).
 
+Before a demo, `.\scripts\demo-reset.ps1` (or `./scripts/demo-reset.sh`) does the reseed with history, waits for the background jobs and checks every moment of the demo script against the running app, ending with "Ready for the demo" or a ✗ line naming what is missing.
+
 The history is synthetic but each agency has its own character, so the accounts don't look alike: Skyline (Dubai) is refund-heavy, chased often and slipping lately (at risk in Agency health); Globetrek (Mumbai, Platinum) is the biggest account and well served; Northwind (London) is mostly amendments and invoices with middling service; Lotus (Singapore) is a smaller account of special requests, served well. Marine Lights Hotel is a problem hotel: guests are not found there twice as often, and its deadlines slip whoever the agency is.
 
 ## Demo accounts

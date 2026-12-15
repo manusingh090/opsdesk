@@ -662,7 +662,7 @@ def reset(attempts: int = 5) -> None:
                 db.execute(text("SET LOCAL lock_timeout = '10s'"))
                 db.execute(
                     text(
-                        "TRUNCATE rebookings, inventory_hotels, reconfirmations, promises, handovers, holidays, surveys, webhook_receipts, webhook_deliveries, webhook_subscriptions, api_keys, tracker_lookups, incident_updates, incidents, proactive_signals, inbound_emails, automation_changes, automations, idempotency_keys, pilot_settings, routing_config, backlog_items, contacts, side_thread_messages, side_thread_participants, side_threads, comments, "
+                        "TRUNCATE learned_reply_dismissals, reply_templates, playbooks, llm_calls, rebookings, inventory_hotels, reconfirmations, promises, handovers, holidays, surveys, webhook_receipts, webhook_deliveries, webhook_subscriptions, api_keys, tracker_lookups, incident_updates, incidents, proactive_signals, inbound_emails, automation_changes, automations, idempotency_keys, pilot_settings, routing_config, backlog_items, contacts, side_thread_messages, side_thread_participants, side_threads, comments, "
                         "timeline_events, ticket_links, tickets, bookings, users, agencies RESTART IDENTITY CASCADE"
                     )
                 )

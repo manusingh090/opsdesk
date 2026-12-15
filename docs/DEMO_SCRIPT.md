@@ -8,17 +8,20 @@ The five journeys from the brief (A–E), each followed by the features we built
 
 ## Before you start
 
-Reseed so every clock is fresh, and load the history so Insights, Satisfaction, Suppliers, Playbooks and the export have real volume:
+Run one command. It reseeds so every clock is fresh, loads 50,000 history tickets so Insights, Satisfaction, Suppliers, Playbooks and the export have real volume, waits for the background jobs, and checks every moment this script relies on:
 
 ```powershell
-docker compose exec api python -m app.db.seed --reset --history 50000
+.\scripts\demo-reset.ps1
 ```
 
-Wait about two minutes after reseeding:
+(`./scripts/demo-reset.sh` on macOS or Linux.) It takes about two minutes and ends with a ✓ line per moment and "Ready for the demo". While it waits:
 - the SLA monitor auto-escalates the breached Northwind ticket;
 - the proactive watch opens the Lotus case;
+- the arrival radar asks the risky hotels to reconfirm;
 - the supplier ladder brings in Journey D's supplier escalations desk;
-- the agency health shown on ticket headers catches up with the new data.
+- the agency health on ticket headers catches up with the new data.
+
+A ✗ line names what is missing. Run `docker compose exec api python -m app.demo check` to check again without reseeding.
 
 Then open http://localhost:8080. Every account uses the password in `OPSDESK_DEMO_PASSWORD` (default `opsdesk-demo`); on the sign-in page, clicking an account fills its email.
 
