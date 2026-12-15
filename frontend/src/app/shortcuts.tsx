@@ -163,7 +163,7 @@ function ShortcutHelp({ list, onClose }: { list: Registered[]; onClose: () => vo
   })).filter((g) => g.rows.length > 0);
 
   return (
-    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="modal-backdrop" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal shortcut-help" role="dialog" aria-modal="true" aria-labelledby="shortcut-help-title">
         <div className="modal-head">
           <h2 id="shortcut-help-title">Keyboard shortcuts</h2>

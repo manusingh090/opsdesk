@@ -30,7 +30,7 @@ function Table({ rows, kind, deskNoShow }: { rows: ScoreRow[]; kind: "supplier" 
             <th className="num">Waiting replies</th>
             {kind === "supplier" && <th className="num">Cancellations</th>}
             <th className="num">Open value</th>
-            <th />
+            <th><span className="sr-only">Actions</span></th>
           </tr>
         </thead>
         <tbody>

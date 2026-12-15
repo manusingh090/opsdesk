@@ -181,6 +181,7 @@ export default function BookingFeedPage() {
                         <span className="muted">—</span>
                       ))}
                   </td>
+                  {/* oxlint-disable-next-line jsx-a11y/control-has-associated-label -- the buttons inside carry their own text */}
                   <td>
                     <div className="row wrap flush">
                       <button

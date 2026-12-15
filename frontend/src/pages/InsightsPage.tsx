@@ -189,7 +189,7 @@ export default function InsightsPage() {
                   <th className="num">Median resolve</th>
                   <th className="num">Agencies</th>
                   <th className="num" title="Booking value of this theme's open tickets, in rupees">Open value</th>
-                  <th />
+                  <th><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
               <tbody>

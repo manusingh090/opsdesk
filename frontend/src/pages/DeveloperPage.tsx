@@ -114,7 +114,7 @@ function Keys() {
               <th>Key</th>
               <th>Created</th>
               <th>Last used</th>
-              <th />
+              <th><span className="sr-only">Actions</span></th>
             </tr>
           </thead>
           <tbody>

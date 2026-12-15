@@ -61,11 +61,8 @@ function ScoreBar({ contributions, name }: { contributions: Weights; name: strin
           key={t}
           className={`seg ${i === parts.length - 1 ? "seg-end" : ""} ${tip === t ? "seg-hover" : ""}`}
           style={{ width: `${contributions[t] * 100}%`, background: TERM_COLOR[t] }}
-          tabIndex={0}
           onPointerEnter={() => setTip(t)}
           onPointerLeave={() => setTip(null)}
-          onFocus={() => setTip(t)}
-          onBlur={() => setTip(null)}
         >
           {tip === t && (
             <span className="seg-tip">

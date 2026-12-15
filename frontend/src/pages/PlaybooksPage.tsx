@@ -57,7 +57,7 @@ function Compare({ m }: { m: Pb["metrics"] }) {
     <table className="queue compare">
       <thead>
         <tr>
-          <th />
+          <th><span className="sr-only">Playbook</span></th>
           <th className="num">All required steps done</th>
           <th className="num">Some skipped</th>
         </tr>

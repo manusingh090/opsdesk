@@ -59,7 +59,7 @@ export default function ArchiveCard() {
               <th>Agency</th>
               <th className="num">Cases</th>
               <th>Archived</th>
-              <th />
+              <th><span className="sr-only">Download</span></th>
             </tr>
           </thead>
           <tbody>

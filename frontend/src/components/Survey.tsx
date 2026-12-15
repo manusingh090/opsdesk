@@ -19,9 +19,9 @@ export interface SurveyAnswer {
 const CSAT = ["Very poor", "Poor", "OK", "Good", "Excellent"];
 const EFFORT = ["Very hard", "Hard", "Neither", "Easy", "Very easy"];
 
-function Scale({ value, onChange, labels, name }: { value: number; onChange: (n: number) => void; labels: string[]; name: string }) {
+function Scale({ value, onChange, labels, labelledBy }: { value: number; onChange: (n: number) => void; labels: string[]; labelledBy: string }) {
   return (
-    <div className="scale" role="radiogroup" aria-label={name}>
+    <div className="scale" role="radiogroup" aria-labelledby={labelledBy}>
       {labels.map((l, i) => (
         <button key={l} type="button" role="radio" aria-checked={value === i + 1} className={value === i + 1 ? "on" : ""} onClick={() => onChange(i + 1)}>
           <strong>{i + 1}</strong>
@@ -48,16 +48,16 @@ export function SurveyForm({ onSubmit }: { onSubmit: (a: SurveyAnswer) => Promis
   };
   return (
     <form className="form survey" onSubmit={submit}>
-      <label>How did we do?</label>
-      <Scale value={csat} onChange={setCsat} labels={CSAT} name="Satisfaction" />
-      <label>How easy was it to get this sorted?</label>
-      <Scale value={effort} onChange={setEffort} labels={EFFORT} name="Effort" />
-      <label>Is it actually solved?</label>
-      <div className="toggle" role="radiogroup" aria-label="Solved">
-        <button type="button" className={solved === true ? "on" : ""} onClick={() => setSolved(true)}>
+      <p className="survey-q" id="survey-csat">How did we do?</p>
+      <Scale value={csat} onChange={setCsat} labels={CSAT} labelledBy="survey-csat" />
+      <p className="survey-q" id="survey-effort">How easy was it to get this sorted?</p>
+      <Scale value={effort} onChange={setEffort} labels={EFFORT} labelledBy="survey-effort" />
+      <p className="survey-q" id="survey-solved">Is it actually solved?</p>
+      <div className="toggle" role="radiogroup" aria-labelledby="survey-solved">
+        <button type="button" role="radio" aria-checked={solved === true} className={solved === true ? "on" : ""} onClick={() => setSolved(true)}>
           Yes
         </button>
-        <button type="button" className={solved === false ? "on" : ""} onClick={() => setSolved(false)}>
+        <button type="button" role="radio" aria-checked={solved === false} className={solved === false ? "on" : ""} onClick={() => setSolved(false)}>
           No, reopen it
         </button>
       </div>
