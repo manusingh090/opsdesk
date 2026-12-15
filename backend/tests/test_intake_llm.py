@@ -43,7 +43,7 @@ def _send(subject: str, body: str) -> dict:
 class LockCheckingLLM(FakeLLM):
     """Fails the test if the email row is still locked by an open transaction while the LLM runs."""
 
-    def chat(self, **kw):  # noqa: ANN003, ANN201
+    def chat(self, **kw):
         with session_for(SYSTEM) as db:
             db.execute(text("SET LOCAL lock_timeout = '200ms'"))
             db.execute(text("SELECT id FROM inbound_emails WHERE status = 'held' FOR UPDATE"))
@@ -105,7 +105,7 @@ def _reading_email(body: str, received_at=None) -> int:
 
 
 class SlowLLM(FakeLLM):
-    def chat(self, **kw):  # noqa: ANN003, ANN201
+    def chat(self, **kw):
         time.sleep(0.3)  # both workers are now reading the same email at once
         return super().chat(**kw)
 

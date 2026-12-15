@@ -16,7 +16,8 @@ import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import datetime, time as dtime
+from datetime import datetime
+from datetime import time as dtime
 from typing import Any, Protocol, TypeVar
 
 import httpx
@@ -93,7 +94,7 @@ class OpenRouter:
             raise LlmError(f"provider error: {str(body.get('error') if isinstance(body, dict) else body)[:200]}")
         return body
 
-    def chat(self, *, model, messages, schema_name, schema, max_tokens):  # noqa: ANN001, ANN201
+    def chat(self, *, model, messages, schema_name, schema, max_tokens):
         limit = max_tokens + self._thinking_allowance  # the answer's room plus room to think
         body = self._post(
             "/chat/completions",
@@ -118,7 +119,7 @@ class OpenRouter:
             raise LlmError("message content was not text")
         return content, _usage(body)
 
-    def embed(self, *, model, texts):  # noqa: ANN001, ANN201
+    def embed(self, *, model, texts):
         body = self._post("/embeddings", {"model": model, "input": texts, "provider": {"data_collection": "deny"}})
         try:
             rows = sorted(body["data"], key=lambda d: d["index"])
@@ -215,7 +216,7 @@ class Outcome[R]:
     error: str = ""
 
 
-def chat_json(
+def chat_json[T](
     *,
     purpose: str,
     prompt_version: str,

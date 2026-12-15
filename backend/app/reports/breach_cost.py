@@ -75,7 +75,7 @@ def _window(db: Session, start: datetime, end: datetime, now: datetime) -> dict[
         by_agency[aid] = by_agency.get(aid, 0.0) + n * _repeat_cost()
 
     n_miss, n_broken, n_repeat = sum(misses.values()), sum(broken.values()), sum(repeats.values())
-    lines = [
+    lines: list[dict[str, Any]] = [
         {"key": "sla_missed", "label": "SLA missed: goodwill credit", "count": n_miss, "amount": round(goodwill, 2),
          "note": "by tier: Platinum ₹2,500, Gold ₹1,500, Silver ₹750 each"},
         {"key": "promise_broken", "label": "Promises broken: goodwill credit", "count": n_broken,

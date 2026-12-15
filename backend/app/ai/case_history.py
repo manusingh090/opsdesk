@@ -172,7 +172,7 @@ def brief(f: Facts, now: datetime) -> dict[str, Any]:
     advice: list[str] = []
     if agency and last_tbo is None:
         points.append("Nobody at TBO has replied to the agency on this case yet.")
-    elif len(chased) >= 2:
+    elif len(chased) >= 2 and last_tbo is not None:
         points.append(f"The agency has written {_plural(len(chased), 'time')} since our last update ({_ago(now - last_tbo)} ago).")
         advice.append("acknowledge that they have had to chase")
     elif last_tbo is not None:

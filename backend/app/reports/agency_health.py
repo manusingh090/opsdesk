@@ -120,7 +120,7 @@ def repeat_counts(db: Session, start: datetime, end: datetime) -> dict[int, int]
 
     Plain joins on purpose: written as EXISTS (in a WHERE or a FILTER), Postgres can pick a plan
     that runs for minutes once the link table grows."""
-    return {aid: n for aid, n in db.execute(REPEATS_SQL, {"start": start, "end": end}).all()}
+    return dict(db.execute(REPEATS_SQL, {"start": start, "end": end}).all())
 
 
 def _facts(db: Session, start: datetime, end: datetime, now: datetime, current: bool) -> dict[int, Facts]:

@@ -87,7 +87,7 @@ def settings(db: Session) -> PilotSettings:
     )
 
 
-def _by_period(rows, key: str) -> dict[int, Any]:  # noqa: ANN001
+def _by_period(rows, key: str) -> dict[int, Any]:
     return {r["pa"]: r[key] for r in rows if r["pa"] is not None and 0 <= r["pa"] < PERIODS}
 
 

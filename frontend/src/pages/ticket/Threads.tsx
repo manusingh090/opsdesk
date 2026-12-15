@@ -74,7 +74,7 @@ export default function Threads({ t, staff, busy, act, now }: { t: TicketDetail;
             onSend={(body, key, mentions, translated) =>
               act(
                 "/comments",
-                { body, visibility: tab === "internal" ? "internal" : "external", ...(mentions.length ? { mentions } : {}), ...(translated ?? {}) },
+                { body, visibility: tab === "internal" ? "internal" : "external", ...(mentions.length ? { mentions } : {}), ...translated },
                 "POST",
                 key,
               )

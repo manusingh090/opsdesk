@@ -36,8 +36,8 @@ from sqlalchemy.orm import Session
 from app.ai.language import name as language_name
 from app.db.models import ACTIVE_STATUSES, REGIONS, WORKABLE_STATUSES, RoutingConfig, Ticket, User
 from app.db.session import utcnow
-from app.tickets.side_threads import note_transfer
 from app.platform import alerts
+from app.tickets.side_threads import note_transfer
 from app.tickets.timeline import add_event
 
 DEFAULT_WEIGHTS = {"region": 0.35, "skill": 0.25, "load": 0.25, "owner": 0.15}
@@ -223,6 +223,8 @@ def _context(db: Session, ticket: Ticket, case_ids: set[int]) -> tuple[list[Agen
             .where(Ticket.id.in_(others), Ticket.assignee_id.is_not(None))
             .order_by(Ticket.id)
         ).all():
+            if owner is None:  # excluded by the query; narrows the type
+                continue
             linked_owner.setdefault(owner, tid)
             if status in ACTIVE_STATUSES:
                 same = 0 if ticket.tboh is not None and tboh == ticket.tboh else 1

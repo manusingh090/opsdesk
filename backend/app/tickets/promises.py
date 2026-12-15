@@ -169,7 +169,7 @@ def settle(db: Session, p: Promise, now: datetime) -> str | None:
     """Close a promise that has reached its due time. Returns the new status, or None if still open."""
     if p.status != "open" or now < p.due_at:
         return None
-    t = db.get(Ticket, p.ticket_id)
+    t = db.get_one(Ticket, p.ticket_id)
     if _followed_up(db, p):
         p.status, p.closed_at = "kept", now
         add_event(db, t, "promise", f"Promise kept: the agency was updated before “{p.phrase}” ran out", actor_label="Promise ledger")
@@ -200,7 +200,7 @@ def sweep(now: datetime | None = None) -> dict[str, int]:
                 if res:
                     counts[res] += 1
             elif due_soon(p, now) and p.warned_at is None:
-                t = db.get(Ticket, p.ticket_id)
+                t = db.get_one(Ticket, p.ticket_id)
                 left = int((p.due_at - now).total_seconds() // 60)
                 when = f"{left // 60}h {left % 60:02d}m" if left >= 60 else f"{left} min"
                 if not _followed_up(db, p):

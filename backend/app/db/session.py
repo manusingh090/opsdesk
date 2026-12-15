@@ -12,11 +12,17 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import lru_cache
+from typing import Any, cast
 
-from sqlalchemy import URL, Engine, create_engine, event, text
+from sqlalchemy import URL, CursorResult, Engine, Result, create_engine, event, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import get_settings
+
+
+def rowcount(result: Result[Any]) -> int:
+    """Rows an INSERT, UPDATE or DELETE touched (Session.execute is typed as returning a plain Result)."""
+    return cast(CursorResult[Any], result).rowcount
 
 
 def utcnow() -> datetime:
@@ -58,7 +64,7 @@ def admin_engine() -> Engine:
 
 
 @event.listens_for(Session, "after_begin")
-def _apply_rls_context(session: Session, transaction, connection) -> None:  # noqa: ANN001
+def _apply_rls_context(session: Session, transaction, connection) -> None:
     ctx: RlsContext | None = session.info.get("rls")
     role = ctx.role if ctx else ""
     agency = str(ctx.agency_id) if ctx and ctx.agency_id is not None else ""

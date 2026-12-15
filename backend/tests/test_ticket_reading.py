@@ -47,7 +47,7 @@ def _auth(client: TestClient, email: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {r.json()['access_token']}"}
 
 
-def _create(client: TestClient, **body) -> dict:  # noqa: ANN003
+def _create(client: TestClient, **body) -> dict:
     payload = {"title": "Guest moved without notice", "description": "The hotel moved our guest to another property.", **body}
     r = client.post("/api/tickets", json=payload, headers=_auth(client, REQUESTER))
     assert r.status_code == 201, r.text
@@ -64,11 +64,11 @@ def _intent_events(ticket_id: int) -> list[str]:
 class StateCheckingLLM(FakeLLM):
     """While the LLM runs: the ticket is committed, routed and has its clock, and no transaction holds it."""
 
-    def __init__(self, *a, **kw) -> None:  # noqa: ANN002, ANN003
+    def __init__(self, *a, **kw) -> None:
         super().__init__(*a, **kw)
         self.seen: list[dict] = []
 
-    def chat(self, **kw):  # noqa: ANN003, ANN201
+    def chat(self, **kw):
         with session_for(SYSTEM) as db:
             db.execute(text("SET LOCAL lock_timeout = '200ms'"))
             t = db.scalar(select(Ticket).where(Ticket.reading_since.is_not(None)).order_by(Ticket.id.desc()).limit(1).with_for_update())
@@ -110,7 +110,7 @@ def test_requester_chosen_intent_is_kept(client: TestClient):
 
 def test_agent_who_sets_the_intent_while_it_is_read_wins(client: TestClient):
     class AgentActsMeanwhile(FakeLLM):
-        def chat(self, **kw):  # noqa: ANN003, ANN201
+        def chat(self, **kw):
             with session_for(SYSTEM) as db:
                 t = db.scalar(select(Ticket).where(Ticket.reading_since.is_not(None)).order_by(Ticket.id.desc()).limit(1))
                 t.intent, t.intent_source = "payment_issue", "agent"
@@ -127,7 +127,7 @@ def test_agent_who_sets_the_intent_while_it_is_read_wins(client: TestClient):
 
 def test_two_workers_never_apply_one_reading_twice(client: TestClient):
     class Never(FakeLLM):  # keeps the endpoint's own background read from finishing the ticket
-        def chat(self, **kw):  # noqa: ANN003, ANN201
+        def chat(self, **kw):
             raise RuntimeError("not now")
 
     with llm.use_backend(Never()), pytest.MonkeyPatch.context() as mp:
@@ -135,7 +135,7 @@ def test_two_workers_never_apply_one_reading_twice(client: TestClient):
         out = _create(client)
 
     class SlowLLM(FakeLLM):
-        def chat(self, **kw):  # noqa: ANN003, ANN201
+        def chat(self, **kw):
             time.sleep(0.3)
             return super().chat(**kw)
 

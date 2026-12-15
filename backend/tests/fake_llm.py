@@ -17,7 +17,7 @@ class FakeLLM:
         self.vectors = vectors or {}
         self.calls: list[dict[str, Any]] = []
 
-    def chat(self, *, model, messages, schema_name, schema, max_tokens):  # noqa: ANN001, ANN201
+    def chat(self, *, model, messages, schema_name, schema, max_tokens):
         self.calls.append({"model": model, "messages": messages, "schema_name": schema_name, "schema": schema})
         if not self.answers:
             raise LlmError("no scripted answer left")
@@ -26,7 +26,7 @@ class FakeLLM:
             raise answer
         return (answer if isinstance(answer, str) else json.dumps(answer)), Usage(100, 50, 0.0001)
 
-    def embed(self, *, model, texts):  # noqa: ANN001, ANN201
+    def embed(self, *, model, texts):
         self.calls.append({"model": model, "texts": texts})
         out = []
         for t in texts:

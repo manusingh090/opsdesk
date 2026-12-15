@@ -70,7 +70,7 @@ def _ticket() -> int:
         return t.id
 
 
-def _note(client: TestClient, t: int, body: str, mentions: list[int], who: str = AISHA, visibility: str = "internal"):  # noqa: ANN202
+def _note(client: TestClient, t: int, body: str, mentions: list[int], who: str = AISHA, visibility: str = "internal"):
     return client.post(
         f"/api/tickets/{t}/comments", json={"body": body, "visibility": visibility, "mentions": mentions}, headers=_auth(client, who)
     )

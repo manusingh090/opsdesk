@@ -100,7 +100,7 @@ def hand_over(body: HandoverIn, p: Principal = Depends(require_staff), db: Sessi
     moved = 0
     first: Ticket | None = None
     for item in items:
-        t = db.get(Ticket, item.id)
+        t = db.get_one(Ticket, item.id)
         first = first or t
         line = f"Handover from {u.name}" + (f" to {to.name}" if to else "") + f": {item.next_step}"
         if item.flags:

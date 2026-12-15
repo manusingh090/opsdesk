@@ -118,12 +118,12 @@ def compute(db: Session, now: datetime | None = None) -> dict[str, Any]:
     from app.tickets import arrivals  # the radar's risk scoring
 
     risky: dict[str, list[datetime]] = {}
-    region_of = {name: region for name, region in db.execute(select(Agency.name, Agency.region)).all()}
+    region_of = dict(db.execute(select(Agency.name, Agency.region)).all())
     for a in arrivals.radar(db, now, hours=24):
         region = region_of.get(a.get("agency") or "")
         if a.get("level") == "high" and region:
             risky.setdefault(region, []).append(a["check_in"])
-    disrupted = set(db.scalars(select(Incident.region).where(Incident.status == "open", Incident.region.is_not(None))))
+    disrupted = {r for r in db.scalars(select(Incident.region).where(Incident.status == "open", Incident.region.is_not(None))) if r}
     rows = forecast(daily, risky, disrupted, routing.agent_snapshots(db), start)
     return {
         "from": start,

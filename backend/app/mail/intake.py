@@ -220,7 +220,7 @@ def _raise_priority(db: Session, row: InboundEmail, t: Ticket, who: str, tri: Tr
 
 def _append(db: Session, row: InboundEmail, t: Ticket, who: str, requester: User | None) -> str:
     if t.status == "closed":  # a closed case stays closed: open a follow-up linked to it
-        agency = db.get(Agency, t.agency_id)
+        agency = db.get_one(Agency, t.agency_id)
         tri = Triage.from_json(row.triage) or classifier_only(f"{row.subject}\n{row.body}", "not_read")
         follow = _create(db, row, agency, who, requester, tri, _bookings_for(db, row, agency, tri), title=f"Follow-up: {t.title}")
         linkage.add_link(db, t, follow, "manual", "confirmed", f"Follow-up email on closed #{t.id}")
@@ -349,10 +349,10 @@ def receive(email: EmailIn) -> dict[str, Any]:
             .returning(InboundEmail.id)
         ).first()
         if inserted is None:  # same Message-ID delivered again: report the original, do nothing
-            row = db.scalar(select(InboundEmail).where(InboundEmail.message_id == email.message_id.strip()))
+            row = db.scalars(select(InboundEmail).where(InboundEmail.message_id == email.message_id.strip())).one()
             db.commit()
             return _out(row, duplicate=True)
-        row = db.get(InboundEmail, inserted[0])
+        row = db.get_one(InboundEmail, inserted[0])
         if not automations.is_enabled(db, "email_intake"):
             row.note = "Email intake is paused; held until it is switched back on"
             db.commit()
@@ -377,7 +377,7 @@ def _process(email_id: int) -> dict[str, Any]:
     tri = read_email(clean_subject(subject), body) if reading else None
 
     with session_for(SYSTEM) as db:
-        row = db.scalar(select(InboundEmail).where(InboundEmail.id == email_id).with_for_update())
+        row = db.scalars(select(InboundEmail).where(InboundEmail.id == email_id).with_for_update()).one()
         if row.status not in WAITING:  # another worker (resume, recovery) decided it meanwhile
             db.commit()
             return _out(row)
@@ -430,10 +430,10 @@ def convert(email_id: int, agency_id: int, actor_label: str) -> dict[str, Any]:
     tri = read_email(clean_subject(subject), body)  # outside any transaction
 
     with session_for(SYSTEM) as db:
-        row = db.scalar(select(InboundEmail).where(InboundEmail.id == email_id).with_for_update())
+        row = db.scalars(select(InboundEmail).where(InboundEmail.id == email_id).with_for_update()).one()
         if row.status != "unmatched":
             raise ValueError(f"Only unmatched emails can be converted (this one is {row.status})")
-        agency = db.get(Agency, agency_id)
+        agency = db.get_one(Agency, agency_id)
         row.agency_id = agency.id
         row.triage = tri.to_json()
         owned = _bookings_for(db, row, agency, tri)
@@ -472,7 +472,7 @@ def split(email_id: int, actor_label: str, actor_id: int | None) -> dict[str, An
         if not _merged_by_issue(row) or row.ticket_id is None or row.agency_id is None:
             raise ValueError("Only an email that intake added to an open ticket as the same issue can be split off")
         old = db.get(Ticket, row.ticket_id)
-        agency = db.get(Agency, row.agency_id)
+        agency = db.get_one(Agency, row.agency_id)
         _, requester, _ = _sender(db, row.from_email)
         who = requester.name if requester else (row.from_name or row.from_email)
         tri = Triage.from_json(row.triage) or classifier_only(f"{row.subject}\n{row.body}", "not_read")

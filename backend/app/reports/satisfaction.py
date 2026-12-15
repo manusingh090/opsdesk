@@ -16,7 +16,7 @@ def csat_share(happy: int, answered: int) -> float | None:
     return round(happy / answered, 3) if answered else None
 
 
-def _cols():  # noqa: ANN202
+def _cols():
     return (
         func.count(Survey.id),
         func.sum(cast(Survey.csat >= 4, Integer)),

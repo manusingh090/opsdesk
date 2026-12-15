@@ -59,7 +59,7 @@ class Suggestion:
         return f"{what} {self.key}: {len(self.ticket_ids)} tickets from {self.agencies} agencies"
 
 
-def _candidates(db: Session, kind: str, now: datetime) -> Any:  # noqa: ANN401
+def _candidates(db: Session, kind: str, now: datetime) -> Any:
     col = KIND_COLUMN[kind]
     return select(Ticket).where(
         col.is_not(None),

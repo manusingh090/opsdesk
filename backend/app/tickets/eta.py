@@ -109,7 +109,7 @@ def human(seconds: float) -> str:
     return f"about {d} day{'s' if d != 1 else ''}"
 
 
-def estimate(t: Any, now: datetime, s: dict[Key, Stat]) -> dict[str, Any] | None:  # noqa: ANN401
+def estimate(t: Any, now: datetime, s: dict[Key, Stat]) -> dict[str, Any] | None:
     """Pure: the estimate for one ticket, or None when it is closed or there is too little history."""
     if t.status in CLOSED or t.created_at is None:
         return None
@@ -142,7 +142,7 @@ def estimate(t: Any, now: datetime, s: dict[Key, Stat]) -> dict[str, Any] | None
     }
 
 
-def for_ticket(t: Any, now: datetime) -> dict[str, Any] | None:  # noqa: ANN401
+def for_ticket(t: Any, now: datetime) -> dict[str, Any] | None:
     """The estimate, or None. Never fails the request: without statistics there is simply no estimate."""
     if t.status in CLOSED:
         return None

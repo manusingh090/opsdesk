@@ -78,6 +78,8 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       ws?.close();
       setConnected(false);
     };
+    // Reconnect only when a different person signs in, not on every refresh of the user object.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
 
   const send = useCallback((msg: object) => {

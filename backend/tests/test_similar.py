@@ -42,7 +42,7 @@ def _auth(client: TestClient, email: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {r.json()['access_token']}"}
 
 
-def _ticket(status: str = "resolved", **kw) -> int:  # noqa: ANN003
+def _ticket(status: str = "resolved", **kw) -> int:
     with session_for(SYSTEM) as db:
         agency_id = db.scalar(select(Agency.id).order_by(Agency.id).limit(1))
         t = Ticket(
@@ -68,7 +68,7 @@ def _set_vector(ticket_id: int, v: list[float]) -> None:
         db.commit()
 
 
-def _vector(ticket_id: int):  # noqa: ANN202
+def _vector(ticket_id: int):
     with session_for(SYSTEM) as db:
         return db.execute(text("SELECT embedding IS NOT NULL AS has, embed_tried_at FROM tickets WHERE id = :id"), {"id": ticket_id}).one()
 
@@ -138,7 +138,7 @@ def test_embedding_job_stores_vectors_and_backs_off_after_a_failure():
     assert _vector(ok).has
 
     class Broken(FakeLLM):
-        def embed(self, *, model, texts):  # noqa: ANN001, ANN201
+        def embed(self, *, model, texts):
             raise LlmError("provider down")
 
     bad = _ticket("open", title=f"Embed fails {uuid.uuid4().hex[:8]}")

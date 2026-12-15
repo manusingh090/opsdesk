@@ -7,7 +7,7 @@ from app.tickets.routing import AgentSnapshot, score_agents
 NOW = datetime(2026, 12, 5, 12, 0, tzinfo=UTC)
 
 
-def agent(id, regions=("ME",), skills=("P1", "P2"), cap=8, load=0, **kw):  # noqa: A002
+def agent(id, regions=("ME",), skills=("P1", "P2"), cap=8, load=0, **kw):
     return AgentSnapshot(id, f"Agent {id}", tuple(regions), tuple(skills), cap, load, **kw)
 
 

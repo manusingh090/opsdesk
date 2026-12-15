@@ -3,9 +3,9 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.platform import webhooks
 from app.db.models import Ticket, TimelineEvent
 from app.db.session import utcnow
+from app.platform import webhooks
 
 
 def add_event(

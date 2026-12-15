@@ -9,7 +9,7 @@ H = timedelta(hours=1)
 
 
 def _t(**kw) -> Ticket:
-    base = dict(id=1, status="open", priority="P3", escalation_reason=None, sla_paused_at=None, check_in=None)
+    base = {"id": 1, "status": "open", "priority": "P3", "escalation_reason": None, "sla_paused_at": None, "check_in": None}
     base.update(kw)
     return Ticket(**base)
 

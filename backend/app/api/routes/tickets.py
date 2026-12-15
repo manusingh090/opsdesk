@@ -1,11 +1,10 @@
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Query, Response, status
-from sqlalchemy import func, or_, select
+from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from app.tickets.money import inr_sql
 from app.ai import ticket_reading
 from app.ai.intent_data import INTENTS, THEMES
 from app.api.schemas import (
@@ -39,6 +38,7 @@ from app.mail import outbox
 from app.platform import alerts, automations
 from app.tickets import chasers, escalation, idempotency, linkage, merge, pipeline, playbooks, promises, routing
 from app.tickets.factory import new_ticket
+from app.tickets.money import inr_sql
 from app.tickets.priority import AGENCY_PRIORITIES
 from app.tickets.side_threads import note_transfer
 from app.tickets.sla import AT_RISK_ELAPSED, AT_RISK_REMAINING
@@ -104,7 +104,7 @@ def list_tickets(
     db: Session = Depends(get_db),
 ) -> TicketPage:
     now = utcnow()
-    conds = []
+    conds: list[ColumnElement[bool]] = []
     if not p.is_staff:
         view = "all"  # RLS already limits agencies to their own tickets
     if view == "triage":
@@ -141,6 +141,7 @@ def list_tickets(
         conds.append(or_(Ticket.title.ilike(f"%{escaped}%"), Ticket.tboh == q.strip()))
 
     total = db.scalar(select(func.count(Ticket.id)).where(*conds)) or 0
+    order: tuple[Any, ...]
     if sort == "money":
         order = (inr_sql(Ticket.booking_amount, Ticket.booking_currency).desc().nulls_last(), Ticket.sla_due_at.asc().nulls_last(), Ticket.id)
     elif view == "all":
@@ -247,7 +248,7 @@ def update_ticket(
     ticket_id: int, body: TicketPatch, p: Principal = Depends(require_staff), db: Session = Depends(get_db)
 ) -> TicketDetail:
     t = _load(db, ticket_id)
-    actor = {"actor_label": p.name, "actor_id": p.user_id}
+    actor: dict[str, Any] = {"actor_label": p.name, "actor_id": p.user_id}
 
     if body.intent is not None and body.intent != t.intent:
         previous = t.intent
@@ -278,7 +279,7 @@ def update_ticket(
             t.pending_on = body.pending_on or "agency"
         t.status = body.status
         t.resolved_at = utcnow() if body.status == "resolved" else (t.resolved_at if body.status == "closed" else None)
-        waiting = f" (waiting on {PENDING_LABEL[t.pending_on]})" if t.status == "pending" else ""
+        waiting = f" (waiting on {PENDING_LABEL[t.pending_on or "agency"]})" if t.status == "pending" else ""
         add_event(db, t, "status", f"Status {old} → {t.status}{waiting}", public=True, **actor)
         if body.status == "resolved" and (skipped := playbooks.missing_required(db, t)):
             add_event(db, t, "playbook", f"Resolved with {len(skipped)} required playbook step(s) not done: " + "; ".join(skipped), **actor)
@@ -286,7 +287,7 @@ def update_ticket(
         before = PENDING_LABEL.get(t.pending_on or "agency")
         t.pending_on = body.pending_on
         pipeline.apply_deadline(t)
-        add_event(db, t, "status", f"Now waiting on {PENDING_LABEL[t.pending_on]} (was {before})", **actor)
+        add_event(db, t, "status", f"Now waiting on {PENDING_LABEL[body.pending_on]} (was {before})", **actor)
 
     db.commit()
     return _detail(db, p, t.id)
@@ -386,7 +387,7 @@ def add_comment(
         mentions=[u.id for u in mentioned],
     )
     if sent_translated:  # the agency reads its language; the agent's English stays beside it
-        comment.language, comment.translation = body.language, body.original.strip()
+        comment.language, comment.translation = body.language, (body.original or "").strip()
         comment.translation_language, comment.translation_status = "en", "sent"
     db.add(comment)
     db.flush()

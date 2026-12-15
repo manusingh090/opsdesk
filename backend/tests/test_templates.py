@@ -86,7 +86,7 @@ def _ticket_with_booking() -> Ticket:
         return t
 
 
-def _new(client: TestClient, **body) -> dict:  # noqa: ANN003
+def _new(client: TestClient, **body) -> dict:
     payload = {"name": f"Test {uuid.uuid4().hex[:6]}", "body": "Booking {tboh} at {hotel}, {agent}", **body}
     r = client.post("/api/templates", json=payload, headers=_auth(client, _email_for("lead")))
     assert r.status_code == 201, r.text

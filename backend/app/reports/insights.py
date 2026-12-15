@@ -107,7 +107,7 @@ def mine_phrases(texts_by_theme: dict[str, list[str]], k: int = 4) -> dict[str, 
     if len(themes) < 2:
         return out
     vec = TfidfVectorizer(
-        ngram_range=(2, 3), stop_words="english", sublinear_tf=True, token_pattern=r"(?u)\b[a-zA-Z][a-zA-Z]+\b"
+        ngram_range=(2, 3), stop_words="english", sublinear_tf=True, token_pattern=r"(?u)\b[a-zA-Z][a-zA-Z]+\b"  # noqa: S106 (a regex, not a password)
     )
     matrix = vec.fit_transform([" ".join(texts_by_theme[t]) for t in themes])
     terms = vec.get_feature_names_out()

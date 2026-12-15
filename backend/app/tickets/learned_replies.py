@@ -14,7 +14,7 @@ approves.
 
 import hashlib
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -59,7 +59,7 @@ def overlap(a: str, b: str) -> float:
 
 
 def fingerprint(intent: str | None, text: str) -> str:
-    return hashlib.sha1(f"{intent}|{text}".encode()).hexdigest()[:16]
+    return hashlib.sha1(f"{intent}|{text}".encode(), usedforsecurity=False).hexdigest()[:16]
 
 
 @dataclass
@@ -69,7 +69,7 @@ class Candidate:
     uses: int = 0
     rated: int = 0
     csat_sum: int = 0
-    ticket_ids: list[int] | None = None
+    ticket_ids: list[int] = field(default_factory=list)
 
     @property
     def avg(self) -> float | None:
@@ -97,7 +97,7 @@ def suggest(
             c.rated += 1
             c.csat_sum += csat
             theme.setdefault(intent, []).append(csat)
-    out = []
+    out: list[dict[str, Any]] = []
     for c in groups.values():
         fp = fingerprint(c.intent, c.text)
         if fp in dismissed or c.uses < MIN_USES or c.rated < MIN_RATED:
@@ -134,7 +134,7 @@ def proposals(db: Session, now: datetime | None = None) -> list[dict[str, Any]]:
                     key=len, reverse=True)
     templates = [(t.intent, t.body) for t in db.scalars(select(ReplyTemplate).where(ReplyTemplate.active, ReplyTemplate.channel == "agency"))]
     dismissed = set(db.scalars(select(LearnedReplyDismissal.fingerprint)))
-    return suggest([tuple(r) for r in rows], hotels, templates, dismissed)
+    return suggest([(tid, intent, body, csat) for tid, intent, body, csat in rows], hotels, templates, dismissed)
 
 
 def template_body(text: str) -> str:

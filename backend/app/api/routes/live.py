@@ -20,7 +20,7 @@ async def _broadcast(messages: list[dict]) -> None:
         return
     try:
         await asyncio.to_thread(notify_presence, messages)
-    except Exception:  # noqa: BLE001  presence is advisory; a lost message expires on its own
+    except Exception:
         log.warning("presence: could not notify", exc_info=True)
 
 

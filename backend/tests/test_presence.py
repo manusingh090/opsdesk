@@ -91,7 +91,7 @@ def test_viewers_see_each_other_and_typing():
     assert [p["name"] for p in drain(a)[-1]["people"]] == ["Aisha Khan", "Sara Kapoor"]
     drain(b)
     on(hub, b, {"state": "typing", "ticket_id": 5, "box": "internal"}, 2)
-    sara = [p for p in drain(a)[-1]["people"] if p["user_id"] == 9][0]
+    sara = next(p for p in drain(a)[-1]["people"] if p["user_id"] == 9)
     assert sara["typing"] == "internal"
 
 

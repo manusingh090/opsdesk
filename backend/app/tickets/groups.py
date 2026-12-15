@@ -33,8 +33,8 @@ def view(db: Session, t: Ticket, now: datetime) -> dict[str, Any] | None:
         return None
     tbohs = [b.tboh for b in rooms]
     recs: dict[str, Reconfirmation] = {}
-    for r in db.scalars(select(Reconfirmation).where(Reconfirmation.tboh.in_(tbohs)).order_by(Reconfirmation.requested_at)):
-        recs[r.tboh] = r  # the latest per booking
+    for rec in db.scalars(select(Reconfirmation).where(Reconfirmation.tboh.in_(tbohs)).order_by(Reconfirmation.requested_at)):
+        recs[rec.tboh] = rec  # the latest per booking
     open_tickets = dict(db.execute(
         select(Ticket.tboh, Ticket.id).where(Ticket.tboh.in_(tbohs), Ticket.status.in_(ACTIVE_STATUSES))
     ).all())

@@ -10,8 +10,8 @@ import json
 import os
 import time
 import uuid
-from datetime import UTC, datetime, timedelta
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
@@ -520,9 +520,10 @@ def _inbound_secret() -> str:
     if os.environ.get("OPSDESK_INBOUND_SECRET"):
         return os.environ["OPSDESK_INBOUND_SECRET"]
     env = os.path.join(os.path.dirname(__file__), "..", "..", ".env")
-    for line in open(env, encoding="utf-8"):
-        if line.startswith("OPSDESK_INBOUND_SECRET="):
-            return line.split("=", 1)[1].strip()
+    with open(env, encoding="utf-8") as f:
+        for line in f:
+            if line.startswith("OPSDESK_INBOUND_SECRET="):
+                return line.split("=", 1)[1].strip()
     raise AssertionError("OPSDESK_INBOUND_SECRET not configured")
 
 
@@ -673,7 +674,7 @@ def test_csv_export_neutralises_formula_titles():
 def test_cost_meter_compares_against_zendesk_seats():
     lead = client("lead@opsdesk.demo")
     c = lead.get("/api/pilot/cost").json()
-    staff = [a for a in lead.get("/api/agents").json()]  # agents and EMs
+    staff = list(lead.get("/api/agents").json())  # agents and EMs
     assert c["seats"] >= len(staff)  # plus the lead
     assert c["zendesk_monthly"] == round(c["seats"] * c["assumptions"]["zendesk_seat_inr"], 2)
     assert c["opsdesk_monthly"] == round(c["infra_monthly"] + c["llm_projected_month"], 2)
@@ -1089,10 +1090,10 @@ def test_lead_edits_a_playbook():
     pb = next(p for p in lead.get("/api/playbooks").json()["playbooks"] if p["intent"] == "payment_issue")
     steps = [{"id": s["id"], "text": s["text"], "required": s["required"], "action": s["action"]} for s in pb["steps"]]
     assert client("agent03@opsdesk.demo").put(f"/api/playbooks/{pb['id']}", json={"name": pb["name"], "steps": steps}).status_code == 403
-    bad = steps + [{"text": "Email finance", "required": False, "action": {"type": "email"}}]
+    bad = [*steps, {"text": "Email finance", "required": False, "action": {"type": "email"}}]
     assert lead.put(f"/api/playbooks/{pb['id']}", json={"name": pb["name"], "steps": bad}).status_code == 422
     try:
-        added = steps + [{"text": "Log the correction reference on the ticket", "required": False, "action": None}]
+        added = [*steps, {"text": "Log the correction reference on the ticket", "required": False, "action": None}]
         r = lead.put(f"/api/playbooks/{pb['id']}", json={"name": pb["name"], "steps": added}).json()
         assert len(r["steps"]) == len(steps) + 1 and r["updated_by"].startswith("Sara")
     finally:

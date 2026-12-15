@@ -135,7 +135,7 @@ def radar(db: Session, now: datetime | None = None, hours: int = 24) -> list[dic
             problems.setdefault(hotel, set()).add(tboh or f"#{tid}")
     agencies = {a.id: a for a in db.scalars(select(Agency))}
     recs = {r.tboh: r for r in db.scalars(select(Reconfirmation).order_by(Reconfirmation.requested_at))}
-    out = []
+    out: list[dict[str, Any]] = []
     for b in bookings:
         rec = recs.get(b.tboh)
         others = len(problems.get(b.hotel_name, set()) - {b.tboh})
@@ -237,7 +237,7 @@ def _raise(db: Session, b: Booking, rule: str, title: str, reason: str, message:
         return None
     t = proactive._open_case(db, b, proactive.Finding(rule=rule, tboh=b.tboh, intent="booking_confirmation", title=title,
                                                      reason=reason, message=message))
-    db.get(ProactiveSignal, claimed[0]).ticket_id = t.id
+    db.get_one(ProactiveSignal, claimed[0]).ticket_id = t.id
     return t
 
 
@@ -279,7 +279,7 @@ def sweep(now: datetime | None = None) -> dict[str, int]:
         if automations.is_enabled(db, AUTOMATION_KEY):
             for a in radar(db, now):
                 if a["level"] == "high" and a["reconfirmation"] is None and a["status"] != "supplier_cancelled":
-                    b = db.get(Booking, a["tboh"])
+                    b = db.get_one(Booking, a["tboh"])
                     _rec, created = request(db, b, "Arrival radar", now)
                     counts["asked"] += created
         db.commit()
@@ -291,15 +291,15 @@ def sweep(now: datetime | None = None) -> dict[str, int]:
                             .with_for_update(skip_locked=True))
             if rec is None:
                 continue
-            b = db.get(Booking, rec.tboh)
-            if b is None or now < answer_deadline(b.check_in, rec.requested_at):
+            booking = db.get(Booking, rec.tboh)
+            if booking is None or now < answer_deadline(booking.check_in, rec.requested_at):
                 continue
             rec.status = "no_answer"
             counts["no_answer"] += 1
-            _raise(db, b, "reconfirm_no_answer", f"Hotel has not reconfirmed booking {b.tboh}; guest arrives soon",
-                   f"{rec.recipient_name} has not reconfirmed booking {b.tboh}; check-in is in under 4 hours",
-                   f"Hello, this is TBO Ops Desk. Your guest arrives at {b.hotel_name} soon and the hotel has not yet "
-                   f"reconfirmed booking {b.tboh}. We are calling them now and will update you here.")
+            _raise(db, booking, "reconfirm_no_answer", f"Hotel has not reconfirmed booking {booking.tboh}; guest arrives soon",
+                   f"{rec.recipient_name} has not reconfirmed booking {booking.tboh}; check-in is in under 4 hours",
+                   f"Hello, this is TBO Ops Desk. Your guest arrives at {booking.hotel_name} soon and the hotel has not yet "
+                   f"reconfirmed booking {booking.tboh}. We are calling them now and will update you here.")
             db.commit()
         db.commit()
     return counts

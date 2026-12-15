@@ -19,8 +19,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.ai import llm
 from app.ai import intent as intent_svc
+from app.ai import llm
 from app.ai.intent_data import INTENTS
 from app.ai.redact import mask_pii
 from app.db.session import SYSTEM, session_for

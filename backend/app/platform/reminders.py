@@ -25,7 +25,7 @@ class ReminderError(ValueError):
     pass
 
 
-def create(db: Session, ticket: Ticket, user_id: int, due_at, note: str) -> Reminder:  # noqa: ANN001
+def create(db: Session, ticket: Ticket, user_id: int, due_at, note: str) -> Reminder:
     now = utcnow()
     if due_at < now + MIN_LEAD:
         raise ReminderError("Pick a time at least a minute from now")

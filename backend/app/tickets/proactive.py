@@ -116,7 +116,7 @@ def findings_for(b: Booking, now: datetime) -> list[Finding]:
 
 
 def _open_case(db: Session, b: Booking, f: Finding) -> Ticket:
-    agency = db.get(Agency, b.agency_id)
+    agency = db.get_one(Agency, b.agency_id)
     t = new_ticket(
         db,
         agency=agency,
@@ -174,7 +174,7 @@ def sweep(now: datetime | None = None, only_tboh: str | None = None) -> list[dic
                 if claimed is None:
                     continue  # this booking already had a case for this rule
                 t = _open_case(db, b, f)
-                db.get(ProactiveSignal, claimed[0]).ticket_id = t.id
+                db.get_one(ProactiveSignal, claimed[0]).ticket_id = t.id
                 busy.add((b.agency_id, b.tboh))
                 opened.append({"ticket_id": t.id, "tboh": b.tboh, "rule": f.rule, "title": f.title})
                 break  # one case per booking per sweep

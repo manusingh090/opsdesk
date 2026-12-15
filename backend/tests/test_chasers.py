@@ -18,8 +18,8 @@ def test_only_a_bare_request_for_an_update_is_a_chaser():
 
 
 def _status(**kw):
-    base = dict(ticket_id=1002, greeting="Farah", status="open", owner="Aisha Khan (Agent 07)", owner_role="agent",
-                refund=None, refund_currency="INR", promise=None, eta=None, tz="Asia/Dubai")
+    base = {"ticket_id": 1002, "greeting": "Farah", "status": "open", "owner": "Aisha Khan (Agent 07)", "owner_role": "agent",
+                "refund": None, "refund_currency": "INR", "promise": None, "eta": None, "tz": "Asia/Dubai"}
     return Status(**{**base, **kw})
 
 

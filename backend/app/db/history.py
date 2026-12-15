@@ -221,7 +221,7 @@ JOIN users u ON u.id = t.assignee_id
 
 
 def generate_history(
-    raw_conn,  # noqa: ANN001  psycopg Connection
+    raw_conn,
     n: int,
     now: datetime,
     agencies: list[tuple[int, str]],  # (agency_id, region)
@@ -286,10 +286,7 @@ def generate_history(
             resolved = min(created + target * share, now - timedelta(minutes=5))
 
             # Time to owner: most tickets auto-route in seconds; some wait in triage for a person.
-            if rng.random() < 0.91:
-                to_owner = timedelta(seconds=rng.expovariate(1 / 25))
-            else:
-                to_owner = timedelta(minutes=rng.uniform(5, 90))
+            to_owner = timedelta(seconds=rng.expovariate(1 / 25)) if rng.random() < 0.91 else timedelta(minutes=rng.uniform(5, 90))
             first_owner = min(created + to_owner, resolved - timedelta(seconds=30))
             first_owner = max(first_owner, created)
 

@@ -42,6 +42,8 @@ def compute(db: Session, days: int = 30, now: datetime | None = None) -> dict[st
     ).all()
     risk: dict[int, list[int]] = {}
     for aid, created, due, status in open_rows:
+        if due is None:  # excluded by the query; narrows the type
+            continue
         state = sla.status_at(created, due, now, status).state
         r = risk.setdefault(aid, [0, 0])
         r[0] += state == "at_risk"

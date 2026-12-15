@@ -215,6 +215,6 @@ def after_agency_message(ticket_id: int, comment_id: int, who: str, actor_id: in
             alert_owner(db, t, who, c.body, answer, actor_id)
             db.commit()
             return answer is not None
-    except Exception:  # noqa: BLE001
+    except Exception:
         log.exception("could not answer the request for an update on #%s", ticket_id)
         return False

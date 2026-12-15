@@ -31,12 +31,12 @@ ACCOUNTS = [
 ]
 
 
-def _call(path: str, token: str | None = None, body: dict | None = None) -> Any:  # noqa: ANN401
-    req = urllib.request.Request(
+def _call(path: str, token: str | None = None, body: dict | None = None) -> Any:
+    req = urllib.request.Request(  # noqa: S310 (fixed http://localhost URL)
         API + path, data=json.dumps(body).encode() if body is not None else None,
         headers={"Content-Type": "application/json", **({"Authorization": f"Bearer {token}"} if token else {})},
     )
-    with urllib.request.urlopen(req, timeout=30) as r:  # noqa: S310 (local API only)
+    with urllib.request.urlopen(req, timeout=30) as r:  # noqa: S310 (fixed http://localhost URL)
         return json.loads(r.read() or b"null")
 
 
@@ -81,13 +81,17 @@ def checks(lead: str) -> list[tuple[str, Callable[[], tuple[bool, str]]]]:
     def health() -> tuple[bool, str]:
         rows = _call("/accounts/health", lead)["agencies"]
         sky = next((r for r in rows if r["name"].startswith("Skyline")), None)
-        ok = bool(sky) and sky["level"] == "at_risk" and (sky.get("trend") or {}).get("direction") == "falling"
-        return ok, f"Skyline {sky['score']} {sky['level']}" if sky else "Skyline missing"
+        if sky is None:
+            return False, "Skyline missing"
+        ok = sky["level"] == "at_risk" and (sky.get("trend") or {}).get("direction") == "falling"
+        return ok, f"Skyline {sky['score']} {sky['level']}"
 
     def health_header() -> tuple[bool, str]:
         t = _ticket_by_tboh(lead, "4471882")
         h = _call(f"/tickets/{t['id']}", lead).get("agency_health") if t else None
-        return bool(h) and h["level"] == "at_risk", "ticket header shows Agency at risk" if h else "header not updated yet"
+        if not h:
+            return False, "header not updated yet"
+        return h["level"] == "at_risk", "ticket header shows Agency at risk"
 
     def promise() -> tuple[bool, str]:
         t = _ticket_by_tboh(lead, "4471882")
@@ -115,7 +119,9 @@ def checks(lead: str) -> list[tuple[str, Callable[[], tuple[bool, str]]]]:
     def group() -> tuple[bool, str]:
         t = _ticket_by_tboh(lead, "7720107")
         g = _call(f"/tickets/{t['id']}/group", lead) if t else None
-        return bool(g) and g["can_reconfirm"] == 2, f"wedding group: {g['counts']['confirmed']} of {g['counts']['rooms']} confirmed" if g else "group missing"
+        if not g:
+            return False, "group missing"
+        return g["can_reconfirm"] == 2, f"wedding group: {g['counts']['confirmed']} of {g['counts']['rooms']} confirmed"
 
     return [
         ("Opener: the proactive case (Lotus, still on request)", proactive),
@@ -144,7 +150,7 @@ def run_checks(wait: int = 0) -> bool:
         for name, fn in pending:
             try:
                 ok, detail = fn()
-            except Exception as e:  # noqa: BLE001 (report, do not crash the demo prep)
+            except Exception as e:
                 ok, detail = False, f"error: {e}"
             results[name] = (ok, detail)
             if not ok:

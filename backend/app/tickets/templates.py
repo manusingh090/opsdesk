@@ -13,6 +13,7 @@ Nothing is ever sent automatically: the filled text goes into the reply box.
 import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy import func, select
@@ -136,7 +137,7 @@ def for_ticket(db: Session, t: Ticket, channel: str, agent_name: str) -> list[di
     ).all()
     values = values_for(db, t, agent_name)
     uses = use_counts(db, t.intent)
-    out = []
+    out: list[dict[str, Any]] = []
     for r in rows:
         filled = render(r.body, values)
         out.append({
@@ -159,7 +160,7 @@ def use_counts(db: Session, intent: str | None) -> dict[int, int]:
         .where(match, TemplateUse.at >= utcnow() - USE_WINDOW)
         .group_by(TemplateUse.template_id)
     ).all()
-    return {tid: n for tid, n in rows}
+    return dict(rows)
 
 
 def record_use(db: Session, t: Ticket, template_id: int, user_id: int | None) -> None:

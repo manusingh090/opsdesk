@@ -21,7 +21,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.db.models import ALERT_KINDS, WORKABLE_STATUSES, Notification, Ticket
-from app.db.session import SYSTEM, session_for, utcnow
+from app.db.session import SYSTEM, rowcount, session_for, utcnow
 from app.tickets.sla import AT_RISK_ELAPSED, AT_RISK_REMAINING
 
 RETENTION = timedelta(days=30)
@@ -64,7 +64,7 @@ def alert(
         )
         .on_conflict_do_nothing()
     )
-    if db.execute(stmt).rowcount == 0:
+    if rowcount(db.execute(stmt)) == 0:
         return False
     announce(db, user_id)
     return True
@@ -95,11 +95,12 @@ def owner_changed(
 
 def at_risk_key(t: Ticket) -> str:
     """Once per ticket and deadline; must match the NOT EXISTS in sweep_at_risk."""
-    assert t.sla_due_at is not None
+    if t.sla_due_at is None:
+        raise ValueError("at-risk alerts need an SLA deadline")
     return f"sla_at_risk:{t.id}:{int(t.sla_due_at.timestamp())}"
 
 
-def at_risk_unalerted(now: datetime) -> Select[tuple[Ticket]]:
+def at_risk_unalerted(now: datetime) -> Select[Ticket]:
     """Workable, owned tickets that are at risk now (same rule as sla.status_at) and not yet alerted for this deadline."""
     return select(Ticket).where(
         Ticket.status.in_(WORKABLE_STATUSES),
@@ -126,7 +127,8 @@ def sweep_at_risk() -> int:
         rows = db.scalars(at_risk_unalerted(now)).all()
         made = 0
         for t in rows:
-            assert t.sla_due_at is not None
+            if t.sla_due_at is None:  # the query only returns tickets with a deadline
+                continue
             left = int((t.sla_due_at - now).total_seconds() // 60)
             when = f"{left // 60}h {left % 60:02d}m" if left >= 60 else f"{left} min"
             made += alert(
@@ -142,6 +144,6 @@ def sweep_at_risk() -> int:
 def purge_old() -> int:
     """Alerts older than RETENTION are deleted, read or not; the ticket timeline keeps the history."""
     with session_for(SYSTEM) as db:
-        n = db.execute(delete(Notification).where(Notification.created_at < utcnow() - RETENTION)).rowcount
+        n = rowcount(db.execute(delete(Notification).where(Notification.created_at < utcnow() - RETENTION)))
         db.commit()
         return n

@@ -60,7 +60,7 @@ def reconfirm_high(p: Principal = Depends(require_staff), db: Session = Depends(
     asked = 0
     for a in svc.radar(db, utcnow()):
         if a["level"] == "high" and a["reconfirmation"] is None and a["status"] != "supplier_cancelled":
-            _rec, created = svc.request(db, db.get(Booking, a["tboh"]), p.name)
+            _rec, created = svc.request(db, db.get_one(Booking, a["tboh"]), p.name)
             asked += created
     db.commit()
     return {"asked": asked}

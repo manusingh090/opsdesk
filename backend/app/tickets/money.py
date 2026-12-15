@@ -57,7 +57,7 @@ def convert(amount: float, frm: str, to: str) -> float:
     return round(amount * FX_TO_INR.get(frm.upper(), 1.0) / FX_TO_INR.get(to.upper(), 1.0), 2)
 
 
-def inr_sql(amount_col, currency_col):  # noqa: ANN001, ANN201
+def inr_sql(amount_col, currency_col):
     """SQL expression: amount converted to INR with the same rates (for ordering and sums)."""
     return amount_col * case(*((currency_col == c, r) for c, r in FX_TO_INR.items()), else_=0.0)
 
@@ -68,7 +68,7 @@ def _indian_groups(whole: int) -> str:
     if len(s) <= 3:
         return s
     head, tail = s[:-3], s[-3:]
-    pairs = []
+    pairs: list[str] = []
     while len(head) > 2:
         pairs.insert(0, head[-2:])
         head = head[:-2]
@@ -114,7 +114,7 @@ def at_stake(
     return out("booking", "Booking value", False)
 
 
-def at_stake_dict(t: Any, now: datetime) -> dict[str, Any] | None:  # noqa: ANN401
+def at_stake_dict(t: Any, now: datetime) -> dict[str, Any] | None:
     s = at_stake(
         amount=t.booking_amount, currency=t.booking_currency, intent=t.intent, status=t.status,
         check_in=t.check_in, lcd=t.lcd, now=now,

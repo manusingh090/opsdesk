@@ -7,18 +7,14 @@ from sqlalchemy import or_, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 
-from app.db.models import Incident, Promise, Survey
-from app.tickets import eta, playbooks, promises, surveys
-from app.tickets.money import at_stake_dict
-from app.reports import agency_health
 from app.ai.intent_data import INTENTS
 from app.api.schemas import (
     CommentOut,
     EmailDeliveryOut,
     EventOut,
     LinkedTicket,
-    SlaOut,
     ParticipantOut,
+    SlaOut,
     SuggestedLink,
     ThreadMessageOut,
     ThreadOut,
@@ -26,8 +22,10 @@ from app.api.schemas import (
     TicketSummary,
 )
 from app.auth import Principal
-from app.db.models import ACTIVE_STATUSES, Comment, OutboundEmail, Ticket, TicketLink, TimelineEvent
-from app.tickets import linkage, side_threads, sla, supplier_ladder
+from app.db.models import ACTIVE_STATUSES, Comment, Incident, OutboundEmail, Promise, Survey, Ticket, TicketLink, TimelineEvent
+from app.reports import agency_health
+from app.tickets import eta, linkage, playbooks, promises, side_threads, sla, supplier_ladder, surveys
+from app.tickets.money import at_stake_dict
 
 # Status changes available from the status buttons. Escalation has its own action.
 TRANSITIONS: dict[str, tuple[str, ...]] = {
@@ -123,7 +121,7 @@ def _linked(t: Ticket) -> LinkedTicket:
     )
 
 
-def thread_out(th) -> ThreadOut:  # noqa: ANN001
+def thread_out(th) -> ThreadOut:
     return ThreadOut(
         id=th.id,
         subject=th.subject,
@@ -151,9 +149,9 @@ def detail(db: Session, p: Principal, t: Ticket, now: datetime) -> TicketDetail:
     def load(ids: set[int]) -> list[Ticket]:
         if not ids:
             return []
-        return db.scalars(
+        return list(db.scalars(
             select(Ticket).options(selectinload(Ticket.assignee)).where(Ticket.id.in_(ids)).order_by(Ticket.created_at)
-        ).all()
+        ))
 
     case, related = load(case_ids), load(related_ids)
 

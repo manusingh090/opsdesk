@@ -10,10 +10,11 @@ import hashlib
 import re
 from dataclasses import dataclass
 from email import message_from_bytes, policy
-from email.message import EmailMessage
+from email.message import EmailMessage, MIMEPart
 from email.utils import getaddresses
 from html import unescape
 from html.parser import HTMLParser
+from typing import ClassVar
 
 from app.mail.intake import EmailIn
 
@@ -36,7 +37,7 @@ class Parsed:
 class _HtmlText(HTMLParser):
     """Minimal HTML → text: keeps line breaks at block tags, drops script/style."""
 
-    _BLOCK = {"p", "div", "br", "tr", "li", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "table"}
+    _BLOCK: ClassVar[set[str]] = {"p", "div", "br", "tr", "li", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "table"}
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
@@ -80,12 +81,12 @@ def html_to_text(html: str) -> str:
     return p.text()
 
 
-def _content(part: EmailMessage) -> str:
+def _content(part: MIMEPart) -> str:
     try:
         return part.get_content()
     except (LookupError, UnicodeDecodeError):  # unknown or wrong charset: decode leniently
-        raw = part.get_payload(decode=True) or b""
-        return raw.decode("utf-8", errors="replace")
+        raw = part.get_payload(decode=True)
+        return raw.decode("utf-8", errors="replace") if isinstance(raw, bytes) else ""
 
 
 def _body_and_attachments(msg: EmailMessage) -> tuple[str, list[str]]:
@@ -123,7 +124,8 @@ def _is_automated(msg: EmailMessage, from_addr: str, subject: str) -> str:
 def parse_message(raw: bytes, own_addresses: frozenset[str] = frozenset()) -> Parsed:
     """Parse one raw email. Returns Parsed(email=None, skip_reason=...) for mail intake must ignore."""
     msg = message_from_bytes(raw, policy=policy.default)
-    assert isinstance(msg, EmailMessage)
+    if not isinstance(msg, EmailMessage):  # policy.default always builds one
+        raise TypeError("expected an EmailMessage")
 
     # The From address is who intake matches to an agency (Reply-To is not trusted for that).
     from_pairs = getaddresses([str(msg.get("From") or "")])

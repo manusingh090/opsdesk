@@ -56,7 +56,7 @@ def allow(key_id: int, now: float | None = None, limit: int = RATE_LIMIT) -> boo
         return True
 
 
-def principal_for(token: str):  # noqa: ANN201  -> app.auth.Principal (imported late: auth imports this)
+def principal_for(token: str):
     from app.auth import Principal
 
     with session_for(SYSTEM) as db:

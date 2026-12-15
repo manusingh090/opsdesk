@@ -110,7 +110,7 @@ def _reply_times(db: Session, since: datetime, now: datetime) -> tuple[dict[str,
     return by_supplier, by_hotel, wait_supplier, wait_hotel
 
 
-def _rows(db: Session, column, since: datetime, now: datetime) -> list[dict[str, Any]]:  # noqa: ANN001
+def _rows(db: Session, column, since: datetime, now: datetime) -> list[dict[str, Any]]:
     inr = inr_sql(Ticket.booking_amount, Ticket.booking_currency)
     q = (
         select(

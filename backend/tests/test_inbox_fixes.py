@@ -45,7 +45,7 @@ def _auth(client: TestClient, email: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {r.json()['access_token']}"}
 
 
-def _send(subject: str, body: str, a) -> dict:  # noqa: ANN001
+def _send(subject: str, body: str, a) -> dict:
     with llm.use_backend(FakeLLM([a])):
         return intake.receive(
             intake.EmailIn(message_id=f"<{uuid.uuid4()}@test.skyline.demo>", from_email=SKYLINE, from_name="Farah", subject=subject, body=body)

@@ -46,7 +46,7 @@ PERSONAL_EVENTS = ("alerts", "reminders")  # sent only to the user named in the 
 MAX_EVENTS_PER_NOTIFY = 60  # keeps each payload well under Postgres' 8000-byte limit
 
 
-def collect_events(objects) -> list[dict[str, Any]]:  # noqa: ANN001
+def collect_events(objects) -> list[dict[str, Any]]:
     seen: set[tuple] = set()
     for obj in objects:
         if isinstance(obj, Ticket):
@@ -75,7 +75,7 @@ def chunks(events: list[dict[str, Any]], size: int = MAX_EVENTS_PER_NOTIFY) -> l
 
 
 @event.listens_for(Session, "after_flush")
-def _notify_after_flush(session: Session, flush_context) -> None:  # noqa: ANN001
+def _notify_after_flush(session: Session, flush_context) -> None:
     events = collect_events(chain(session.new, session.dirty, session.deleted))
     if not events:
         return
@@ -210,10 +210,9 @@ class Hub:
         joined = None
         if state == "left":
             table.pop(conn, None)
-        elif state in ("viewing", "typing"):
+        elif who is not None:  # set exactly when the state is viewing or typing
             seen = table.get(conn)
             if seen is None:
-                assert who is not None
                 seen = table[conn] = Seen(who[0], who[1], now + VIEW_TTL)
                 joined = conn
             seen.seen_until = now + VIEW_TTL
@@ -299,7 +298,7 @@ def _listen(loop: asyncio.AbstractEventLoop, stop: threading.Event) -> None:
                                 loop.call_soon_threadsafe(hub.presence_update, data)
                         else:
                             loop.call_soon_threadsafe(hub.publish, data)
-        except Exception:  # noqa: BLE001
+        except Exception:
             if not stop.is_set():
                 log.warning("live updates: listener lost its connection; retrying", exc_info=True)
                 stop.wait(2)

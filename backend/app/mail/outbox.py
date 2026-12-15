@@ -26,7 +26,7 @@ import secrets
 import smtplib
 import ssl
 from collections.abc import Callable, Iterator
-from contextlib import AbstractContextManager, contextmanager
+from contextlib import AbstractContextManager, contextmanager, suppress
 from datetime import datetime, timedelta
 from email.message import EmailMessage
 from email.utils import formataddr
@@ -162,10 +162,8 @@ def smtp_connect(settings: Settings) -> Iterator[Send]:
 
         yield send
     finally:
-        try:
+        with suppress(smtplib.SMTPException):
             client.quit()
-        except smtplib.SMTPException:
-            pass
 
 
 def _error_text(exc: Exception) -> str:

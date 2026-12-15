@@ -68,7 +68,7 @@ class CheckingLLM(FakeLLM):
 
     open_transactions = -1
 
-    def chat(self, **kw):  # noqa: ANN003, ANN201
+    def chat(self, **kw):
         with session_for(SYSTEM) as db:
             self.open_transactions = db.scalar(
                 text("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() "

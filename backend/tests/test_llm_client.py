@@ -51,7 +51,7 @@ def test_off_without_key_or_model(monkeypatch):
 
 def test_embed_checks_the_vector_size():
     class Short(FakeLLM):
-        def embed(self, *, model, texts):  # noqa: ANN001, ANN201
+        def embed(self, *, model, texts):
             return [[0.1, 0.2]], llm.Usage()
 
     with llm.use_backend(Short()):

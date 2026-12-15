@@ -25,7 +25,7 @@ def _ticket(db: Session, ticket_id: int) -> Ticket:
     return t
 
 
-def _run(fn, *args):  # noqa: ANN001, ANN002, ANN202
+def _run(fn, *args):
     try:
         return fn(*args)
     except svc.PlanBError as exc:

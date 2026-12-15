@@ -22,6 +22,7 @@ logged and retried on the next tick; it never stops the loop.
 """
 
 import asyncio
+import contextlib
 import logging
 from collections.abc import Callable
 
@@ -53,10 +54,8 @@ async def every(stop: asyncio.Event, seconds: float, name: str, job: Callable[[]
                 log.info("%s: %s", name, message)
         except Exception:  # keep the loop alive; the next tick retries
             log.exception("%s failed", name)
-        try:
+        with contextlib.suppress(TimeoutError):
             await asyncio.wait_for(stop.wait(), timeout=seconds)
-        except TimeoutError:
-            pass
 
 
 def sla_job() -> str | None:

@@ -140,7 +140,7 @@ def rebooking_out(r: Rebooking) -> dict[str, Any]:
 def hold(db: Session, t: Ticket, inventory_id: int, actor: str) -> Rebooking:
     if t.status not in ACTIVE_STATUSES:
         raise PlanBError("Plan B is for open tickets")
-    b, origin, others = _context(db, t)
+    b, origin, _others = _context(db, t)
     if db.scalar(select(Rebooking).where(Rebooking.ticket_id == t.id, Rebooking.status.in_(("held", "confirmed")))):
         raise PlanBError("This ticket already has a room held or rebooked")
     h = db.scalar(select(InventoryHotel).where(InventoryHotel.id == inventory_id).with_for_update())
@@ -149,9 +149,10 @@ def hold(db: Session, t: Ticket, inventory_id: int, actor: str) -> Rebooking:
     if h.rooms_left <= 0:
         raise PlanBError(f"{h.name} has no rooms left")
     currency = b.currency or BASE_CURRENCY
-    (opt,) = rank(origin, [h], nights=b.nights or DEFAULT_NIGHTS, paid=b.amount, paid_currency=currency) or [None]
-    if opt is None:
+    ranked = rank(origin, [h], nights=b.nights or DEFAULT_NIGHTS, paid=b.amount, paid_currency=currency)
+    if not ranked:
         raise PlanBError("That hotel is not equivalent to the booking")
+    opt = ranked[0]
     h.rooms_left -= 1
     now = utcnow()
     r = Rebooking(
@@ -172,16 +173,16 @@ def release(db: Session, r: Rebooking, actor: str, why: str = "released") -> Non
     if h is not None:
         h.rooms_left += 1
     r.status = "released"
-    t = db.get(Ticket, r.ticket_id)
+    t = db.get_one(Ticket, r.ticket_id)
     add_event(db, t, "planb", f"Plan B: room at {r.hotel_name} {why}", actor_label=actor)
 
 
 def confirm(db: Session, r: Rebooking, actor: str, actor_id: int | None) -> Booking:
     if r.status != "held":
         raise PlanBError(f"This room is already {r.status}")
-    t = db.get(Ticket, r.ticket_id)
-    old = db.get(Booking, r.original_tboh)
-    h = db.get(InventoryHotel, r.inventory_hotel_id)
+    t = db.get_one(Ticket, r.ticket_id)
+    old = db.get_one(Booking, r.original_tboh)
+    h = db.get_one(InventoryHotel, r.inventory_hotel_id)
     new_tboh = f"8{r.id:06d}"
     nb = Booking(
         tboh=new_tboh, agency_id=old.agency_id, hotel_name=h.name, city=h.city, supplier_name=h.supplier_name,

@@ -21,8 +21,10 @@ URGENT_TRAVEL_WINDOW = timedelta(hours=24)
 
 
 class HasTravelDates(Protocol):
-    check_in: datetime | None
-    lcd: datetime | None
+    @property
+    def check_in(self) -> datetime | None: ...
+    @property
+    def lcd(self) -> datetime | None: ...
 
 
 @dataclass(frozen=True)

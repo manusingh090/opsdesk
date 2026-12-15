@@ -3,7 +3,7 @@
 from datetime import timedelta
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -54,7 +54,7 @@ def act(promise_id: int, body: ActionIn, p: Principal = Depends(require_staff), 
         raise HTTPException(status.HTTP_409_CONFLICT, f"This promise is already {pr.status}")
     now = utcnow()
     pr.status, pr.closed_at = ("kept" if body.action == "kept" else "withdrawn"), now
-    t = db.get(Ticket, pr.ticket_id)
+    t = db.get_one(Ticket, pr.ticket_id)
     add_event(db, t, "promise", f"Promise “{pr.phrase}” marked {pr.status} by {p.name}", actor_label=p.name, actor_id=p.user_id)
     db.commit()
     return svc.out(pr, now)

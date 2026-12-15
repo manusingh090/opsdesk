@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import Principal
 from app.db.models import IdempotencyKey
-from app.db.session import SYSTEM, session_for, utcnow
+from app.db.session import SYSTEM, rowcount, session_for, utcnow
 
 KEY_PATTERN = re.compile(r"^[A-Za-z0-9_\-:.]{8,100}$")
 RETENTION = timedelta(hours=24)
@@ -72,6 +72,6 @@ def bind(db: Session, ref_id: int) -> None:
 
 def purge_expired() -> int:
     with session_for(SYSTEM) as db:
-        n = db.execute(delete(IdempotencyKey).where(IdempotencyKey.created_at < utcnow() - RETENTION)).rowcount
+        n = rowcount(db.execute(delete(IdempotencyKey).where(IdempotencyKey.created_at < utcnow() - RETENTION)))
         db.commit()
         return n or 0

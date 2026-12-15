@@ -25,13 +25,13 @@ _SCRIPTS = (
 )
 
 _WORDS: dict[str, set[str]] = {
-    "en": set("the and is are was were please our we you your for with this that have has not booking hotel guest refund room".split()),
-    "es": set("el la los las es está están por para con una nuestro nuestra nuestros hola gracias reserva habitación usted podéis pueden que del muy pero también".split()),
-    "fr": set("le la les est sont pour avec une nous vous notre nos bonjour merci réservation chambre pas mais aussi très des du au".split()),
-    "de": set("der die das ist sind für mit eine wir sie unser unsere bitte danke buchung zimmer nicht aber auch sehr und den dem".split()),
-    "pt": set("o os as é são para com uma nós você nosso nossa obrigado reserva quarto não mas também muito do da".split()),
-    "it": set("il gli le è sono per con una noi voi nostro nostra grazie prenotazione camera non ma anche molto della".split()),
-    "hi": set("hai hain nahi nahin kya kripya jaldi abhi hum aap hamara hamare kab kyun karo kijiye raha rahe gaya mila kuch bhi".split()),
+    "en": {"the", "and", "is", "are", "was", "were", "please", "our", "we", "you", "your", "for", "with", "this", "that", "have", "has", "not", "booking", "hotel", "guest", "refund", "room"},
+    "es": {"el", "la", "los", "las", "es", "está", "están", "por", "para", "con", "una", "nuestro", "nuestra", "nuestros", "hola", "gracias", "reserva", "habitación", "usted", "podéis", "pueden", "que", "del", "muy", "pero", "también"},
+    "fr": {"le", "la", "les", "est", "sont", "pour", "avec", "une", "nous", "vous", "notre", "nos", "bonjour", "merci", "réservation", "chambre", "pas", "mais", "aussi", "très", "des", "du", "au"},
+    "de": {"der", "die", "das", "ist", "sind", "für", "mit", "eine", "wir", "sie", "unser", "unsere", "bitte", "danke", "buchung", "zimmer", "nicht", "aber", "auch", "sehr", "und", "den", "dem"},
+    "pt": {"o", "os", "as", "é", "são", "para", "com", "uma", "nós", "você", "nosso", "nossa", "obrigado", "reserva", "quarto", "não", "mas", "também", "muito", "do", "da"},
+    "it": {"il", "gli", "le", "è", "sono", "per", "con", "una", "noi", "voi", "nostro", "nostra", "grazie", "prenotazione", "camera", "non", "ma", "anche", "molto", "della"},
+    "hi": {"hai", "hain", "nahi", "nahin", "kya", "kripya", "jaldi", "abhi", "hum", "aap", "hamara", "hamare", "kab", "kyun", "karo", "kijiye", "raha", "rahe", "gaya", "mila", "kuch", "bhi"},
 }
 _TOKEN = re.compile(r"[a-zà-öø-ÿ]+")
 

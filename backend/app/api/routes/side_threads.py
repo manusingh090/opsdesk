@@ -20,11 +20,11 @@ def _actor(db: Session, p: Principal) -> User:
     return user
 
 
-def _recipients(items) -> list[svc.Recipient]:  # noqa: ANN001
+def _recipients(items) -> list[svc.Recipient]:
     return [svc.Recipient(r.name, r.email, r.kind) for r in items]
 
 
-def _thread(db: Session, ticket, thread_id: int):  # noqa: ANN001, ANN202
+def _thread(db: Session, ticket, thread_id: int):
     try:
         return svc.get_thread(db, ticket, thread_id)
     except LookupError as exc:
@@ -145,7 +145,7 @@ def contacts(
                 else "Regional TBO desk"
             )
             found.append((rank[why], c, why))
-        for _, c, why in sorted(found, key=lambda f: (f[0], f[1].name)):
+        for _rank, c, why in sorted(found, key=lambda f: (f[0], f[1].name)):
             add(c.name, c.email, c.kind, why)
         for u in db.scalars(select(User).where(User.agency_id == t.agency_id, User.role == "requester")):
             add(u.name, u.email, "agency", "Agency contact")

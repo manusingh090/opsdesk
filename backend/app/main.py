@@ -6,49 +6,49 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app import workers
 from app.ai import intent
 from app.api.routes import (
+    accounts,
     agents,
     alerts,
+    arrivals,
     auth,
     automations,
     briefing,
+    calendar,
     case_history,
-    groups,
     drafts,
     exports,
+    groups,
+    handover,
     inbox,
+    incidents,
     insights,
     live,
-    pilot,
-    accounts,
-    incidents,
     partner,
-    supplier_portal,
-    surveys,
-    calendar,
-    handover,
-    playbooks,
-    promises,
-    arrivals,
+    pilot,
     planb,
-    tracker,
+    playbooks,
     proactive,
-    suppliers,
+    promises,
     reference,
     reminders,
     routing,
     side_threads,
     similar,
     stats,
+    supplier_portal,
+    suppliers,
+    surveys,
     templates,
     tickets,
+    tracker,
 )
 from app.config import get_settings
 from app.db.seed import seed_if_empty
 from app.db.setup import setup_database
 from app.platform.live import Listener, hub
-from app import workers
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 

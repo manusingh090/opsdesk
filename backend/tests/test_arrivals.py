@@ -8,13 +8,13 @@ H = timedelta(hours=1)
 
 
 def _b(**kw) -> Booking:
-    base = dict(tboh="1", hotel_name="Marine Lights Hotel", supplier_name="Meridian Supply Co", check_in=NOW + 10 * H, status="confirmed")
+    base = {"tboh": "1", "hotel_name": "Marine Lights Hotel", "supplier_name": "Meridian Supply Co", "check_in": NOW + 10 * H, "status": "confirmed"}
     base.update(kw)
     return Booking(**base)
 
 
 def _risk(b, **kw):
-    args = dict(watch_hotels=set(), watch_suppliers=set(), disrupted=set(), hotel_problems=0, case_id=None, reconfirmed=False)
+    args = {"watch_hotels": set(), "watch_suppliers": set(), "disrupted": set(), "hotel_problems": 0, "case_id": None, "reconfirmed": False}
     args.update(kw)
     return assess(b, NOW, **args)
 

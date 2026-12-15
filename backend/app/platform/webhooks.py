@@ -188,7 +188,7 @@ def deliver_due(now: datetime | None = None) -> int:
             db.rollback()  # no transaction open during the request
         code, error = _post(url, secret, d_id, event, body)
         with session_for(SYSTEM) as db:
-            d = db.get(WebhookDelivery, d_id)
+            d = db.get_one(WebhookDelivery, d_id)
             d.attempts += 1
             d.last_status_code, d.last_error = code, error or None
             if code is not None and 200 <= code < 300:

@@ -16,7 +16,7 @@ router = APIRouter(prefix="/api", tags=["stats"])
 def stats(p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> dict:
     now = utcnow()
 
-    def count(*conds) -> int:  # noqa: ANN002
+    def count(*conds) -> int:
         return db.scalar(select(func.count(Ticket.id)).where(*conds)) or 0
 
     if not p.is_staff:

@@ -36,8 +36,8 @@ from app.auth import (
 )
 from app.config import get_settings
 from app.db.models import Agency, ArchivedTicket, Ticket, User
-from app.platform import archive
 from app.db.session import RlsContext, session_for, utcnow
+from app.platform import archive
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/exports", tags=["data"])

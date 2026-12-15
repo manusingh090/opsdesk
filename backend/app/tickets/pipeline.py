@@ -96,7 +96,7 @@ def watch_paused(now: datetime | None = None) -> int:
                     cap = sla.pause_cap(t.pending_on, t.priority)
                     who = "a supplier" if t.pending_on == "supplier" else "another TBO team"
                     add_event(db, t, "sla", f"Clock running again: waiting on {who} pauses a {t.priority} ticket for "
-                              f"{cap.total_seconds() / 3600:g}h at most (due {d.due_at:%d %b %H:%M} UTC)",
+                              f"{(cap or timedelta()).total_seconds() / 3600:g}h at most (due {d.due_at:%d %b %H:%M} UTC)",
                               actor_label="SLA monitor", public=False)
                 else:
                     add_event(db, t, "sla", f"No longer paused: {d.basis} decides the deadline (due {d.due_at:%d %b %H:%M} UTC)",

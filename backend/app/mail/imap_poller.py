@@ -12,6 +12,7 @@ the mail client for a person to look at.
 Works with any IMAP mailbox (Gmail and Outlook need an app password).
 """
 
+import contextlib
 import imaplib
 import logging
 import ssl
@@ -55,6 +56,7 @@ class ImapPoller:
         if self.connect is not None:
             return self.connect()
         s = self.settings
+        client: imaplib.IMAP4
         if s.imap_ssl:
             client = imaplib.IMAP4_SSL(s.imap_host, s.imap_port, ssl_context=ssl.create_default_context(), timeout=30)
         else:
@@ -78,10 +80,8 @@ class ImapPoller:
             for uid in uids:
                 self._one(client, uid, own, res)
         finally:
-            try:
+            with contextlib.suppress(Exception):  # connection already gone; nothing to clean up
                 client.logout()
-            except Exception:  # connection already gone; nothing to clean up
-                pass
         return res
 
     def _one(self, client: Any, uid: bytes, own: frozenset[str], res: PollResult) -> None:

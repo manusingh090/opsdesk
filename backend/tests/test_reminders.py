@@ -76,7 +76,7 @@ def _iso(delta: timedelta) -> str:
     return (datetime.now(UTC) + delta).isoformat()
 
 
-def _add(client: TestClient, t: int, delta: timedelta = timedelta(hours=2), note: str = "Call the hotel", who: str = AISHA, **kw):  # noqa: ANN003
+def _add(client: TestClient, t: int, delta: timedelta = timedelta(hours=2), note: str = "Call the hotel", who: str = AISHA, **kw):
     return client.post(f"/api/tickets/{t}/reminders", json={"due_at": _iso(delta), "note": note}, headers=_auth(client, who), **kw)
 
 
@@ -114,7 +114,7 @@ def test_set_list_and_see_it_on_your_queue_only(client):
     assert mine["note"] == "Call the hotel" and mine["ticket_id"] == t
     assert client.get(f"/api/tickets/{t}/reminders", headers=_auth(client, AISHA)).json() == [mine]
 
-    def queue_reminder(who: str):  # noqa: ANN202
+    def queue_reminder(who: str):
         with session_for(SYSTEM) as db:
             title = db.get(Ticket, t).title
         items = client.get("/api/tickets", params={"view": "open", "q": title}, headers=_auth(client, who)).json()["items"]

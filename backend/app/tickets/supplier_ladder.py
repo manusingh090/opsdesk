@@ -165,7 +165,7 @@ def sweep(now: datetime | None = None) -> list[str]:
             .where(SideThread.status == "open", Ticket.status.in_(ACTIVE_STATUSES))
         ).all()
         for th in threads:
-            t = db.get(Ticket, th.ticket_id)
+            t = db.get_one(Ticket, th.ticket_id)
             wait = wait_for(t.priority, t.check_in, now)
             for org in _orgs(db, th):
                 d = due(th, org, wait, now)

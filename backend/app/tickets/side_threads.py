@@ -104,7 +104,7 @@ def threads_for(db: Session, ticket_id: int) -> list[SideThread]:
     )
 
 
-def _send(db: Session, thread: SideThread, *, body: str, author: User | None, author_label: str, at=None) -> SideThreadMessage:  # noqa: ANN001
+def _send(db: Session, thread: SideThread, *, body: str, author: User | None, author_label: str, at=None) -> SideThreadMessage:
     if thread.status != "open":
         raise ThreadError("This side conversation is closed; reopen it to send")
     now = at or utcnow()
@@ -131,7 +131,7 @@ def start_thread(
     recipients: list[Recipient],
     body: str,
     actor: User,
-    at=None,  # noqa: ANN001
+    at=None,
 ) -> SideThread:
     recipients = normalize_recipients(recipients)
     now = at or utcnow()
@@ -163,7 +163,7 @@ def start_thread(
     return thread
 
 
-def send_message(db: Session, ticket: Ticket, thread: SideThread, *, body: str, actor: User, at=None) -> SideThreadMessage:  # noqa: ANN001
+def send_message(db: Session, ticket: Ticket, thread: SideThread, *, body: str, actor: User, at=None) -> SideThreadMessage:
     msg = _send(db, thread, body=body, author=actor, author_label=actor.name, at=at)
     add_event(
         db,
@@ -178,7 +178,7 @@ def send_message(db: Session, ticket: Ticket, thread: SideThread, *, body: str, 
     return msg
 
 
-def log_reply(db: Session, ticket: Ticket, thread: SideThread, *, participant_id: int, body: str, actor: User, at=None) -> SideThreadMessage:  # noqa: ANN001
+def log_reply(db: Session, ticket: Ticket, thread: SideThread, *, participant_id: int, body: str, actor: User, at=None) -> SideThreadMessage:
     sender = next((p for p in thread.participants if p.id == participant_id), None)
     if sender is None:
         raise ThreadError("Replies can only be logged from a current recipient")
@@ -260,7 +260,7 @@ def set_status(db: Session, ticket: Ticket, thread: SideThread, status: str, *, 
 
 
 def note_transfer(
-    db: Session, ticket: Ticket, from_id: int | None, to_id: int | None, *, actor_label: str, at=None  # noqa: ANN001
+    db: Session, ticket: Ticket, from_id: int | None, to_id: int | None, *, actor_label: str, at=None
 ) -> None:
     """Record on the timeline that open side conversations kept their recipients across a transfer."""
     if from_id == to_id:

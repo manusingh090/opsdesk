@@ -202,7 +202,7 @@ def stats(db: Session, days: int, now: datetime | None = None) -> dict[str, Any]
     tickets = db.execute(
         select(Ticket.agency_id, Ticket.tboh, Ticket.created_at).where(Ticket.created_at >= since, Ticket.tboh.is_not(None))
     ).all()
-    out = deflection(agency, [tuple(r) for r in tickets])
+    out = deflection(agency, [(a, tb, at) for a, tb, at in tickets if tb is not None])
     out["traveller_views"] = sum(1 for *_x, src in rows if src == "link")
     out["days"] = days
     return out

@@ -46,7 +46,7 @@ def client() -> TestClient:
     return TestClient(app)  # not entered: no lifespan, so the outbox job doesn't run on its own
 
 
-def settings(**kw) -> Settings:  # noqa: ANN003
+def settings(**kw) -> Settings:
     base = {
         "mail_send_mode": "live", "smtp_host": "smtp.test", "smtp_user": "desk@opsdesk.test",
         "smtp_password": "x", "smtp_from": "", "mail_redirect_to": "",
@@ -62,7 +62,7 @@ class FakeSmtp:
         self.fail, self.connect_fail, self.delay = fail, connect_fail, delay
         self.lock = threading.Lock()
 
-    def __call__(self, _s: Settings):  # noqa: ANN204
+    def __call__(self, _s: Settings):
         @contextmanager
         def cm() -> Iterator:
             if self.connect_fail:
@@ -113,7 +113,7 @@ def _rows(ticket_id: int) -> list[OutboundEmail]:
         return list(db.scalars(select(OutboundEmail).where(OutboundEmail.ticket_id == ticket_id).order_by(OutboundEmail.id)).all())
 
 
-def _queued_row(**over) -> OutboundEmail:  # noqa: ANN003
+def _queued_row(**over) -> OutboundEmail:
     """An email ticket with one queued reply, made through the API path."""
     tid, _ = _email_ticket()
     with session_for(SYSTEM) as db:

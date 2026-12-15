@@ -128,7 +128,7 @@ def find(db: Session, ticket_id: int) -> dict[str, Any]:
     has_vector = db.scalar(text("SELECT embedding IS NOT NULL FROM tickets WHERE id = :id"), {"id": ticket_id})
     if has_vector:
         method = "meaning"
-        scored = [(r.id, float(r.score)) for r in by_meaning if r.score >= MIN_SCORE]
+        scored: list[tuple[Any, float | None]] = [(r.id, float(r.score)) for r in by_meaning if r.score >= MIN_SCORE]
     else:
         method = "rules"
         rows = db.execute(

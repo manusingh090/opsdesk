@@ -9,8 +9,8 @@ D = timedelta(days=1)
 
 
 def _b(**kw) -> Booking:
-    base = dict(tboh="4471777", agency_id=1, hotel_name="Palm", city="Dubai", supplier_name="Desert Rose", hotel_tz="Asia/Dubai",
-                check_in=NOW + 20 * D, lcd=None, status="cancelled", amount=4850.0, currency="AED")
+    base = {"tboh": "4471777", "agency_id": 1, "hotel_name": "Palm", "city": "Dubai", "supplier_name": "Desert Rose", "hotel_tz": "Asia/Dubai",
+                "check_in": NOW + 20 * D, "lcd": None, "status": "cancelled", "amount": 4850.0, "currency": "AED"}
     base.update(kw)
     return Booking(**base)
 
@@ -45,7 +45,7 @@ def test_share_links_are_signed_and_expire():
     token, expires = tracker.make_link("4471777", NOW)
     assert tracker.read_link(token, NOW) == "4471777"
     assert tracker.read_link(token, expires + timedelta(seconds=1)) is None
-    tboh, exp, sig = token.split(".")
+    _tboh, exp, sig = token.split(".")
     assert tracker.read_link(f"4471882.{exp}.{sig}", NOW) is None  # another booking, same signature
     assert tracker.read_link("garbage", NOW) is None
 

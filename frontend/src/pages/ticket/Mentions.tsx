@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { useId, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { useApi } from "../../api/client";
 import type { StaffMember } from "../../api/types";
 
@@ -35,7 +35,7 @@ export function useMentions(enabled: boolean, body: string, setBody: (b: string)
   const [query, setQuery] = useState<Query | null>(null);
   const [active, setActive] = useState(0);
   const [picked, setPicked] = useState<StaffMember[]>([]);
-  const listId = useRef(`mentions-${Math.random().toString(36).slice(2)}`).current;
+  const listId = `mentions-${useId()}`;
   const matches = enabled && query && staff.data ? matchStaff(staff.data, query.text) : [];
 
   const track = (value: string, caret: number) => {

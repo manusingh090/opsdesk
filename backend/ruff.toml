@@ -1,0 +1,24 @@
+# Lint rules for the backend; CI runs `ruff check` (formatting is not enforced).
+target-version = "py312"
+line-length = 160
+
+[lint]
+select = [
+  "E", "F", "W",   # pycodestyle and pyflakes
+  "I",             # import order
+  "B",             # likely bugs
+  "UP",            # modern syntax for Python 3.12
+  "S",             # security (bandit)
+  "SIM", "C4", "PIE", "RUF",
+]
+ignore = [
+  "B008",    # FastAPI's Depends()/Query() in parameter defaults is the framework's idiom
+  "RUF001", "RUF002", "RUF003",  # en dashes, arrows and ₹ in user-facing text are intended
+  "SIM117",  # nested with-blocks read better around sessions and locks
+  "E501",    # long SQL and user-facing sentences stay on one line; line length is not enforced
+]
+
+[lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106", "S311"]  # asserts, throwaway passwords and random test data
+"app/db/history.py" = ["S311"]                  # synthetic demo history, not security
+"app/db/seed.py" = ["S311"]

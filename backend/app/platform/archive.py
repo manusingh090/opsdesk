@@ -43,11 +43,11 @@ def month_file(agency_id: int, month: str) -> Path:
     return archive_dir() / f"agency-{agency_id}" / f"{month}.ndjson.gz"
 
 
-def _iso(v: Any) -> Any:  # noqa: ANN401
+def _iso(v: Any) -> Any:
     return v.isoformat() if isinstance(v, datetime) else v
 
 
-def _row(obj: Any, skip: tuple[str, ...] = ()) -> dict[str, Any]:  # noqa: ANN401
+def _row(obj: Any, skip: tuple[str, ...] = ()) -> dict[str, Any]:
     return {c.key: _iso(getattr(obj, c.key)) for c in obj.__table__.columns if c.key not in skip}
 
 
@@ -71,9 +71,14 @@ def record(db: Session, t: Ticket) -> dict[str, Any]:
 
 
 def candidates(db: Session, now: datetime, limit: int = BATCH) -> list[Ticket]:
-    return db.scalars(
+    return list(db.scalars(
         select(Ticket).where(Ticket.status == "closed", Ticket.resolved_at < cutoff(now)).order_by(Ticket.resolved_at).limit(limit)
-    ).all()
+    ))
+
+
+def month_of(t: Ticket, now: datetime) -> str:
+    """The archive file a closed ticket goes to: the month it was resolved (candidates always have one)."""
+    return (t.resolved_at or now).strftime("%Y-%m")
 
 
 def run_batch(db: Session, now: datetime | None = None) -> int:
@@ -84,7 +89,7 @@ def run_batch(db: Session, now: datetime | None = None) -> int:
         return 0
     by_file: dict[tuple[int, str], list[dict[str, Any]]] = defaultdict(list)
     for t in tickets:
-        by_file[(t.agency_id, t.resolved_at.strftime("%Y-%m"))].append(record(db, t))
+        by_file[(t.agency_id, month_of(t, now))].append(record(db, t))
     for (agency_id, month), records in by_file.items():
         path = month_file(agency_id, month)
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -94,7 +99,7 @@ def run_batch(db: Session, now: datetime | None = None) -> int:
     for t in tickets:
         db.add(ArchivedTicket(
             id=t.id, agency_id=t.agency_id, title=t.title[:200], tboh=t.tboh, intent=t.intent,
-            created_at=t.created_at, resolved_at=t.resolved_at, month=t.resolved_at.strftime("%Y-%m"), archived_at=now,
+            created_at=t.created_at, resolved_at=t.resolved_at, month=month_of(t, now), archived_at=now,
         ))
     db.flush()
     for t in tickets:

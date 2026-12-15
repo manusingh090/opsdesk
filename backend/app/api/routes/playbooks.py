@@ -57,7 +57,7 @@ class StepDoneIn(BaseModel):
     run: bool = False  # also run the step's action (template, reminder, status)
 
 
-def _r(v: Any, nd: int = 3) -> float | None:  # noqa: ANN401
+def _r(v: Any, nd: int = 3) -> float | None:
     return None if v is None else round(float(v), nd)
 
 
