@@ -39,21 +39,22 @@ Then open http://localhost:8080. Every account uses the password in `OPSDESK_DEM
 
 ## Slides around the demo
 
-The deck is [OpsDesk_Solution_v13.pptx](OpsDesk_Solution_v13.pptx) (10 slides, in this folder). Slide time is not counted in the 17 minutes. For the 5-minute run, show slide 5 only, or go straight to the app.
+The deck is [OpsDesk_Solution_v14.pptx](OpsDesk_Solution_v14.pptx) (7 slides and a 4-slide appendix, in this folder). Slide time is not counted in the 17 minutes. For the 5-minute run, show slide 6 at the end, or go straight to the app.
 
 | Slide | When | What to do |
 |---|---|---|
 | 1–4: problem, solution, architecture, the five journeys | Before the app | Keep it to about 2 minutes; slide 4 lists what the panel is about to see. |
 | **5: What the agent, the lead and the agency see** | Last slide before switching to the app | 30 seconds. "This is the real product, not a mock-up." Point at the three screens: Journey A's follow-up as the agent sees it, with the **case history** read from every linked ticket (the broken "48 hours" promise, the refund 2 days late, the first ticket's 2/5 and what this reply must do), the lead's arrival radar, and the agency's own view of the same refund. Then: "Let's do it live." |
-| 6–9: the twenty features beyond the brief | After segment 13, or skip | The run has already shown them. Use them as a recap, or for questions. |
-| 10: the ask | Close | Follows the pilot gate in segment 13. |
+| **6: One agency's bad week** | After segment 13 | 30 seconds. The thread of the demo in three steps: why Skyline is angry (case history), their "any update?" answered, and what it costs and who to call (agency health, cost of misses). |
+| 7: the ask | Close | Follows slide 6. |
+| A1–A4: the twenty features beyond the brief | Questions only | The appendix: the run has already shown them. |
 
 **If the app or network fails:** stay on slide 5. It covers segments 1 to 3 from real screens:
 - the radar for the opener;
 - case #1002 for Journey A: its case history covers the linked tickets, the broken promise and the rating;
 - the tracker for "Why Skyline came back".
 
-Then go on to slides 6–9. The screens on the slide come from a seed taken on 14 Dec, so a live radar will show slightly different counts.
+Then go on to slides 6 and 7, and the appendix for questions. The screens on the slide come from a seed taken on 14 Dec, so a live radar will show slightly different counts.
 
 ## Run order
 
@@ -77,7 +78,7 @@ P1 to P6 are the six gaps in the brief: no context, rigid routing, fragile threa
 
 ## The 5-minute run
 
-The brief asks for a 3–5 minute script: linkage → routing → side conversation → escalate → insights. This is that script, about 4:45. It uses the same seeded data as the full run, so reseed first (see *Before you start*).
+The brief asks for a 3–5 minute script: linkage → routing → side conversation → escalate → insights. This is that script, about 4:55, told as one agency's bad week: Skyline opens it with a third contact about the same refund and closes it as the account the lead calls this week. It uses the same seeded data as the full run, so reseed first (see *Before you start*).
 
 **Set up:** sign each account in, in its own browser tab, before you start. Each tab keeps its own sign-in, so switching people is one click:
 - Skyline Travels (`ops@skyline.demo`);
@@ -88,13 +89,15 @@ The brief asks for a 3–5 minute script: linkage → routing → side conversat
 
 | Time | Journey | What to show |
 |---|---|---|
-| 0:00 | — | **Say:** "Today's tool treats every contact as a new ticket. OpsDesk treats it as a case: linked by agency and booking, routed by reality, escalated on purpose." |
-| 0:15 | **A: linkage** (P1) | **Skyline tab** → **New ticket**, TBOH **4471882**. The booking fills in, and the intent says *Auto-detect: Refund delay*. Create it: it is **P1** because check-in is tomorrow, and the **linked case shows 3**. **Aisha tab** → open it from **My queue**. The **Linked case** lists both earlier tickets. **Case history** says *3 contacts over 4 days*, the broken "within 48 hours" promise, the refund 2 days late, the 2/5 rating, and what this reply must do. |
-| 1:30 | **B: routing** (P2) | **Lead tab** → **Triage** → *Guest refused check-in* (Globetrek, P1). **See every agent's score**: Priya leads on India region + P1 skill; Omar is *unavailable* and Wei *off shift*, so they are not eligible. **Auto-route** → Priya, with the reason on the ticket. |
-| 2:20 | **C: side conversation** (P3) | **Aisha tab** → *Booking still on request* (4472610) → **Supplier and hotel** tab. The recipients (BlueWave Beds, Corniche Pearl Hotel) belong to the thread. **Transfer → Priya**, then send a follow-up: it is **delivered to the same recipients**, and the timeline says the thread kept them. |
-| 3:05 | **D: escalate** (P4) | **Rohan tab** → **SLA at risk** → *Hotel cannot find booking* (5520417). The **travel clock** shows about 1h left, basis *check-in − 2h*. "A generic P2 SLA would give us 8 hours." **Escalate to EM** with a reason. **Daniel tab** → **Escalation queue**: this ticket, plus Northwind's ticket that the SLA monitor escalated by itself. |
-| 3:55 | **E: insights and data** (P5, P6) | **Lead tab** → **Insights**: top themes this week, each with sample tickets, and **Inventory / rate mismatch ▲ Rising**. **Data export → Prepare export**: about **50,000 rows**, streamed in seconds, not 3,000. |
-| 4:35 | — | **Say:** "One case instead of three tickets, routing you can read, threads that survive a transfer, a clock that knows when the guest lands, and data you can actually take out." |
+| 0:00 | — | **Say:** "Skyline Travels has written to us about one refund three times this week. Today's tool sees three tickets. OpsDesk sees one angry agency." |
+| 0:15 | **A: linkage** (P1) | **Skyline tab** → **New ticket**, TBOH **4471882**. The booking fills in, and the intent says *Auto-detect: Refund delay*. Create it: it is **P1** because check-in is tomorrow, and the **linked case shows 3**. **Aisha tab** → open it from **My queue**. **Case history**: *3 contacts over 4 days*, our broken "within 48 hours" promise, the refund 2 days late, the 2/5 rating, and what this reply must do. |
+| 1:15 | **A: "any update?"** | **Skyline tab** → ticket **#1002** → write *Any update on our refund please?*. OpsDesk answers at once: Aisha owns it, the refund is at *supplier approved*, 2 days late. "Answered in a second, and Aisha still owes a real reply: it never counts as ours." |
+| 1:40 | **B: routing** (P2) | **Lead tab** → **Triage** → *Guest refused check-in* (Globetrek, P1). **See every agent's score**: Priya leads on India region + P1 skill; Omar is *unavailable* and Wei *off shift*. **Auto-route** → Priya, with the reason on the ticket. |
+| 2:20 | **C: side conversation** (P3) | **Aisha tab** → *Booking still on request* (4472610) → **Supplier and hotel** tab. The recipients belong to the thread. **Transfer → Priya**, then send a follow-up: it is **delivered to the same recipients**. |
+| 3:00 | **D: escalate** (P4) | **Rohan tab** → **SLA at risk** → *Hotel cannot find booking* (5520417). The **travel clock** shows about 1h left, basis *check-in − 2h*: "a generic P2 SLA would give us 8 hours." **Escalate to EM** with a reason. **Daniel tab** → **Escalation queue**: this ticket, plus Northwind's that the SLA monitor escalated by itself. |
+| 3:45 | **E: insights and data** (P5, P6) | **Lead tab** → **Insights**: top themes with sample tickets, **Inventory / rate mismatch ▲ Rising**. **Data export → Prepare export**: about **50,000 rows** in seconds. |
+| 4:15 | **Back to Skyline** | **Accounts** → **Agency health**: Skyline first, **At risk · 44, ▼ −17**, with the reasons. **Pilot gate** → **Cost of misses**: about **₹18.6 lakh** in 30 days, Skyline the largest share. |
+| 4:40 | — | **Say:** "Three tickets became one case; the agent knew why they were angry before replying; their chaser was answered in a second; and the lead knows to call Skyline this week, and what it costs not to." |
 
 If you have a sixth minute, add the **pilot gate** from segment 13: *Go, 3 of 3*, and the running cost against Zendesk.
 
