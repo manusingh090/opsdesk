@@ -243,6 +243,9 @@ function AppShell({ home }: { home: string }) {
   const location = useLocation();
   const stats = useApi<Record<string, number>>("/stats", usePollMs());
   const { connected } = useLive();
+  // Phones: the sidebar is a slide-over menu, closed again on every page change.
+  const [navOpen, setNavOpen] = useState(false);
+  useEffect(() => setNavOpen(false), [location.pathname]);
   useLiveReload(stats.reload, (ev) => ev.type === "ticket" || ev.type === "inbox");
   const staff = !!user && user.role !== "requester";
   const autos = useApi<Automations>(staff ? "/automations" : null, 120_000);
@@ -271,8 +274,9 @@ function AppShell({ home }: { home: string }) {
   };
 
   return (
-    <div className="shell">
-      <aside className="sidebar">
+    <div className={`shell${navOpen ? " nav-open" : ""}`}>
+      {navOpen && <div className="nav-backdrop" onClick={() => setNavOpen(false)} aria-hidden />}
+      <aside className="sidebar" id="app-nav">
         <div className="brand">
           <BrandMark />
           <div>
@@ -321,6 +325,16 @@ function AppShell({ home }: { home: string }) {
       </aside>
       <div className="main-col">
         <header className="topbar">
+          <button
+            type="button"
+            className="btn btn-ghost btn-small menu-btn"
+            aria-label="Menu"
+            aria-controls="app-nav"
+            aria-expanded={navOpen}
+            onClick={() => setNavOpen((o) => !o)}
+          >
+            <Icon name="list" size={18} />
+          </button>
           <h1 className="topbar-title">{pageTitle(location.pathname, user.role, user.agency_name)}</h1>
           <div className="topbar-actions">
             <span
@@ -335,7 +349,7 @@ function AppShell({ home }: { home: string }) {
               <kbd>?</kbd>
             </button>
             <Link to="/new" className="btn btn-primary btn-small">
-              <Icon name="plus" size={14} /> New ticket
+              <Icon name="plus" size={14} /> <span className="hide-narrow">New ticket</span>
             </Link>
           </div>
         </header>
