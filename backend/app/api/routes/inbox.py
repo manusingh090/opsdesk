@@ -84,9 +84,9 @@ def inbound_webhook(body: EmailBody, x_inbound_secret: str | None = Header(None,
 
 @router.post("/inbox/simulate")
 def simulate(body: EmailBody, _: Principal = Depends(require_staff)) -> dict[str, Any]:
+    """Demo: send an email into the support mailbox without a mail provider."""
     if not get_settings().demo_mode:  # a test tool: real mail arrives by IMAP or the provider webhook
         raise HTTPException(status.HTTP_404_NOT_FOUND, "The test email sender is only available in demo mode")
-    """Demo: send an email into the support mailbox without a mail provider."""
     return intake.receive(body.to_email())
 
 

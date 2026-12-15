@@ -8,7 +8,9 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${OPSDESK_DB_ADMIN_PASSWORD:?copy .env.example to .env and set it}
     ports:
-      - "55432:5432"
+      # This machine only (tests and psql), never the network. Both loopbacks: "localhost" may resolve to ::1 first.
+      - "127.0.0.1:55432:5432"
+      - "[::1]:55432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -24,7 +26,9 @@ services:
       OPSDESK_DB_HOST: db
       OPSDESK_DB_PORT: "5432"
     ports:
-      - "8000:8000"
+      # This machine only; everyone else goes through nginx on 8080.
+      - "127.0.0.1:8000:8000"
+      - "[::1]:8000:8000"
     volumes:
       - archive:/srv/archive  # closed cases past retention (object storage in production)
     depends_on:

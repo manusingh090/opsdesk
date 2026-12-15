@@ -226,8 +226,11 @@ Colours in the sketch: blue runs in the browser, green is the API container (Pyt
 - No secrets in code: all come from `.env` (git-ignored). `.env.example` has placeholders only.
 - Input validated by Pydantic (lengths, TBOH format, known intents, enum values).
 - Passwords hashed with PBKDF2-SHA256 (210k iterations); constant-time comparison; same work for unknown emails.
+- Password guessing is slowed: 10 wrong passwords for one email from one address, or 50 from one address across emails, within 15 minutes give a 429 with `Retry-After`. Only failures count, so normal sign-ins are never limited and a stranger's guesses don't lock the real user out.
 - Role checks on every write endpoint, plus database-level isolation.
-- API container runs as a non-root user.
+- API container runs as a non-root user. Postgres and the API's own port listen on this machine only (`127.0.0.1`); everyone else reaches the app through nginx on 8080.
+- nginx sends a strict Content-Security-Policy (this origin only, no framing), `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`, so the public link tokens (tracker, survey, supplier reply, hotel reconfirmation) never leak in a Referer header.
+- Every public link is HMAC-signed with an expiry and checked in constant time. Webhook addresses must be public https, checked when registered and again before each send (a name re-pointed at an internal address is refused).
 - Demo helpers are off unless switched on: the demo-account list on the login page and the Inbox test-email sender need `OPSDESK_DEMO_MODE=true`. `.env.example` turns it on for a local demo; leave it unset or `false` on anything other people can reach.
 - CSV exports neutralise spreadsheet formulas: a cell starting with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading apostrophe, so a ticket titled `=HYPERLINK(…)` can't run as a formula on the lead's computer. NDJSON exports keep values exactly as stored.
 - Still open (see `docs/SYSTEM_GUIDE.md`, section 18): the API container also holds the database owner password, used for schema setup and seeding.
@@ -242,7 +245,7 @@ Unit tests cover the travel clock, routing score, intent classifier, recipient v
 
 ### CI
 
-`.github/workflows/ci.yml` runs on every pull request and every push to `master`: the backend suite against a Postgres service, the frontend type-check and build, and then the demo journeys end to end against the real Docker Compose stack (`tests/test_journeys.py` through nginx). Each run uses throwaway secrets it generates itself, so the repository needs no secrets.
+`.github/workflows/ci.yml` runs on every pull request and every push to `master`: ruff and mypy plus the backend suite against a Postgres service, oxlint plus the frontend type-check and build, and then the demo journeys end to end against the real Docker Compose stack (`tests/test_journeys.py` through nginx). Each run uses throwaway secrets it generates itself, so the repository needs no secrets.
 
 ## Local development (without the API container)
 

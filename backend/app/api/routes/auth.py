@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
@@ -7,6 +7,7 @@ from app.auth import _DUMMY_HASH, Principal, get_db, get_principal, issue_token,
 from app.config import get_settings
 from app.db.models import User
 from app.db.session import SYSTEM, session_for
+from app.platform import login_guard
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -19,15 +20,23 @@ def _user_out(u: User) -> UserOut:
 
 
 @router.post("/login", response_model=TokenOut)
-def login(body: LoginIn) -> TokenOut:
+def login(body: LoginIn, request: Request) -> TokenOut:
+    email = body.email.strip().lower()
+    address = login_guard.client_address(request)
+    if wait := login_guard.retry_after(address, email):
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            f"Too many wrong passwords. Try again in {max(1, round(wait / 60))} min.",
+            headers={"Retry-After": str(wait)},
+        )
     # Who is logging in is unknown until the password checks out, so look up in system context.
     with session_for(SYSTEM) as db:
-        user = db.scalar(
-            select(User).options(selectinload(User.agency)).where(func.lower(User.email) == body.email.strip().lower())
-        )
+        user = db.scalar(select(User).options(selectinload(User.agency)).where(func.lower(User.email) == email))
         ok = verify_password(body.password, user.password_hash if user else _DUMMY_HASH)
         if user is None or not ok:
+            login_guard.failed(address, email)
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong email or password")
+        login_guard.succeeded(address, email)
         return TokenOut(access_token=issue_token(user), user=_user_out(user))
 
 

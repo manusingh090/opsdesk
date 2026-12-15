@@ -185,8 +185,14 @@ def deliver_due(now: datetime | None = None) -> int:
                 continue
             url, secret, event = target_url(s), s.secret, d.event
             body = json.dumps({"id": d.id, **d.payload}, separators=(",", ":")).encode()
+            internal = s.url == TEST_RECEIVER
             db.rollback()  # no transaction open during the request
-        code, error = _post(url, secret, d_id, event, body)
+        try:  # again at send time: the name may point somewhere internal by now (DNS rebinding)
+            if not internal:
+                check_url(url, demo=get_settings().demo_mode)
+            code, error = _post(url, secret, d_id, event, body)
+        except WebhookUrlError as exc:
+            code, error = None, str(exc)
         with session_for(SYSTEM) as db:
             d = db.get_one(WebhookDelivery, d_id)
             d.attempts += 1
