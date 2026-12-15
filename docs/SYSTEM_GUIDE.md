@@ -1439,7 +1439,10 @@ Calls stop for the day once `OPSDESK_LLM_DAILY_BUDGET_USD` is spent, or once
 cost, so only the call limit stops them before the provider's own cap). For
 "thinking" models the client caps reasoning (`OPSDESK_LLM_REASONING_EFFORT`,
 default low); without the cap a thinking model can spend the whole token limit
-reasoning and return nothing, which is logged as "answer cut off". Answers
+reasoning and return nothing, which is logged as "answer cut off". Because
+even low effort can use 800+ tokens, every chat call also gets 1,500 extra
+output tokens for thinking (`THINKING_ALLOWANCE`) on top of the caller's
+answer limit whenever an effort is set; only tokens used are billed. Answers
 must match a strict JSON schema and are checked again in code. The email is
 sent as untrusted data inside a fenced block, with email addresses, phone
 numbers and passport numbers replaced by `[email]`, `[phone]` and `[passport]` (`ai/redact.py`), and OpenRouter only routes it to

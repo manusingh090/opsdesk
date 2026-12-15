@@ -88,13 +88,25 @@ def test_reasoning_cap_is_sent_only_when_set():
     assert seen[0]["provider"]["data_collection"] == "deny"
 
 
+def test_thinking_gets_room_on_top_of_the_answer_limit():
+    ok = {"choices": [{"message": {"content": "{}"}, "finish_reason": "stop"}]}
+    seen: list = []
+    _chat(_router("low", ok, seen))
+    _chat(_router("", ok, seen))
+    assert seen[0]["max_tokens"] == 500 + llm.THINKING_ALLOWANCE
+    assert seen[1]["max_tokens"] == 500  # a model that does not think gets the caller's limit as is
+
+
 def test_answer_cut_off_by_thinking_is_reported_as_such():
     cut = {
         "choices": [{"message": {"content": None}, "finish_reason": "length"}],
-        "usage": {"completion_tokens": 500, "completion_tokens_details": {"reasoning_tokens": 498}},
+        "usage": {"completion_tokens": 2000, "completion_tokens_details": {"reasoning_tokens": 1998}},
     }
-    with pytest.raises(llm.LlmError, match=r"cut off at the 500-token limit \(thinking used 498\)"):
+    limit = 500 + llm.THINKING_ALLOWANCE
+    with pytest.raises(llm.LlmError, match=rf"cut off at the {limit}-token limit \(thinking used 1998\)"):
         _chat(_router("low", cut, []))
+    with pytest.raises(llm.LlmError, match=r"cut off at the 500-token limit \(thinking used 0\)"):
+        _chat(_router("", {"choices": [{"message": {"content": None}, "finish_reason": "length"}]}, []))
 
 
 def _limits(monkeypatch, *, spent: float, calls: int, budget: float, limit: int) -> tuple[str, str] | None:
