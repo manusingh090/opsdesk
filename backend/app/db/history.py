@@ -76,8 +76,27 @@ _COLUMNS = (
 # can't find booking" and unconfirmed-booking tickets far more often than their share elsewhere.
 WEAK_SUPPLIER = "Meridian Supply Co"
 WEAK_HOTEL = "Marine Lights Hotel"
+WEAK_HOTEL_EXTRA_MISS = 0.10
 SUPPLIER_PROBLEMS = ("supplier_no_show", "booking_confirmation")
 NO_TBOH_SHARE = 0.10  # agencies sometimes write in without a booking reference
+
+
+# Each agency has its own character (by region: one agency per region in the demo), so the
+# accounts do not all look alike in Insights, agency health and the cost of misses.
+#   volume: share of tickets; mix: intent weights multiplied; repeat: chance a ticket comes back
+#   about a booking already raised; miss / recent_miss: chance of missing the SLA before and
+#   within the last 30 days.
+PROFILES: dict[str, dict] = {
+    # Skyline, Dubai: refund-heavy, chased often, and slipping lately.
+    "ME": {"volume": 1.0, "mix": {"refund_delay": 1.9, "cancellation_request": 1.3}, "repeat": 0.24, "miss": 0.13, "recent_miss": 0.24},
+    # Globetrek, Mumbai (Platinum): the biggest account, and well served.
+    "IN": {"volume": 1.5, "mix": {"booking_confirmation": 1.3, "supplier_no_show": 1.3}, "repeat": 0.06, "miss": 0.03, "recent_miss": 0.02},
+    # Northwind, London: amendments and invoices, middling service.
+    "EU": {"volume": 0.8, "mix": {"amendment_request": 1.9, "payment_issue": 1.4}, "repeat": 0.15, "miss": 0.14, "recent_miss": 0.15},
+    # Lotus, Singapore: special requests and groups, a smaller account served well.
+    "APAC": {"volume": 0.7, "mix": {"special_request": 2.2, "inventory_sync": 0.8}, "repeat": 0.10, "miss": 0.08, "recent_miss": 0.07},
+}
+DEFAULT_PROFILE = {"volume": 1.0, "mix": {}, "repeat": 0.15, "miss": 0.14, "recent_miss": 0.14}
 
 # Link every repeat contact to the previous ticket on the same booking, as the
 # pipeline does live (exact TBOH within an agency -> auto link).
@@ -234,18 +253,21 @@ def generate_history(
     intents = list(BASE_WEIGHTS)
     weights = {w: [BASE_WEIGHTS[i] * trend_multiplier(i, w) for i in intents] for w in range(SPAN_DAYS // 7 + 2)}
     tboh_pool: dict[int, list[str]] = {aid: [] for aid, _ in agencies}
+    volumes = [PROFILES.get(region, DEFAULT_PROFILE)["volume"] for _aid, region in agencies]
 
     with raw_conn.cursor() as cur, cur.copy(f"COPY tickets ({', '.join(_COLUMNS)}) FROM STDIN") as cp:
         for row_no in range(n):
             age = timedelta(hours=rng.uniform(6, SPAN_DAYS * 24))
             created = now - age
-            intent = rng.choices(intents, weights=weights[age.days // 7])[0]
-            agency_id, region = rng.choice(agencies)
+            agency_id, region = rng.choices(agencies, weights=volumes)[0]
+            prof = PROFILES.get(region, DEFAULT_PROFILE)
+            w = weights[age.days // 7]
+            intent = rng.choices(intents, weights=[w[k] * prof["mix"].get(i, 1.0) for k, i in enumerate(intents)])[0]
 
             pool = tboh_pool[agency_id]
             if rng.random() < NO_TBOH_SHARE:
                 tboh = None
-            elif pool and rng.random() < 0.15:  # repeat contact on the same booking
+            elif pool and rng.random() < prof["repeat"]:  # repeat contact on the same booking
                 tboh = rng.choice(pool)
             else:
                 tboh = f"9{rng.randrange(10**6):06d}"
@@ -256,7 +278,11 @@ def generate_history(
             priority = rng.choices(PRIORITIES, weights=PRIORITY_WEIGHTS)[0]
             target = PRIORITY_TARGET[priority] * (tier_factor or {}).get(agency_id, 1.0)
             due = created + target
-            share = rng.uniform(0.1, 0.95) if rng.random() < 0.86 else rng.uniform(1.05, 3.0)
+            hotel = hotel_for(region, intent)
+            miss = prof["recent_miss"] if age < timedelta(days=30) else prof["miss"]
+            if hotel == WEAK_HOTEL:
+                miss += WEAK_HOTEL_EXTRA_MISS  # a problem hotel makes deadlines slip whoever the agency is
+            share = rng.uniform(0.1, 0.95) if rng.random() >= miss else rng.uniform(1.05, 3.0)
             resolved = min(created + target * share, now - timedelta(minutes=5))
 
             # Time to owner: most tickets auto-route in seconds; some wait in triage for a person.
@@ -291,7 +317,7 @@ def generate_history(
                     resolved,
                     resolved,
                     first_owner,
-                    hotel_for(region, intent),
+                    hotel,
                     supplier_for(intent),
                 )
             )

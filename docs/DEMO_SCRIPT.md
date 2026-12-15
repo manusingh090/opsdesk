@@ -151,14 +151,14 @@ If you have a sixth minute, add the **pilot gate** from segment 13: *Go, 3 of 3*
    - 4471905: credited.
 
    **Share status with the traveller** opens a no-login page for the guest with no amounts or supplier.
-5. **"Any update?" answered at once.** Still as Skyline, open the follow-up ticket (#1002). The card **When to expect an answer** says *Cases like this are usually resolved within about 10 hours*, worked out from hundreds of resolved refund-delay cases. The agency's list shows the same on every open ticket.
+5. **"Any update?" answered at once.** Still as Skyline, open the follow-up ticket (#1002). The card **When to expect an answer** says *Cases like this are usually resolved within about 11 hours*, worked out from hundreds of resolved refund-delay cases. The agency's list shows the same on every open ticket.
    - Write *Any update on our refund please?* and send. An answer from **TBO Ops Desk (automatic update)** appears at once:
      - Aisha owns it;
      - the refund of ₹1,16,400 is at *supplier approved*, 2 days late;
      - Aisha has been told, so there's no need to write again.
    - As **Aisha**, the answer is marked **Automatic · not a reply from us**. The case history now counts the agency chasing, and Aisha got one alert. "Most 'any update?' messages are answered in a second, and the agent still owes a real reply."
    - A real request ("change the dates") or a complaint is never answered automatically, and a ticket gets at most one automatic answer every 4 hours.
-6. **Agency health.** As the lead, open **Accounts**. **Agency health** puts Skyline first: **At risk · 57, ▼ −11** against the 30 days before. The reasons:
+6. **Agency health.** As the lead, open **Accounts**. **Agency health** puts Skyline first: **At risk · 44, ▼ −17** against the 30 days before. The reasons:
    - repeat contacts and missed SLAs;
    - low ratings;
    - the broken promise and the late refund.
@@ -282,7 +282,7 @@ If you have a sixth minute, add the **pilot gate** from segment 13: *Go, 3 of 3*
    - The Hindi ticket from segment 5 is under **Act first** (*No reply sent to the agency yet*).
    - Choose **Priya**, tick **Reassign** and **Mark Rohan unavailable**, and **Hand over**: notes go on every ticket and Priya gets one alert.
    - "Nothing is dropped at shift change."
-3. **Pilot gate** (0:30). **Pilot gate** shows *Go, 3 of 3 gates passing* (repeat contacts linked, time to owner, SLA breach rate against the baseline). **Running cost vs Zendesk**: 9 seats × ₹18,920 ($215) is about ₹1,70,280 a month, against OpsDesk's ~₹13,200 hosting plus measured AI tokens. Below it, **Cost of misses**: about ₹18.8 lakh in the last 30 days, mostly goodwill for missed SLAs and agent time on repeat contacts. "Every miss has a price; this is what OpsDesk is there to cut."
+3. **Pilot gate** (0:30). **Pilot gate** shows *Go, 3 of 3 gates passing* (repeat contacts linked, time to owner, SLA breach rate against the baseline). **Running cost vs Zendesk**: 9 seats × ₹18,920 ($215) is about ₹1,70,280 a month, against OpsDesk's ~₹13,200 hosting plus measured AI tokens. Below it, **Cost of misses**: about ₹18.6 lakh in the last 30 days, mostly goodwill for missed SLAs and agent time on repeat contacts. "Every miss has a price; this is what OpsDesk is there to cut."
    - **Say:** "Pilot one desk for four weeks; scale only if it beats Zendesk."
 
 ---
@@ -293,8 +293,8 @@ If you have a sixth minute, add the **pilot gate** from segment 13: *Go, 3 of 3*
 - **Email intake:** **Inbox → Deliver email** (Skyline refund preset). A ticket appears *via email*, with the TBOH found and the signature stripped. **Same email delivered twice** is recorded once.
 - **Kill switches:** **Automations** pauses any automation with a reason, for example auto-routing, proactive cases, machine translation or the AI handover summary. Everyone sees a notice, and the change log keeps who and why.
 - **Agency isolation:** as Skyline, search Globetrek's TBOH 5520417: it doesn't exist for them. This is enforced by Postgres row-level security, not just the UI.
-- **Learned replies:** as the lead, **Templates → Learned from your best replies**: five replies agents keep typing by hand that agencies rate 4.6 against their theme's 4.3, each used hundreds of times. **Add as template** and agents see it suggested on that theme; {tboh} and {hotel} fill in, [date] is left for them. The history's replies are synthetic.
-- **Staffing forecast:** as the lead, **Team → Staffing forecast**: tickets expected per region per hour for the next 24 hours against who is on shift. Asia Pacific shows red while Wei is off shift: *Asia Pacific is short 1 agent from 06:00 to 15:00 Singapore time*. "Routing for tomorrow, not just today."
+- **Learned replies:** as the lead, **Templates → Learned from your best replies**: three replies agents keep typing by hand that agencies rate about 4.6 against their theme's 4.3, each used hundreds of times. **Add as template** and agents see it suggested on that theme; {tboh} and {hotel} fill in, [date] is left for them. The history's replies are synthetic.
+- **Staffing forecast:** as the lead, **Team → Staffing forecast**: tickets expected per region per hour for the next 24 hours against who is on shift. Asia Pacific shows red while Wei is off shift, and India runs short around its busiest hours (Globetrek is the biggest account), for example *India is short 1 agent from 17:30 to 19:30 India time*. "Routing for tomorrow, not just today."
 - **Group bookings:** as Wei or the lead, open #1011 *Wedding group GRP-7720: 2 of 8 rooms still on request*. The **Group booking** card shows all eight rooms: six confirmed, two waiting for the hotel. **Ask the hotel to reconfirm 2 unconfirmed rooms** sends one no-login link per room. A ticket Lotus raises about any other room of the group joins this case.
 - **No double tickets:** the test suite fires the same ticket four times at once with one `Idempotency-Key` and gets one ticket.
 

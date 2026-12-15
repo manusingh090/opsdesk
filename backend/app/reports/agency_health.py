@@ -21,10 +21,10 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import and_, exists, func, or_, select
-from sqlalchemy.orm import Session, aliased
+from sqlalchemy import func, select, text
+from sqlalchemy.orm import Session
 
-from app.db.models import ACTIVE_STATUSES, Agency, Booking, Promise, Survey, Ticket, TicketLink
+from app.db.models import ACTIVE_STATUSES, Agency, Booking, Promise, Survey, Ticket
 from app.db.session import SYSTEM, session_for, utcnow
 from app.tickets.money import fmt, to_inr
 
@@ -98,25 +98,42 @@ def score(f: Facts, previous: Facts | None = None) -> dict[str, Any]:
     }
 
 
+REPEATS_SQL = text("""
+WITH lk AS (
+    SELECT a_id AS t_id, b_id AS o_id FROM ticket_links
+    WHERE status IN ('auto', 'confirmed') AND kind IN ('tboh', 'group', 'manual')
+    UNION ALL
+    SELECT b_id, a_id FROM ticket_links
+    WHERE status IN ('auto', 'confirmed') AND kind IN ('tboh', 'group', 'manual')
+)
+SELECT t.agency_id, count(DISTINCT t.id)
+FROM tickets t
+JOIN lk ON lk.t_id = t.id
+JOIN tickets e ON e.id = lk.o_id
+WHERE t.created_at >= :start AND t.created_at < :end AND e.created_at < t.created_at
+GROUP BY t.agency_id
+""")
+
+
+def repeat_counts(db: Session, start: datetime, end: datetime) -> dict[int, int]:
+    """New tickets in [start, end) linked to an earlier ticket on the same booking or group, per agency.
+
+    Plain joins on purpose: written as EXISTS (in a WHERE or a FILTER), Postgres can pick a plan
+    that runs for minutes once the link table grows."""
+    return {aid: n for aid, n in db.execute(REPEATS_SQL, {"start": start, "end": end}).all()}
+
+
 def _facts(db: Session, start: datetime, end: datetime, now: datetime, current: bool) -> dict[int, Facts]:
     out: dict[int, Facts] = {}
 
     def f(aid: int) -> Facts:
         return out.setdefault(aid, Facts())
 
-    earlier = aliased(Ticket)
-    linked_earlier = exists().where(
-        TicketLink.status.in_(("auto", "confirmed")),
-        TicketLink.kind.in_(("tboh", "manual")),
-        or_(and_(TicketLink.a_id == Ticket.id, TicketLink.b_id == earlier.id),
-            and_(TicketLink.b_id == Ticket.id, TicketLink.a_id == earlier.id)),
-        earlier.created_at < Ticket.created_at,
-    )
-    for aid, n, rep in db.execute(
-        select(Ticket.agency_id, func.count(), func.count().filter(linked_earlier))
-        .where(Ticket.created_at >= start, Ticket.created_at < end).group_by(Ticket.agency_id)
+    repeats = repeat_counts(db, start, end)
+    for aid, n in db.execute(
+        select(Ticket.agency_id, func.count()).where(Ticket.created_at >= start, Ticket.created_at < end).group_by(Ticket.agency_id)
     ):
-        f(aid).tickets, f(aid).repeats = n, rep
+        f(aid).tickets, f(aid).repeats = n, repeats.get(aid, 0)
     for aid, done, missed in db.execute(
         select(Ticket.agency_id, func.count(), func.count().filter(Ticket.resolved_at > Ticket.sla_due_at))
         .where(Ticket.resolved_at >= start, Ticket.resolved_at < end, Ticket.sla_due_at.is_not(None))

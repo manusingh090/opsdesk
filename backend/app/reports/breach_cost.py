@@ -18,11 +18,12 @@ the page lists them.
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import and_, exists, func, or_, select
-from sqlalchemy.orm import Session, aliased
+from sqlalchemy import and_, func, or_, select
+from sqlalchemy.orm import Session
 
-from app.db.models import ACTIVE_STATUSES, Agency, Comment, Promise, Rebooking, Ticket, TicketLink
+from app.db.models import ACTIVE_STATUSES, Agency, Comment, Promise, Rebooking, Ticket
 from app.db.session import utcnow
+from app.reports.agency_health import repeat_counts
 from app.tickets.money import fmt, to_inr
 
 WINDOW = timedelta(days=30)
@@ -50,18 +51,7 @@ def _window(db: Session, start: datetime, end: datetime, now: datetime) -> dict[
         select(Promise.agency_id, func.count())
         .where(Promise.status == "broken", Promise.closed_at >= start, Promise.closed_at < end).group_by(Promise.agency_id)
     ).all())
-    earlier = aliased(Ticket)
-    linked_earlier = exists().where(
-        TicketLink.status.in_(("auto", "confirmed")), TicketLink.kind.in_(("tboh", "manual")),
-        or_(and_(TicketLink.a_id == Ticket.id, TicketLink.b_id == earlier.id),
-            and_(TicketLink.b_id == Ticket.id, TicketLink.a_id == earlier.id)),
-        earlier.created_at < Ticket.created_at,
-    )
-    # A filtered count, not a WHERE: as a WHERE, Postgres turns the EXISTS into a slow semi-join.
-    repeats = {aid: n for aid, n in db.execute(
-        select(Ticket.agency_id, func.count().filter(linked_earlier))
-        .where(Ticket.created_at >= start, Ticket.created_at < end).group_by(Ticket.agency_id)
-    ).all() if n}
+    repeats = repeat_counts(db, start, end)
     auto_answers = db.scalar(
         select(func.count()).select_from(Comment).where(Comment.source == "auto_status", Comment.created_at >= start, Comment.created_at < end)
     ) or 0
