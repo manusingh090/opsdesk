@@ -35,7 +35,7 @@ Then open http://localhost:8080. Every account uses the password in `OPSDESK_DEM
 | Globetrek Holidays (Mumbai) | `desk@globetrek.demo` | B |
 | Lotus Trails (Singapore) | `team@lotus.demo` | D, Close |
 
-**AI features are optional.** Translation, the AI handover summary, reply drafts and AI triage need `OPSDESK_LLM_API_KEY` and `OPSDESK_LLM_MODEL`. Without them, every screen still works, and the AI buttons say why they are off. That is a point to make: nothing depends on the AI being up.
+**AI features are optional.** Translation, the AI handover summary, reply drafts and AI triage need `OPSDESK_LLM_API_KEY` and `OPSDESK_LLM_MODEL`. Without them, every screen still works, and the AI buttons say why they are off. That is a point to make: nothing depends on the AI being up. To turn it on, follow [HOSTING.md](HOSTING.md) and check it with `docker compose exec api python -m app.demo ai`.
 
 ## Slides around the demo
 

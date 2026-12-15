@@ -2,6 +2,7 @@
 
     docker compose exec api python -m app.demo reset   # reseed with history, wait, check
     docker compose exec api python -m app.demo check   # check only
+    docker compose exec api python -m app.demo ai      # is the AI provider set up and answering?
 
 Reset wipes the data and reseeds it with 50,000 history tickets, then waits for the
 background jobs the script relies on (the SLA monitor's auto-escalation, the proactive
@@ -166,11 +167,45 @@ def run_checks(wait: int = 0) -> bool:
     return all(ok for ok, _ in results.values())
 
 
+FALLBACK_HINT = {
+    "off": "OPSDESK_LLM_API_KEY or OPSDESK_LLM_MODEL is empty in .env (then: docker compose up -d api)",
+    "switched_off": "the AI triage kill switch is off: Automations page, as the lead",
+    "timeout": "the provider took too long: try a faster model or raise OPSDESK_LLM_TIMEOUT_SECONDS",
+    "invalid": "the model's answer did not fit the schema: pick a model with structured outputs",
+    "error": "the provider refused the call: check the key, the model name and the account's credit",
+    "budget": "today's OPSDESK_LLM_DAILY_BUDGET_USD is used up",
+    "limit": "today's OPSDESK_LLM_DAILY_CALL_LIMIT is used up",
+}
+
+
+def check_ai() -> bool:
+    """One real call through the same path intake uses, on a sample complaint."""
+    from app.ai import llm, triage
+
+    print(f"Model: {llm.chat_model() if llm.available() else '(none: the AI is off)'}", flush=True)
+    started = time.monotonic()
+    t = triage.read("Guest refused at check-in",
+                    "Our guest Mr Rao was refused at Palm Crescent Resort tonight for booking 4471882. Please help urgently.",
+                    switch_on=True)
+    secs = time.monotonic() - started
+    if t.source != "llm":
+        print(f"  ✗ The AI did not answer ({t.fallback}): {FALLBACK_HINT.get(t.fallback or '', 'see the API log')}.")
+        print("    Every screen still works without it: the built-in classifier reads emails instead.")
+        return False
+    print(f"  ✓ Answered in {secs:.1f}s: intent {t.intent} ({t.confidence:.0%}), urgent={t.urgent}, booking {t.booking_refs or 'none'}")
+    print(f"    Summary: {t.summary}")
+    spent = llm.usage_today()
+    print(f"    Today so far: {spent['calls']} calls, ${spent['spent_usd']:.4f} of ${spent['budget_usd']:g} budget")
+    return True
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Reset and check the OpsDesk demo")
-    parser.add_argument("action", choices=("reset", "check"))
+    parser.add_argument("action", choices=("reset", "check", "ai"))
     parser.add_argument("--history", type=int, default=50000)
     args = parser.parse_args()
+    if args.action == "ai":
+        return 0 if check_ai() else 1
     if args.action == "reset":
         from app.db.seed import reset, seed_if_empty
         from app.db.setup import setup_database

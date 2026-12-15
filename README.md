@@ -58,7 +58,7 @@ Every account uses the password in `OPSDESK_DEMO_PASSWORD` (default in `.env.exa
 | Escalation Manager | `em.global@opsdesk.demo` | Daniel Ortiz, India / Europe / APAC / Americas |
 | Ops lead | `lead@opsdesk.demo` | Sara Kapoor |
 
-Demo script: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md), with a 5-minute run in the brief's order (linkage → routing → side conversation → escalate → insights) told as one agency's bad week, an 8-minute cut and the full 16-minute run. How the system works inside, its weak spots and ranked improvements: [docs/SYSTEM_GUIDE.md](docs/SYSTEM_GUIDE.md).
+Demo script: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md), with a 5-minute run in the brief's order (linkage → routing → side conversation → escalate → insights) told as one agency's bad week, an 8-minute cut and the full 16-minute run. How the system works inside, its weak spots and ranked improvements: [docs/SYSTEM_GUIDE.md](docs/SYSTEM_GUIDE.md). Turning on the AI and sharing a public link: [docs/HOSTING.md](docs/HOSTING.md).
 
 Pitch deck: [docs/OpsDesk_Solution_v14.pptx](docs/OpsDesk_Solution_v14.pptx) (7 slides and an appendix):
 
