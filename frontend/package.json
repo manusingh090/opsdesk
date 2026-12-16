@@ -12,6 +12,8 @@
     "e2e:record": "cross-env E2E_CAPTIONS=1 E2E_VIDEO=1 E2E_PAUSE_MS=3500 playwright test"
   },
   "dependencies": {
+    "@fontsource-variable/source-sans-3": "^5.3.2",
+    "@fontsource-variable/source-serif-4": "^5.3.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7"

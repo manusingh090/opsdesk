@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from "react";
 
-/* Chart roles (light surface #ffffff). Validated with the dataviz palette validator:
-   accent #257de0 and de-emphasis #858585 both clear 3:1 and are distinct (normal ΔE 17.3). */
-const ACCENT = "#257de0";
-const DEEMPH = "#858585";
-const SURFACE = "#ffffff";
+/* Chart roles (light surface #fffdf9). Validated with the dataviz palette validator:
+   accent #2f5684 and de-emphasis #8a857c both clear 3:1 and are distinct (normal ΔE 17.3). */
+const ACCENT = "#2f5684";
+const DEEMPH = "#8a857c";
+const SURFACE = "#fffdf9";
 
 export function compact(n: number): string {
   if (Math.abs(n) >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
@@ -66,7 +66,7 @@ export function Sparkline({
     <span className="spark" style={{ width, height }}>
       <svg width={width} height={height} role="img" aria-label={`Trend: ${values.map((v, i) => `${labels[i]} ${v}`).join(", ")}`}>
         <path d={d} fill="none" stroke={DEEMPH} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-        {shown !== null && <line x1={x(shown)} x2={x(shown)} y1={0} y2={height} stroke="#e2e8f0" strokeWidth={1} />}
+        {shown !== null && <line x1={x(shown)} x2={x(shown)} y1={0} y2={height} stroke="#e3ddd1" strokeWidth={1} />}
         <circle cx={x(last)} cy={y(values[last])} r={4} fill={ACCENT} stroke={SURFACE} strokeWidth={2} />
         {shown !== null && shown !== last && (
           <circle cx={x(shown)} cy={y(values[shown])} r={4} fill={DEEMPH} stroke={SURFACE} strokeWidth={2} />

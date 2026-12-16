@@ -7,10 +7,10 @@ import { ErrorBox, Loading } from "./ui";
    Validated: adjacent CVD ΔE >= 11.8, normal ΔE >= 23.8. Three sit below 3:1 on white,
    so every value is also printed in the table beside the bars. */
 export const TERM_COLOR: Record<RoutingTerm, string> = {
-  region: "#257de0",
-  skill: "#f47230",
-  load: "#00b894",
-  owner: "#f2a600",
+  region: "#2f5684",
+  skill: "#b8643a",
+  load: "#5a8a4a",
+  owner: "#b8892a",
 };
 export const TERM_LABEL: Record<RoutingTerm, string> = {
   region: "Region",
