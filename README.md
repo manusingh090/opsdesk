@@ -4,6 +4,8 @@
 
 Three contacts about one refund should be one case, not three tickets. OpsDesk links tickets by agency, TBOH and intent; routes them with a visible reason; sets SLAs from check-in and LCD; and escalates to Escalation Managers as a first-class action.
 
+**Judging? Start with [docs/JUDGES.md](docs/JUDGES.md)**: the problem, what's different, how to see it in 5 minutes, and how we know it works, on one page.
+
 > Status: Journeys **A** (context & linkage), **B** (routing), **C** (side conversations), **D** (travel-aware SLA & escalation) and **E** (insights & data) work end to end.
 
 ## Quick start
