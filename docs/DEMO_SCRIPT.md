@@ -54,7 +54,7 @@ The deck is [OpsDesk_Solution_v14.pptx](OpsDesk_Solution_v14.pptx) (7 slides and
 - case #1002 for Journey A: its case history covers the linked tickets, the broken promise and the rating;
 - the tracker for "Why Skyline came back".
 
-Then go on to slides 6 and 7, and the appendix for questions. The screens on the slide come from a seed taken on 16 Dec, so a live radar will show slightly different counts.
+Then go on to slides 6 and 7, and the appendix for questions. The screens on the slide come from a seed taken on 17 Dec, so a live radar will show slightly different counts.
 
 ## Run order
 
