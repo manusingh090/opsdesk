@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Suspense, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useApi } from "../api/client";
 import { useAuth } from "../app/auth";
@@ -6,7 +6,7 @@ import { useLive, useLiveReload, usePollMs } from "../app/live";
 import { ShortcutProvider, keyLabel, useOpenShortcutHelp, useShortcuts } from "../app/shortcuts";
 import AlertBell from "./AlertBell";
 import PageErrorBoundary from "./PageErrorBoundary";
-import { initials } from "./ui";
+import { Loading, initials } from "./ui";
 import { BrandMark, Icon, type IconName } from "./icons";
 import type { Automations, Meta, Role } from "../api/types";
 
@@ -355,7 +355,9 @@ function AppShell({ home }: { home: string }) {
         </header>
         <main className="main">
           <PageErrorBoundary key={location.pathname}>
-            <Outlet context={{ reloadStats: stats.reload, paused: paused.map((a) => a.key) }} />
+            <Suspense fallback={<Loading label="Loading…" />}>
+              <Outlet context={{ reloadStats: stats.reload, paused: paused.map((a) => a.key) }} />
+            </Suspense>
           </PageErrorBoundary>
         </main>
       </div>
