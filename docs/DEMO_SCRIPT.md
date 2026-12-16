@@ -78,7 +78,7 @@ P1 to P6 are the six gaps in the brief: no context, rigid routing, fragile threa
 
 ## The 5-minute run
 
-The brief asks for a 3–5 minute script: linkage → routing → side conversation → escalate → insights. This is that script, about 4:55, told as one agency's bad week: Skyline opens it with a third contact about the same refund and closes it as the account the lead calls this week. It uses the same seeded data as the full run, so reseed first (see *Before you start*).
+The brief asks for a 3–5 minute script: linkage → routing → side conversation → escalate → insights. This is that script, about 4:55, told as one agency's bad week: Skyline opens it with a third contact about the same refund and closes it as the account the lead calls this week. It uses the same seeded data as the full run, so reseed first (see *Before you start*). `frontend/e2e/five-minute-run.spec.ts` drives this exact run in a browser (CI runs it on every push), so if it passes, the run works.
 
 **Set up:** sign each account in, in its own browser tab, before you start. Each tab keeps its own sign-in, so switching people is one click:
 - Skyline Travels (`ops@skyline.demo`);
@@ -94,7 +94,7 @@ The brief asks for a 3–5 minute script: linkage → routing → side conversat
 | 1:15 | **A: "any update?"** | **Skyline tab** → ticket **#1002** → write *Any update on our refund please?*. OpsDesk answers at once: Aisha owns it, the refund is at *supplier approved*, 2 days late. "Answered in a second, and Aisha still owes a real reply: it never counts as ours." |
 | 1:40 | **B: routing** (P2) | **Lead tab** → **Triage** → *Guest refused check-in* (Globetrek, P1). **See every agent's score**: Priya leads on India region + P1 skill; Omar is *unavailable* and Wei *off shift*. **Auto-route** → Priya, with the reason on the ticket. |
 | 2:20 | **C: side conversation** (P3) | **Aisha tab** → *Booking still on request* (4472610) → **Supplier and hotel** tab. The recipients belong to the thread. **Transfer → Priya**, then send a follow-up: it is **delivered to the same recipients**. |
-| 3:00 | **D: escalate** (P4) | **Rohan tab** → **SLA at risk** → *Hotel cannot find booking* (5520417). The **travel clock** shows about 1h left, basis *check-in − 2h*: "a generic P2 SLA would give us 8 hours." **Escalate to EM** with a reason. **Daniel tab** → **Escalation queue**: this ticket, plus Northwind's that the SLA monitor escalated by itself. |
+| 3:00 | **D: escalate** (P4) | **Rohan tab** → **SLA at risk** → *Hotel cannot find booking* (5520417). The **travel clock** card shows *58m left · at risk*: the deadline is 2 hours before check-in (the timeline says *check-in − 2h*). "a generic P2 SLA would give us 8 hours." **Escalate to EM** with a reason. **Daniel tab** → **Escalation queue**: this ticket, plus Northwind's that the SLA monitor escalated by itself. |
 | 3:45 | **E: insights and data** (P5, P6) | **Lead tab** → **Insights**: top themes with sample tickets, **Inventory / rate mismatch ▲ Rising**. **Data export → Prepare export**: about **50,000 rows** in seconds. |
 | 4:15 | **Back to Skyline** | **Accounts** → **Agency health**: Skyline first, **At risk · 44, ▼ −17**, with the reasons. **Pilot gate** → **Cost of misses**: about **₹18.6 lakh** in 30 days, Skyline the largest share. |
 | 4:40 | — | **Say:** "Three tickets became one case; the agent knew why they were angry before replying; their chaser was answered in a second; and the lead knows to call Skyline this week, and what it costs not to." |
