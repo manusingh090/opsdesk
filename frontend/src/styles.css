@@ -1145,6 +1145,18 @@ pre.code { background: #0f172a; color: #e2e8f0; padding: 12px 14px; border-radiu
 /* Keyboard focus: one clear ring everywhere (inputs keep their teal glow and get it too). */
 :where(a, button, [tabindex], summary, select, input, textarea):focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 
+/* System status (Automations page) */
+.system-status { margin-bottom: 16px; }
+.status-dot { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 500; }
+.status-dot::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
+.status-dot.ok { color: var(--green); }
+.status-dot.warn { color: #b45309; }
+.status-dot.warn::before { background: var(--amber); }
+.status-problems { margin: 0 0 10px; padding-left: 18px; color: #b45309; }
+.status-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px 16px; margin: 4px 0 14px; }
+.status-facts > div { display: flex; flex-direction: column; gap: 2px; }
+.status-facts strong.bad { color: var(--red); }
+
 /* Phones: every control is at least 44px tall, so it can be tapped reliably (WCAG 2.5.5 / platform guidance).
    Matters most on the no-login pages hotels, suppliers and travellers open from a message. */
 @media (max-width: 767px) {

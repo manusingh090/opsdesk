@@ -5,6 +5,8 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
 
 from app import workers
 from app.ai import intent
@@ -38,6 +40,7 @@ from app.api.routes import (
     side_threads,
     similar,
     stats,
+    status,
     supplier_portal,
     suppliers,
     surveys,
@@ -47,6 +50,7 @@ from app.api.routes import (
 )
 from app.config import get_settings
 from app.db.seed import seed_if_empty
+from app.db.session import SYSTEM, session_for
 from app.db.setup import setup_database
 from app.platform.live import Listener, hub
 
@@ -118,8 +122,17 @@ app.include_router(promises.router)
 app.include_router(arrivals.router)
 app.include_router(planb.router)
 app.include_router(tracker.router)
+app.include_router(status.router)
 
 
 @app.get("/api/health")
-def health() -> dict:
-    return {"status": "ok"}
+def health() -> JSONResponse:
+    """Liveness for load balancers and uptime checks: the API answers and the database is reachable.
+    Details (jobs, backlogs, AI spend) are at /api/status, for leads and EMs."""
+    try:
+        with session_for(SYSTEM) as db:
+            db.execute(text("SELECT 1"))
+    except Exception:  # any database failure means not healthy; the detail goes to the log, not the caller
+        logging.getLogger(__name__).exception("health check: database unreachable")
+        return JSONResponse({"status": "down", "database": "unreachable"}, status_code=503)
+    return JSONResponse({"status": "ok"})

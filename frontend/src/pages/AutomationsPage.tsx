@@ -3,6 +3,7 @@ import { api, useApi } from "../api/client";
 import { useAuth } from "../app/auth";
 import { ErrorBox, Loading, fmt } from "../components/ui";
 import { useLiveReload } from "../app/live";
+import SystemStatusCard from "../components/SystemStatusCard";
 import type { AutomationState, Automations } from "../api/types";
 
 function SwitchCard({ a, canEdit, onChanged }: { a: AutomationState; canEdit: boolean; onChanged: (d: Automations) => void }) {
@@ -106,6 +107,7 @@ export default function AutomationsPage() {
         </div>
       </header>
       {notice && <div className="state">{notice}</div>}
+      {(user?.role === "lead" || user?.role === "em") && <SystemStatusCard />}
       <div className="automations">
         {d.automations.map((a) => (
           <SwitchCard key={a.key} a={a} canEdit={canEdit} onChanged={changed} />

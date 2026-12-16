@@ -24,7 +24,9 @@ logged and retried on the next tick; it never stops the loop.
 import asyncio
 import contextlib
 import logging
+import time
 from collections.abc import Callable
+from dataclasses import dataclass
 
 from app.ai import similar, ticket_reading, translate
 from app.config import Settings
@@ -45,15 +47,38 @@ WEBHOOK_SECONDS = 5
 ARRIVAL_SECONDS = 120
 
 
+@dataclass
+class Heartbeat:
+    """What the status page knows about one background job (this process only)."""
+
+    every_seconds: float
+    runs: int = 0
+    failures: int = 0
+    last_run: float | None = None  # time.time() when the last run finished
+    last_ok: float | None = None
+    last_error: str | None = None
+    last_message: str | None = None
+
+
+HEARTBEATS: dict[str, Heartbeat] = {}
+
+
 async def every(stop: asyncio.Event, seconds: float, name: str, job: Callable[[], str | None]) -> None:
     """Run ``job`` in a thread every ``seconds`` until ``stop`` is set. ``job`` returns a line to log, or None."""
+    beat = HEARTBEATS.setdefault(name, Heartbeat(every_seconds=seconds))
     while not stop.is_set():
         try:
             message = await asyncio.to_thread(job)
             if message:
                 log.info("%s: %s", name, message)
-        except Exception:  # keep the loop alive; the next tick retries
+                beat.last_message = message[:200]
+            beat.last_ok = time.time()
+        except Exception as exc:  # keep the loop alive; the next tick retries
             log.exception("%s failed", name)
+            beat.failures += 1
+            beat.last_error = f"{type(exc).__name__}: {exc}"[:200]
+        beat.runs += 1
+        beat.last_run = time.time()
         with contextlib.suppress(TimeoutError):
             await asyncio.wait_for(stop.wait(), timeout=seconds)
 
