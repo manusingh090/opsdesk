@@ -1144,3 +1144,11 @@ pre.code { background: #0f172a; color: #e2e8f0; padding: 12px 14px; border-radiu
 
 /* Keyboard focus: one clear ring everywhere (inputs keep their teal glow and get it too). */
 :where(a, button, [tabindex], summary, select, input, textarea):focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+/* Phones: every control is at least 44px tall, so it can be tapped reliably (WCAG 2.5.5 / platform guidance).
+   Matters most on the no-login pages hotels, suppliers and travellers open from a message. */
+@media (max-width: 767px) {
+  .btn, .toggle button, button.chip, input:not([type="checkbox"]):not([type="radio"]), select { min-height: 44px; }
+  .toggle button { display: inline-flex; align-items: center; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; }
+}
