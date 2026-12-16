@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "lint": "oxlint src e2e",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "e2e:record": "cross-env E2E_CAPTIONS=1 E2E_VIDEO=1 E2E_PAUSE_MS=3500 playwright test"
   },
   "dependencies": {
     "react": "^19.3.1",
@@ -20,6 +21,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "cross-env": "^10.1.0",
     "oxlint": "^1.98.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.1"

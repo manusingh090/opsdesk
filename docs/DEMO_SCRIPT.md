@@ -49,7 +49,7 @@ The deck is [OpsDesk_Solution_v14.pptx](OpsDesk_Solution_v14.pptx) (7 slides and
 | 7: the ask | Close | Follows slide 6. |
 | A1–A4: the twenty features beyond the brief | Questions only | The appendix: the run has already shown them. |
 
-**If the app or network fails:** stay on slide 5. It covers segments 1 to 3 from real screens:
+**If the app or network fails:** play the backup video (*OpsDesk_5min_run_backup.mp4*, 85 seconds, captioned). It is the 5-minute run recorded from the real app; talk over it. To record it again after a reset: `cd frontend; $env:E2E_CHANNEL='msedge'; npm run e2e:record`, then convert `test-results/*/video.webm` with `ffmpeg -i video.webm -c:v libx264 -pix_fmt yuv420p OpsDesk_5min_run_backup.mp4`. Without the video, stay on slide 5. It covers segments 1 to 3 from real screens:
 - the radar for the opener;
 - case #1002 for Journey A: its case history covers the linked tickets, the broken promise and the rating;
 - the tracker for "Why Skyline came back".
