@@ -19,9 +19,9 @@ promise made in the first one is forgotten by the third, and the account quietly
 | **P5 Insights** | Themes are mined from the ticket text weekly, with rising and emerging themes flagged. Agency health scores each account, and the cost of misses puts a rupee figure on it. |
 | **P6 Data** | Export streams every row (50,000 in seconds). Agencies are isolated by Postgres row-level security, not just app code. |
 
-Beyond the brief there are 20 more features, including instant answers to "any update?", an
+Beyond the brief there are 27 more features, including instant answers to "any update?", an
 arrival radar that asks risky hotels to reconfirm, a Plan B rebooking flow and a partner API
-with signed webhooks. They're in the deck appendix and the README's feature table.
+with signed webhooks. They're on slides 6 to 10 of the deck and in the README's feature table.
 
 ## See it in 5 minutes
 
@@ -57,7 +57,7 @@ same nine Zendesk seats (the Pilot page shows the working).
 
 ## Where to look next
 
-- [Pitch deck](OpsDesk_Solution_v14.pptx): 7 slides plus an appendix
+- [Pitch deck](OpsDesk_Solution_v18.pptx): 11 slides, with speaker notes
 - [Demo script](DEMO_SCRIPT.md): the 5-minute run, an 8-minute cut and the full run
 - [System guide](SYSTEM_GUIDE.md): how it works inside, weak spots, ranked improvements
 - [README](../README.md): every feature, assumption and setting

@@ -10,7 +10,7 @@ understand it, judge it and improve it. Each part has the same four headings:
 - **How to improve it**: concrete next steps.
 
 At the end there is a ranked list of improvements and a list of what the
-pitch deck promises but the code does not do yet.
+pitch deck shows that the code does not do yet.
 
 First written on 6 Dec 2026; checked against the code and corrected on 23 Dec 2026.
 
@@ -508,7 +508,7 @@ local time alone, as before.
   weekends count. Shifts are UTC hours.
 - **Only in-app warnings before a breach** (read). The owner gets an "at risk"
   alert in the bell (section 13), but there are no email, Slack or Teams
-  notifications, although the deck lists them.
+  warnings to staff.
 - **A booking's new dates don't reach the ticket** (read). Check-in and the LCD are
   copied when the booking is attached. If they change later (for example an
   amendment), the ticket keeps the old ones. The deadline is recalculated when the
@@ -1228,15 +1228,15 @@ tickets.
   accuracy. 80 hand-written sentences will not match how agencies really write
   (short, mixed languages, pasted emails).
 - **"Themes" are the 8 intents renamed** (read). `themes = [THEMES[intent]]`.
-  The deck says themes come from weekly clusters. A new problem shows under
-  Emerging themes only if the classifier was unsure about it; one it confidently
+  A new problem shows under Emerging themes only if the classifier was unsure about it; one it confidently
   misreads (for example a payment gateway outage read as "Payment issue") stays hidden.
 - **The history is synthetic** (read). `--history 50000` loads generated tickets whose
   trends were put there by the generator, so what Insights finds in them shows how it
   works, not a finding. Without it, trends are mostly empty until real tickets
   accumulate.
-- **Agent corrections are logged but never used** (read). The deck's "retrain
-  only if it beats the current model" is not built.
+- **Agent corrections are logged but never used** (read). Retraining,
+  and going live only if the new model scores better, is not built; the deck lists it
+  as later work.
 
 **How to improve it.**
 
@@ -1709,22 +1709,30 @@ CI (`.github/workflows/ci.yml`) runs all of it on every pull request and every p
 
 ---
 
-## 17. What the deck promises that the code doesn't do yet
+## 17. What the deck shows that the code doesn't do yet
 
-Checked against deck v14 (`OpsDesk_Solution_v14.pptx`).
+Checked against deck v18 (`OpsDesk_Solution_v18.pptx`). Slide 4 keeps the two apart: "runs today" and
+"at scale". Everything under "runs today" exists; these are the "at scale" items.
 
-| Deck says | Code today |
+| Deck says, at scale (slide 4) | Code today |
 |---|---|
-| Semantic matches suggested as links (slides 2, 3) | Embeddings are used for the Similar resolved tickets panel; link suggestions are same agency and intent |
-| Retrain only if the evaluation beats the current model (slide 3) | Agent corrections are logged; there is no test set and no retraining |
-| Themes from weekly clusters (slide 3) | Themes are the 8 fixed intents. New problems are found separately, by recurring phrases (Emerging themes) |
-| Valkey for cache and queues (slide 3) | Not used; Postgres does both |
-| Outbox events, Kafka at scale (slide 3) | Emails and webhooks have outbox tables; live updates use Postgres NOTIFY. No Kafka |
-| Object storage for the archive, at scale (slide 3) | The archive job runs, writing to a Docker volume |
-| LLM only below a confidence threshold, under a monthly cap (slide 7) | When configured, the LLM reads every new complaint, under a daily cap on spend and calls |
+| Single sign-on, TBO identity provider | Demo accounts with a password and signed tokens (section 3) |
+| Kubernetes, OpenTelemetry, Grafana | Docker Compose, a health check and the System status card |
+| Retrained model, if it scores better | Agent corrections are saved; there is no test set and no retraining (section 11) |
+| Kafka | Live updates use Postgres NOTIFY; emails and webhooks have outbox tables |
+| ClickHouse | Insights and exports read Postgres |
+| Object storage for the archive | The archive job writes to a Docker volume |
 
-None of these are surprising for a 48-hour build, and the README explains most of
-them. The pitch should not present them as done.
+Say these plainly if asked; the slides and notes already do for most:
+
+- **Mocked in the demo:** the TBO Booking API, room inventory, agent availability and
+  email to suppliers (slides 4 and 6).
+- **Guest names are not masked** before AI calls (slide 5); emails, phone and passport
+  numbers are.
+- **Two kinds of theme.** Slide 4 says "recurring phrases", which is how Emerging themes
+  works. The main Insights themes are the 8 fixed intents (section 11).
+- **Demo figures are synthetic** (slides 6 to 10). They come from the 50,000-ticket
+  history, so they show how a feature works, not a finding.
 
 ---
 

@@ -1,4 +1,4 @@
-"""Email intake (deck slide 3: "Email, portal and partner API in one inbox").
+"""Email intake (deck slide 4: "Email, portal, partner API").
 
 A mail provider posts each inbound email to /api/inbound/email (or an agent uses
 the Inbox simulator). For each email:

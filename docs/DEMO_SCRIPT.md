@@ -39,22 +39,24 @@ Then open http://localhost:8080. Every account uses the password in `OPSDESK_DEM
 
 ## Slides around the demo
 
-The deck is [OpsDesk_Solution_v14.pptx](OpsDesk_Solution_v14.pptx) (7 slides and a 4-slide appendix, in this folder). Slide time is not counted in the 17 minutes. For the 5-minute run, show slide 6 at the end, or go straight to the app.
+The deck is [OpsDesk_Solution_v18.pptx](OpsDesk_Solution_v18.pptx) (11 slides, in this folder; the speaker notes hold detail for questions). Slide time is not counted in the 17 minutes. For the 5-minute run, show slides 10 and 11 at the end, or go straight to the app.
 
 | Slide | When | What to do |
 |---|---|---|
-| 1–4: problem, solution, architecture, the five journeys | Before the app | Keep it to about 2 minutes; slide 4 lists what the panel is about to see. |
-| **5: What the agent, the lead and the agency see** | Last slide before switching to the app | 30 seconds. "This is the real product, not a mock-up." Point at the three screens: Journey A's follow-up as the agent sees it, with the **case history** read from every linked ticket (the broken "48 hours" promise, the refund 2 days late, the first ticket's 2/5 and what this reply must do), the lead's arrival radar, and the agency's own view of the same refund. Then: "Let's do it live." |
-| **6: One agency's bad week** | After segment 13 | 30 seconds. The thread of the demo in three steps: why Skyline is angry (case history), their "any update?" answered, and what it costs and who to call (agency health, cost of misses). |
-| 7: the ask | Close | Follows slide 6. |
-| A1–A4: the twenty features beyond the brief | Questions only | The appendix: the run has already shown them. |
+| 1–2: the idea, the six gaps | Before the app | About a minute. |
+| **3: One screen, and a clock that follows the guest** | Before the app | 30 seconds. "This is the real product, not a mock-up." It is Journey A's follow-up as the agent sees it: the **case history** read from every linked ticket (the broken "48 hours" promise, the refund 2 days late, the first ticket's 2/5 and what this reply must do), the money, the travel clock and the owner with the reason. |
+| 4: architecture | Before the app | 30 seconds: one Postgres, AI optional, 14 kill switches. |
+| 5: the five journeys | Last slide before switching to the app | It lists what the panel is about to see. Then: "Let's do it live." |
+| 6–9: features 1 to 25 beyond the brief | Questions only | The run has already shown most of them; the notes have a paragraph on each. |
+| **10: cost against Zendesk, and the cost of misses** | After segment 13 | 30 seconds. What the seats cost, and what Skyline's bad week and the other misses cost. |
+| 11: the ask | Close | Follows slide 10. |
 
-**If the app or network fails:** play the backup video (*OpsDesk_5min_run_backup.mp4*, 85 seconds, captioned). It is the 5-minute run recorded from the real app; talk over it. To record it again after a reset: `cd frontend; $env:E2E_CHANNEL='msedge'; npm run e2e:record`, then convert `test-results/*/video.webm` with `ffmpeg -i video.webm -c:v libx264 -pix_fmt yuv420p OpsDesk_5min_run_backup.mp4`. Without the video, stay on slide 5. It covers segments 1 to 3 from real screens:
-- the radar for the opener;
-- case #1002 for Journey A: its case history covers the linked tickets, the broken promise and the rating;
-- the tracker for "Why Skyline came back".
+**If the app or network fails:** play the backup video (*OpsDesk_5min_run_backup.mp4*, 85 seconds, captioned). It is the 5-minute run recorded from the real app; talk over it. To record it again after a reset: `cd frontend; $env:E2E_CHANNEL='msedge'; npm run e2e:record`, then convert `test-results/*/video.webm` with `ffmpeg -i video.webm -c:v libx264 -pix_fmt yuv420p OpsDesk_5min_run_backup.mp4`. Without the video, use the slides. They cover the main moments from real screens:
+- slide 6 for the opener: the arrival radar, and Plan B;
+- slide 3 for Journey A: case #1002, whose case history covers the linked tickets, the broken promise and the rating;
+- slide 7 for the "any update?" answer and the silent supplier, and slide 9 for Skyline's health.
 
-Then go on to slides 6 and 7, and the appendix for questions. The screens on the slide come from a seed taken on 17 Dec, so a live radar will show slightly different counts.
+Then go on to slides 10 and 11. The screens come from a seed taken on 23 Dec, so live clocks and times will differ, and the counts may differ slightly.
 
 ## Run order
 

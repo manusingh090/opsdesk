@@ -1,4 +1,4 @@
-"""Pilot go/no-go gate (deck slide 5), measured from live data.
+"""Pilot go/no-go gate (deck slide 11), measured from live data.
 
 1. Repeat contacts linked into one case (target >= 60%)
    A repeat contact is a ticket on a booking (agency + TBOH) that already had an

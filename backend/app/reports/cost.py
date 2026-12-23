@@ -1,4 +1,4 @@
-"""Running cost vs Zendesk (deck slide 7, feature 14), from real numbers where we have them.
+"""Running cost vs Zendesk (deck slide 10, feature 26), from real numbers where we have them.
 
 OpsDesk's monthly cost = infrastructure + LLM tokens.
 - LLM spend is real: the sum of ``llm_calls.cost_usd`` this calendar month (UTC),

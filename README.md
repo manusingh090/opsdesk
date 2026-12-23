@@ -62,19 +62,20 @@ Every account uses the password in `OPSDESK_DEMO_PASSWORD` (default in `.env.exa
 
 Demo script: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md), with a 5-minute run in the brief's order (linkage → routing → side conversation → escalate → insights) told as one agency's bad week, an 8-minute cut and the full 16-minute run. How the system works inside, its weak spots and ranked improvements: [docs/SYSTEM_GUIDE.md](docs/SYSTEM_GUIDE.md). Turning on the AI and sharing a public link: [docs/HOSTING.md](docs/HOSTING.md).
 
-Pitch deck: [docs/OpsDesk_Solution_v14.pptx](docs/OpsDesk_Solution_v14.pptx) (7 slides and an appendix):
+Pitch deck: [docs/OpsDesk_Solution_v18.pptx](docs/OpsDesk_Solution_v18.pptx) (11 slides, with speaker notes):
 
 | Slides | Content |
 |---|---|
-| 1–2 | The problem, and the solution set against Zendesk |
-| 3 | Architecture |
-| 4 | The five journeys |
-| 5 | Screens from the running app: the agent's case, the lead's arrival radar and the agency's tracker |
-| 6 | One agency's bad week: Skyline's case history, its "any update?" answered, its health and the cost of misses |
-| 7 | The pilot ask |
-| A1–A4 | Appendix: the 20 features beyond the brief |
+| 1 | The idea: three contacts, one case |
+| 2 | The six gaps in Zendesk today, and how OpsDesk closes each |
+| 3 | The agent's screen for case #1002, and the travel clock |
+| 4 | Architecture and guardrails: what runs today, what comes at scale |
+| 5 | The five journeys, assumptions and scope |
+| 6–9 | Features 1 to 25 beyond the brief, with screens from the running app |
+| 10 | Cost against Zendesk, and the cost of misses (features 26 and 27) |
+| 11 | The pilot ask |
 
-The demo script says when to show each slide. It also says how to use slide 5 if the live app is unavailable.
+The demo script says when to show each slide. It also says which slides to use if the live app is unavailable.
 
 ## Feature checklist (mapped to the brief)
 
@@ -198,9 +199,11 @@ Colours in the sketch: blue runs in the browser, green is the API container (Pyt
 - **Idempotency** keys are claimed with `INSERT … ON CONFLICT DO NOTHING` in the same transaction as the write. A concurrent duplicate waits on the unique index, then replays the first result (`200` + `Idempotent-Replayed: true`). Reusing a key for a different request is refused. Keys expire after 24 hours.
 - **Intent model** trains in under a second at startup on synthetic labelled examples (`backend/app/ai/intent_data.py`). It is applied automatically at confidence ≥ 0.45; below that the ticket is flagged "needs review".
 
-### Differences from the pitch deck's architecture slide (slide 3; on purpose, for the 48-hour build)
+### Design choices (on purpose, for the 48-hour build)
 
-| Deck | Now | Why |
+What was considered, or would come at scale, against what runs today. Slide 4 of the deck shows the same split.
+
+| Considered | Now | Why |
 |---|---|---|
 | Valkey for cache / queues | Postgres only | One less moving part; Postgres handles the load at demo scale |
 | pgvector semantic link suggestions | Embeddings find similar resolved tickets; link suggestions use agency + intent | Rules are explainable and enough for Journey A |
