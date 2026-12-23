@@ -5,6 +5,7 @@ the detail, so it is staff-only.
 """
 
 import time
+from datetime import timedelta
 from typing import Any
 
 from fastapi import APIRouter, Depends
@@ -12,13 +13,14 @@ from sqlalchemy import func, select, text
 
 from app.ai import llm
 from app.auth import Principal, require_roles
-from app.db.models import InboundEmail, OutboundEmail, WebhookDelivery
-from app.db.session import SYSTEM, session_for
+from app.db.models import InboundEmail, OutboundEmail, Ticket, WebhookDelivery
+from app.db.session import SYSTEM, session_for, utcnow
 from app.workers import HEARTBEATS
 
 router = APIRouter(prefix="/api", tags=["status"])
 
 STALE_FACTOR = 3  # a job is late when it has not finished for three of its intervals (plus a minute)
+UNFINISHED_AFTER = timedelta(minutes=3)  # by then the setup monitor has tried the ticket again
 
 
 def job_rows(now: float) -> list[dict[str, Any]]:
@@ -40,12 +42,14 @@ def backlog() -> dict[str, int]:
         out = dict(db.execute(select(OutboundEmail.status, func.count()).group_by(OutboundEmail.status)).all())
         hooks = dict(db.execute(select(WebhookDelivery.status, func.count()).group_by(WebhookDelivery.status)).all())
         waiting = db.scalar(select(func.count()).select_from(InboundEmail).where(InboundEmail.status.in_(("held", "reading"))))
+        unfinished = db.scalar(select(func.count()).select_from(Ticket).where(Ticket.setup_since < utcnow() - UNFINISHED_AFTER))
     return {
         "emails_to_send": out.get("queued", 0) + out.get("sending", 0),
         "emails_failed": out.get("failed", 0),
         "webhooks_queued": hooks.get("queued", 0),
         "webhooks_failed": hooks.get("failed", 0),
         "inbound_emails_waiting": waiting or 0,
+        "tickets_unfinished": unfinished or 0,
     }
 
 
@@ -62,6 +66,8 @@ def status(_: Principal = Depends(require_roles("lead", "em"))) -> dict[str, Any
         problems.append(f"{queues['emails_failed']} outgoing email(s) failed")
     if queues["webhooks_failed"]:
         problems.append(f"{queues['webhooks_failed']} webhook delivery(ies) failed")
+    if queues["tickets_unfinished"]:
+        problems.append(f"{queues['tickets_unfinished']} ticket(s) saved but not yet linked, given a deadline and routed")
     return {
         "overall": "ok" if not problems else "attention",
         "problems": problems,

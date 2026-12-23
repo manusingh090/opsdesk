@@ -9,6 +9,9 @@ logged and retried on the next tick; it never stops the loop.
 - Reading monitor: finishes reading that a crash or restart left half-done (emails
   still "reading", portal tickets still unread). Safe on every API instance: each
   item is decided under a row lock and checked again first.
+- Ticket setup monitor: every 60s, links, sets the deadline for, routes and reads tickets
+  that were saved but whose setup failed (tickets/pipeline.py). Safe on every API instance
+  (each ticket is locked and checked again first).
 - IMAP poller: reads the support mailbox (only when OPSDESK_IMAP_* is set).
 - Reminders: every 30s, turns due "remind me" reminders into alerts and timeline
   entries (platform/reminders.py). Safe on every API instance (SKIP LOCKED).
@@ -143,6 +146,13 @@ def email_reading_job() -> str | None:
     return f"finished reading {n} email(s) left half-done" if n else None
 
 
+def ticket_setup_job() -> str | None:
+    done = pipeline.recover_unfinished()
+    for ticket_id in done:
+        ticket_reading.read_in_background(ticket_id)
+    return f"finished setting up {len(done)} ticket(s) left half-done" if done else None
+
+
 def ticket_reading_job() -> str | None:
     n = ticket_reading.recover_stale()
     return f"finished reading {n} ticket(s) left half-done" if n else None
@@ -175,6 +185,7 @@ def start(stop: asyncio.Event, settings: Settings) -> list[asyncio.Task[None]]:
     tasks = [
         asyncio.create_task(every(stop, settings.sla_sweep_seconds, "SLA monitor", sla_job)),
         asyncio.create_task(every(stop, READING_SWEEP_SECONDS, "Email reading monitor", email_reading_job)),
+        asyncio.create_task(every(stop, READING_SWEEP_SECONDS, "Ticket setup monitor", ticket_setup_job)),
         asyncio.create_task(every(stop, READING_SWEEP_SECONDS, "Ticket reading monitor", ticket_reading_job)),
         asyncio.create_task(every(stop, settings.outbox_poll_seconds, "Outbox", outbox_job)),
         asyncio.create_task(every(stop, REMINDER_SECONDS, "Reminders", reminder_job)),

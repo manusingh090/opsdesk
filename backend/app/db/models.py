@@ -164,6 +164,8 @@ class Ticket(Base):
     channel: Mapped[str] = mapped_column(String(10), default="portal", server_default="portal")  # portal | email | api
     # How the complaint was read (ai.triage.Triage as JSON): source, intent, summary, booking numbers... Staff only.
     triage: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    # Set with a portal ticket and cleared once it is linked, has its deadline and is routed; the monitor finishes stale ones.
+    setup_since: Mapped[datetime | None] = mapped_column(TS)
     # Set while a portal ticket waits for its background reading; the monitor finishes stale ones.
     reading_since: Mapped[datetime | None] = mapped_column(TS)
 

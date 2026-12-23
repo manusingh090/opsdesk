@@ -240,7 +240,7 @@ def detail(db: Session, p: Principal, t: Ticket, now: datetime) -> TicketDetail:
         out.escalated_at = t.escalated_at
         out.escalation_reason = t.escalation_reason
         out.triage = t.triage
-        out.reading = t.reading_since is not None
+        out.reading = t.reading_since is not None or t.setup_since is not None
     out.survey = surveys.state(t, db.scalar(select(Survey).where(Survey.ticket_id == t.id)))
     if p.is_staff:
         out.playbook = playbooks.state(db, t)

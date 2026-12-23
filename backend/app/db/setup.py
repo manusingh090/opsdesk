@@ -150,6 +150,10 @@ _MIGRATIONS = [
     "ALTER TABLE tickets ADD COLUMN IF NOT EXISTS triage jsonb",
     "ALTER TABLE tickets ADD COLUMN IF NOT EXISTS reading_since timestamptz",
     "CREATE INDEX IF NOT EXISTS tickets_reading_since_idx ON tickets (reading_since) WHERE reading_since IS NOT NULL",
+    "ALTER TABLE tickets ADD COLUMN IF NOT EXISTS setup_since timestamptz",
+    "CREATE INDEX IF NOT EXISTS tickets_setup_since_idx ON tickets (setup_since) WHERE setup_since IS NOT NULL",
+    # Tickets left without a deadline before setup_since existed: the monitor finishes them too.
+    "UPDATE tickets SET setup_since = created_at WHERE sla_due_at IS NULL AND setup_since IS NULL AND status IN ('new','open','pending')",
     "ALTER TABLE inbound_emails ADD COLUMN IF NOT EXISTS triage jsonb",
     "ALTER TABLE inbound_emails ADD COLUMN IF NOT EXISTS trace jsonb NOT NULL DEFAULT '[]'",
     # 'reading': stored and committed, being read before it is decided (see intake._process)

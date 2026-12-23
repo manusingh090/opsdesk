@@ -33,7 +33,8 @@ def test_status_is_for_leads_and_ems_only(client):
     assert r.status_code == 200
     body = r.json()
     assert set(body) >= {"overall", "problems", "database_ms", "jobs", "backlog", "ai"}
-    assert set(body["backlog"]) == {"emails_to_send", "emails_failed", "webhooks_queued", "webhooks_failed", "inbound_emails_waiting"}
+    assert set(body["backlog"]) == {"emails_to_send", "emails_failed", "webhooks_queued", "webhooks_failed", "inbound_emails_waiting",
+                                    "tickets_unfinished"}
 
 
 def test_jobs_are_late_failing_or_ok(monkeypatch):

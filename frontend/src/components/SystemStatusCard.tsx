@@ -27,6 +27,7 @@ const BACKLOG_LABEL: Record<string, string> = {
   inbound_emails_waiting: "Incoming emails being read",
   webhooks_queued: "Webhooks waiting",
   webhooks_failed: "Webhooks that failed",
+  tickets_unfinished: "Tickets not fully set up",
 };
 
 const STATE_LABEL = { ok: "Running", late: "Late", failing: "Failing" } as const;
@@ -70,7 +71,7 @@ export default function SystemStatusCard() {
         {Object.entries(d.backlog).map(([k, v]) => (
           <div key={k}>
             <span className="muted small">{BACKLOG_LABEL[k] ?? k}</span>
-            <strong className={v > 0 && k.endsWith("failed") ? "bad" : undefined}>{v}</strong>
+            <strong className={v > 0 && (k.endsWith("failed") || k === "tickets_unfinished") ? "bad" : undefined}>{v}</strong>
           </div>
         ))}
         <div>

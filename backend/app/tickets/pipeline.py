@@ -5,6 +5,7 @@ link suggestions) that agencies must not see. Every query filters on the ticket'
 own agency, so links never cross agencies.
 """
 
+import logging
 from datetime import datetime, timedelta
 
 from sqlalchemy import event, select
@@ -12,11 +13,14 @@ from sqlalchemy.orm import Session, object_session
 
 from app.ai.intent_data import INTENTS, THEMES
 from app.ai.triage import Triage, classifier_only
-from app.db.models import Ticket
+from app.db.models import WORKABLE_STATUSES, Ticket
 from app.db.session import SYSTEM, session_for, utcnow
 from app.platform import automations
 from app.tickets import bookings, calendar, linkage, routing, sla
 from app.tickets.timeline import add_event
+
+SETUP_GRACE = timedelta(minutes=1)  # how long the request that created a ticket gets to set it up
+log = logging.getLogger(__name__)
 
 
 def paused_so_far(ticket: Ticket, now: datetime | None = None) -> timedelta:
@@ -117,17 +121,44 @@ def on_ticket_created(db: Session, ticket_id: int, triage: Triage | None = None)
     _decide(db, t)
 
 
-def start_unread(db: Session, ticket_id: int) -> None:
+def start_unread(db: Session, ticket_id: int) -> bool:
     """Portal tickets: link by booking, set the travel clock and route now; the reading
     (intent, summary) follows in the background (``apply_reading``). Routing does not use
-    the intent, so nothing waits on the slow call."""
-    t = _get(db, ticket_id)
+    the intent, so nothing waits on the slow call.
+
+    Runs once per ticket: under the row lock, it does nothing (False) if ``setup_since`` is
+    already cleared. If it fails, everything rolls back and ``recover_unfinished`` retries."""
+    t = db.scalar(select(Ticket).where(Ticket.id == ticket_id).with_for_update())
+    if t is None:
+        raise LookupError(ticket_id)
+    if t.setup_since is None:
+        return False
+    t.setup_since = None
     t.reading_since = utcnow()
-    if t.intent is not None:
+    if t.intent is not None and t.intent_source != "agent":  # an agent may have set it before a late setup
         t.intent_source = "manual"  # chosen by the requester; the reading is shown beside it later
         t.themes = [THEMES[t.intent]]
     _link(db, t)
     _decide(db, t)
+    return True
+
+
+def recover_unfinished(now: datetime | None = None) -> list[int]:
+    """Set up tickets that were saved but whose setup failed (error, crash, restart). Returns
+    the tickets finished; one that fails again stays marked and is retried on the next run."""
+    cutoff = (now or utcnow()) - SETUP_GRACE
+    with session_for(SYSTEM) as db:
+        ids = db.scalars(select(Ticket.id).where(Ticket.setup_since < cutoff).order_by(Ticket.id)).all()
+    done = []
+    for ticket_id in ids:
+        try:
+            with session_for(SYSTEM) as db:
+                if start_unread(db, ticket_id):
+                    db.commit()
+                    done.append(ticket_id)
+        except Exception:  # one bad ticket must not block the others
+            log.exception("could not finish setting up ticket %s; will retry", ticket_id)
+    return done
 
 
 def apply_reading(db: Session, t: Ticket, triage: Triage) -> None:
@@ -224,6 +255,8 @@ def _decide(db: Session, t: Ticket) -> None:
     """Travel clock, then owner."""
     deadline = apply_deadline(t)
     add_event(db, t, "sla", f"SLA due {deadline.due_at:%d %b %H:%M} UTC ({deadline.basis})")
+    if t.assignee_id is not None or t.status not in WORKABLE_STATUSES:
+        return  # set up late: a person has already taken, escalated or resolved it
     if not automations.is_enabled(db, "auto_route"):
         add_event(db, t, "paused", "Auto-routing is paused; left in Triage for a person to assign", data={"automation": "auto_route"})
         return

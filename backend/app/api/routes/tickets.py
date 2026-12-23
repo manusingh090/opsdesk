@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime
 from typing import Any, Literal
 
@@ -45,6 +46,7 @@ from app.tickets.sla import AT_RISK_ELAPSED, AT_RISK_REMAINING
 from app.tickets.timeline import add_event
 
 router = APIRouter(prefix="/api/tickets", tags=["tickets"])
+log = logging.getLogger(__name__)
 
 View = Literal["triage", "mine", "open", "at_risk", "escalations", "all"]
 
@@ -228,12 +230,16 @@ def create_ticket(
         check_in=body.check_in,
         lcd=body.lcd,
     )
+    t.setup_since = utcnow()  # saved with the ticket, so a setup that fails below is seen and finished later
     idempotency.bind(db, t.id)
     db.commit()
 
-    with session_for(SYSTEM) as sysdb:  # link, travel clock and route now; nothing here waits on the LLM
-        pipeline.start_unread(sysdb, t.id)
-        sysdb.commit()
+    try:
+        with session_for(SYSTEM) as sysdb:  # link, travel clock and route now; nothing here waits on the LLM
+            pipeline.start_unread(sysdb, t.id)
+            sysdb.commit()
+    except Exception:  # the ticket is saved: return it, and the setup monitor finishes the rest
+        log.exception("could not set up ticket %s; the monitor will retry", t.id)
     background.add_task(ticket_reading.read_in_background, t.id)  # runs after the response is sent
     return _detail(db, p, t.id)
 

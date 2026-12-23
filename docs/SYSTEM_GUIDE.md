@@ -283,16 +283,19 @@ refreshes. If the process dies before step 3 finishes, the reading monitor
 minutes. The row lock means a ticket is never read into twice.
 
 Email intake (section 10) reads the email before it creates the ticket, and
-runs the rest in one system transaction, so it does not have this problem.
+runs the rest in one system transaction, so it is never left half-done.
+
+**If step 2 fails.** Step 1 saves the ticket with `setup_since` set, and step 2
+clears it in the same transaction as the links, deadline and owner. If step 2
+fails, the agency still gets its ticket, and the setup monitor (`workers.py`,
+every minute, `pipeline.recover_unfinished`) finishes any ticket marked for over a
+minute, then reads it. A person's work in between is kept: a ticket someone has
+already taken, escalated or resolved is linked and given its deadline but not
+routed. The row lock means a ticket is never set up twice. One that keeps failing
+is retried every minute and, after three, shown on the System status card.
 
 **Weak spots.**
 
-- **If step 2 fails, the ticket is left half-done** (read). It exists, but has
-  no intent, no deadline and no owner. The agency gets an error page even
-  though the ticket was saved. If the browser retries with the same
-  Idempotency-Key, the API sees the key, replays the half-done ticket, and
-  never reruns the pipeline. The SLA monitor will not catch it either, because
-  it has no deadline. The ticket can sit in Triage unnoticed.
 - **Linking and routing still run inside the web request** (read). Reading has
   moved out, but at higher volume the rest still slows ticket creation.
 - **Background reads use the API's thread pool** (read). Each read holds one
@@ -303,15 +306,9 @@ runs the rest in one system transaction, so it does not have this problem.
   routed but not yet read; the ticket API returns `reading: true` for that
   window.
 
-**How to improve it.** Use an outbox, which the deck already names:
-
-1. In the same transaction as the ticket, insert a `pipeline_jobs` row.
-2. A worker picks up unfinished jobs, runs the pipeline and marks them done.
-   It retries on failure.
-3. Add a safety check to the SLA monitor: any ticket older than a minute with
-   no `sla_due_at` gets its pipeline rerun.
-
-This also lets the agency get its answer immediately.
+**How to improve it.** Move step 2 out of the request as well: the setup monitor
+already knows how to finish a ticket, so a worker could do it for every ticket and
+the agency would get its answer immediately.
 
 ---
 
@@ -1423,8 +1420,8 @@ event to your own tabs only, so the queue icon updates at once.
 sends an `Idempotency-Key` with each new ticket, reply or side-thread message.
 The key is claimed in the same transaction as the write. A double-click or a
 retry therefore creates one ticket, not two. Reusing a key for a different
-request is refused. Keys are kept for 24 hours. Weak spot: see section 5. A
-replay returns a half-done ticket if the pipeline failed.
+request is refused. Keys are kept for 24 hours. If a ticket's setup failed, a
+replay returns the saved ticket and the setup monitor finishes it (section 5).
 
 **Kill switches** (`backend/app/platform/automations.py`). A lead can pause
 auto-routing, auto-linking, SLA escalation, classification, AI reading (LLM)
@@ -1695,7 +1692,7 @@ Ranked by how much they matter to a real pilot, most important first.
 
 | # | What | Why | Size |
 |---|---|---|---|
-| 1 | Pipeline outbox and retry | Half-done tickets can sit unseen (section 5) | Medium |
+| 1 | ~~Pipeline retry~~ **Done:** the setup monitor finishes tickets whose setup failed | Half-done tickets could sit unseen (section 5) | Medium |
 | 2 | ~~CSV formula escaping~~ **Done:** cells starting with `= + - @`, tab or CR get a leading apostrophe | A ticket title can run a formula on a lead's computer (section 12) | Small |
 | 3 | Safer email sender matching | A Gmail stranger can post into an agency's tickets (section 10) | Small to medium |
 | 4 | Correct incremental sync | Sync can silently miss rows (section 12) | Medium |
