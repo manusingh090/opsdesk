@@ -22,13 +22,13 @@ docker compose up -d --build
 
 Open http://localhost:8080. The API is on http://localhost:8000 (OpenAPI docs at `/docs`).
 
-The database seeds itself on first start with the demo agencies, staff, eleven bookings and six demo tickets, one or two per journey (listed at the top of `backend/app/db/seed.py`). Six bookings have no ticket, for raising your own. To reset the demo (timestamps are relative to "now", so reseed before presenting):
+The database seeds itself on first start with the demo agencies, staff, 30 bookings and 11 demo tickets, covering each journey (listed at the top of `backend/app/db/seed.py`). Six bookings have no ticket, for raising your own. To reset the demo (timestamps are relative to "now", so reseed before presenting):
 
 ```powershell
 docker compose exec api python -m app.db.seed --reset
 ```
 
-By default there is no bulk history, so Insights, export and the pilot gate show only the demo tickets plus what you create. For the Insights / export part of the demo (Journey E), add 50,000 resolved tickets from the last 180 days, loaded with COPY in about 6 seconds. The six demo tickets stay the same:
+By default there is no bulk history, so Insights, export and the pilot gate show only the demo tickets plus what you create. For the Insights / export part of the demo (Journey E), add 50,000 resolved tickets from the last 180 days, loaded with COPY in about 6 seconds. The demo tickets stay the same:
 
 ```powershell
 docker compose exec api python -m app.db.seed --reset --history 50000
@@ -105,7 +105,7 @@ The demo script says when to show each slide. It also says how to use slide 5 if
 | P3 | Recipients survive transfer, reroute, escalation and de-escalation; each transfer logs "kept their recipients" on the timeline | ✅ |
 | P3 | Every outbound message stores who it was delivered to; recipient edits are explicit and logged with added/removed | ✅ |
 | P3 | Recipient suggestions from the booking's supplier and hotel, the regional TBO desk and the agency; any address can be added | ✅ |
-| P3 | Supplier replies logged against a recipient; threads close and reopen | ✅ (replies logged by agents; inbound email parsing next) |
+| P3 | Supplier replies logged against a recipient; threads close and reopen | ✅ (logged by an agent, or sent by the supplier through the no-login portal; reading them from email is next) |
 | P3 | Supplier and hotel scorecard (Workspace → Suppliers): per supplier and hotel over 30 or 90 days, the hotel-can't-find and not-confirmed rates (against the desk rate), SLA breaches, supplier cancellations caught by the proactive watch, median side-conversation reply time and replies still waiting, and open money at stake. A 0–100 reliability score shows the points lost per factor; under 70 on 20+ tickets is flagged *Watch*. Each ticket shows its supplier's and hotel's record | ✅ |
 | P2 | Transfer to a named agent (shows region, load, availability) | ✅ |
 | P2 | Routing and Escalation Manager picks lock the staff rows before counting load, so two tickets routed at once cannot both take an agent's last slot | ✅ |
@@ -145,7 +145,7 @@ The demo script says when to show each slide. It also says how to use slide 5 if
 | P5 | Agent intent corrections logged (`intent_corrected`) as retraining data | ✅ logged; retraining job not built |
 | P5 | AI assist over linked history (stretch): a **Case history** card on staff tickets reads every linked ticket (same booking and confirmed related) and says how often the agency has written and how many times since our last update, every promise and whether it was kept, the refund's stage, escalations and earlier ratings, then what the next reply must do. Built by rules, so it works without an AI provider; with one, **AI summary** rewrites it from every message on the case (masked, ticket numbers checked, unknown long numbers replaced with [check]) and **Draft reply** reads the same history. Kill switch: *AI case history* | ✅ |
 | **P6 / MVP-6** | Durable Postgres storage; refresh never wipes the queue | ✅ |
-| P6 | Uncapped export: CSV or NDJSON, streamed from a server-side cursor (with the optional history: 50,008 rows, 14.6 MB in ~1.6s) | ✅ |
+| P6 | Uncapped export: CSV or NDJSON, streamed from a server-side cursor (with the optional history: about 50,000 rows, 14.6 MB in ~1.6s) | ✅ |
 | P6 | Export filters: created range, status, priority, region, intent; signed 2-minute download link, usable from scripts | ✅ |
 | P6 | Incremental sync: `updated_since` returns only rows changed after a cursor | ✅ (polling; event stream at scale) |
 | P6 | Agencies can export their own tickets; row-level security keeps it to their rows | ✅ |
@@ -175,7 +175,7 @@ The demo script says when to show each slide. It also says how to use slide 5 if
 | Replies | AI reply drafts (staff): "Draft reply" writes a first draft into the agency reply box from the ticket's facts, the thread, the top template and the closest similar resolved ticket, with personal details masked. Missing facts appear as `[field]`, and long numbers not on the ticket become `[check]`. Never sent automatically; falls back to the top template when the AI is off or fails | ✅ |
 | Replies | Similar resolved tickets on the ticket page (staff): up to five resolved tickets that read like this one, matched by meaning (pgvector embeddings of the masked title, summary and description, made by a background job for new tickets) or, without an embedding, by the same issue at the same hotel or supplier; each shows the last reply staff sent. Older tickets: `python -m app.ai.similar backfill` | ✅ |
 | Replies | Reply templates: agents insert a saved reply into the agency or supplier reply box with the ticket's details filled in (`{agency}`, `{ticket}`, `{tboh}`, `{hotel}`, `{supplier}`, `{check_in}`, `{lcd}`, `{agent}`, `{requester}`; dates in hotel time), then edit before sending. A field the ticket has no value for shows as `[field]` with a "fill in before sending" hint. Templates for the ticket's issue are listed first, ranked by how often staff picked them for that issue in the last 90 days, and the top one is offered above the empty reply box. Ops leads and EMs manage them on the Templates page; six starters are added to an empty table | ✅ |
-| Safety | Kill switch per automation (auto-routing, auto-linking, SLA auto-escalation, intent auto-classification, AI reading, email intake): lead pauses with a reason, work waits for a person, each skipped step is noted on the ticket, every change is logged | ✅ |
+| Safety | Kill switch for each of 14 automations (routing, linking, SLA escalation, classification, email intake, proactive cases, instant answers, the AI features and more): lead pauses with a reason, work waits for a person, each skipped step is noted on the ticket, every change is logged | ✅ |
 | **MVP-7** | Roles: requester, agent, Escalation Manager, lead | ✅ |
 | MVP-7 | Strict agency isolation in Postgres row-level security (FORCE RLS), not just app code | ✅ |
 
@@ -185,7 +185,7 @@ The demo script says when to show each slide. It also says how to use slide 5 if
 
 Colours in the sketch: blue runs in the browser, green is the API container (Python), yellow is the AI reading path, grey is data and outside services. Everything in the green box is one FastAPI process; the background jobs (SLA monitor, ticket setup and reading monitors, IMAP poller, email outbox) run inside it. Only masked complaint text goes to OpenRouter, with `data_collection: deny`.
 
-- **Least privilege.** The API connects as `opsdesk_app` (no superuser, no BYPASSRLS). At the start of every transaction it sets `app.role` and `app.agency_id`; policies on every table (18) read them. With no context, the role sees nothing. The owner account is only used for schema setup and seeding.
+- **Least privilege.** The API connects as `opsdesk_app` (no superuser, no BYPASSRLS). At the start of every transaction it sets `app.role` and `app.agency_id`; policies on the 42 tables that hold agency or desk data read them (public holidays and the mock hotel inventory are shared reference data and have none). With no context, the role sees no agency's data. The owner account is only used for schema setup and seeding.
 - **Agency-visible vs internal.** Agencies see only public timeline events and external replies, enforced by the same policies. Routing reasons are internal.
 - **The pipeline runs in a system context** after the agency's insert commits, because it writes internal records (routing reasons, link suggestions). Every pipeline query filters on the ticket's own agency, and links refuse to cross agencies.
 - **Routing is a transparent weighted score, not a model:** `0.35·region + 0.25·priority skill + 0.25·(1 − load/cap) + 0.15·owns linked case` by default, over agents who are available, inside their shift window and under capacity. One rule sits above the score: an eligible agent who owns an active ticket on the same booking gets the new one, so a guest's problem stays with one person. An ops lead can retune the weights on the Routing page (stored in `routing_config`, normalised to sum to 1).
@@ -203,7 +203,7 @@ Colours in the sketch: blue runs in the browser, green is the API container (Pyt
 | Deck | Now | Why |
 |---|---|---|
 | Valkey for cache / queues | Postgres only | One less moving part; Postgres handles the load at demo scale |
-| pgvector semantic link suggestions | Extension installed; suggestions use agency + intent | Rules are explainable and enough for Journey A; embeddings are a stretch |
+| pgvector semantic link suggestions | Embeddings find similar resolved tickets; link suggestions use agency + intent | Rules are explainable and enough for Journey A |
 | Kafka outbox at scale | Postgres NOTIFY | Same event contract; swap the transport when one Postgres is no longer enough |
 | Themes as weekly clusters | Themes come from the intent taxonomy, each with its top phrases mined from ticket text (class-based TF-IDF). New themes are found separately: **Emerging themes** on Insights groups the tickets the classifier could not place by recurring phrases the taxonomy does not use | Fixed themes stay comparable week to week and explain themselves; emerging themes surface what the taxonomy misses without reshuffling it. Adding one as a theme still needs labelled examples and a retrain |
 | Agent corrections retrain intent and themes, only if an evaluation beats the current model | Each correction is logged as `intent_corrected`, with the old intent, the new intent and the model's confidence. The model trains at startup on synthetic examples | A retrain needs real labelled tickets and a held-out test set to show it beats the current model. The correction log is that training data |
@@ -248,7 +248,7 @@ Unit tests cover the travel clock, routing score, intent classifier, recipient v
 
 ### CI
 
-`.github/workflows/ci.yml` runs on every pull request and every push to `master`: ruff and mypy plus the backend suite against a Postgres service, oxlint plus the frontend type-check and build, and then the demo journeys end to end against the real Docker Compose stack (`tests/test_journeys.py` through nginx). Each run uses throwaway secrets it generates itself, so the repository needs no secrets.
+`.github/workflows/ci.yml` runs on every pull request and every push to `master`: ruff and mypy plus the backend suite against a Postgres service, oxlint plus the frontend type-check and build, and then, against the real Docker Compose stack, the demo journeys end to end (`tests/test_journeys.py` through nginx) and the 5-minute demo run in a real browser (`frontend/e2e`, Playwright). Each run uses throwaway secrets it generates itself, so the repository needs no secrets.
 
 ## Local development (without the API container)
 
@@ -271,18 +271,22 @@ Then open http://localhost:5173. (`UV_LINK_MODE=copy` is needed when the repo is
 ```
 backend/app/
   main.py            FastAPI app and startup (database setup, seed, background workers)
-  workers.py         background jobs: SLA monitor, reading monitors, IMAP poller, email outbox
+  workers.py         background jobs: SLA monitor, ticket setup and reading monitors, outbox, reminders,
+                     proactive watch, arrival radar, supplier ladder, webhooks, archive and more
+  demo.py            demo reset and checks (scripts/demo-reset)
   config.py          settings from OPSDESK_* environment variables
   auth.py            demo login, JWT, role guards, RLS-scoped DB session
   api/               HTTP layer: routes/ (one file per area), request and response schemas, serializers
   db/                session, ORM models, setup (tables, app role, grants, RLS, migrations), seed
   tickets/           ticket lifecycle: factory, pipeline, bookings, priority rules, linkage, routing, travel clock (sla),
-                     escalation, timeline, side threads, reply templates, idempotency
+                     escalation, timeline, side threads, reply templates, idempotency; and the features built on
+                     them: proactive cases, arrival radar, incidents, Plan B, promises, playbooks, surveys, tracker
   mail/              email intake, IMAP poller, MIME parsing, outbox (replies emailed to agencies)
   ai/                LLM client, triage (reading a complaint), background ticket reading, PII masking,
-                     intent classifier and its training data
-  reports/           insights (weekly themes) and pilot go/hold gates
-  platform/          kill switches (automations) and live updates (LISTEN/NOTIFY)
+                     intent classifier and its training data, translation, drafts, case history, shift handover
+  reports/           insights, pilot gates and costs, agency health, suppliers, satisfaction, staffing, briefing
+  platform/          kill switches (automations), live updates (LISTEN/NOTIFY), alerts, reminders, partner API
+                     keys and webhooks, archive, login limits
 frontend/src/
   main.tsx, App.tsx  entry point and routes
   api/               client.ts (fetch helper, useApi hook, auth token) and types.ts (API shapes)
@@ -290,8 +294,9 @@ frontend/src/
   pages/             one file per page; ticket/ holds the ticket page split by section (header, travel
                      clock, owner, linked case, conversation tabs, side threads, timeline)
   components/        shared pieces: Layout, RoutingBreakdown, charts (stat tile, sparkline), icons, UI
+frontend/e2e/        the 5-minute demo run in a real browser (Playwright)
 ```
 
 ## Licences
 
-All dependencies allow commercial use: React, React Router, Vite (MIT); TypeScript (Apache-2.0); FastAPI, Pydantic, SQLAlchemy, PyJWT, Uvicorn (MIT / BSD); psycopg (LGPL-3.0); scikit-learn (BSD-3); PostgreSQL (PostgreSQL licence); pgvector (PostgreSQL licence); nginx (BSD-2). The architecture sketch embeds the Kalam font (SIL Open Font License 1.1).
+All dependencies allow commercial use: React, React Router, Vite (MIT); TypeScript (Apache-2.0); FastAPI, Pydantic, SQLAlchemy, PyJWT, Uvicorn (MIT / BSD); psycopg (LGPL-3.0); scikit-learn (BSD-3); PostgreSQL (PostgreSQL licence); pgvector (PostgreSQL licence); nginx (BSD-2). The app bundles Source Sans 3 and Source Serif 4, and the architecture sketch embeds the Kalam font (all SIL Open Font License 1.1).

@@ -12,7 +12,7 @@ understand it, judge it and improve it. Each part has the same four headings:
 At the end there is a ranked list of improvements and a list of what the
 pitch deck promises but the code does not do yet.
 
-Written on 6 Dec 2026 against branch `fix/review-round-1`.
+First written on 6 Dec 2026; checked against the code and corrected on 23 Dec 2026.
 
 ---
 
@@ -26,8 +26,10 @@ OpsDesk has three running pieces, all started by `docker compose up`:
 | `api` | Python, FastAPI | 8000 | All the rules: tickets, routing, deadlines, exports |
 | `db` | PostgreSQL 16 with pgvector | 55432 | Stores everything; also enforces which agency sees what |
 
-There is no separate worker, cache or queue. Background jobs (the SLA monitor
-and the live-update listener) run inside the API process.
+There is no separate worker, cache or queue. The live-update listener and all
+background jobs (`backend/app/workers.py`: the SLA monitor, ticket setup and
+reading monitors, outbox, reminders, webhooks, archive and more) run inside the
+API process. The System status card on the Automations page shows when each last ran.
 
 ### What happens when an agency raises a ticket
 
@@ -64,11 +66,36 @@ system. Say Skyline Travels writes about a refund on booking 4471882.
 
 The rest of this guide goes through these parts one by one.
 
+### Features without their own section
+
+The README's feature table says what each of these does. This is where the code is;
+each file starts with a comment explaining its rules.
+
+| Feature | Code (under `backend/app/`) |
+|---|---|
+| Proactive cases | `tickets/proactive.py` |
+| Arrival radar and hotel reconfirmation | `tickets/arrivals.py` |
+| Disruption mode (incidents) | `tickets/incidents.py` |
+| Plan B rebooking | `tickets/planb.py` |
+| Money at stake | `tickets/money.py` |
+| Self-service tracker | `tickets/tracker.py` |
+| Agency tiers | `tickets/tiers.py`, `reports/accounts.py` |
+| Holiday calendars | `tickets/calendar.py` |
+| Promise ledger | `tickets/promises.py` |
+| Resolution playbooks | `tickets/playbooks.py` |
+| Shift handover | `ai/handover.py` |
+| Languages and translation | `ai/language.py`, `ai/translate.py` |
+| Supplier portal | `tickets/supplier_portal.py` |
+| Supplier and hotel scorecard | `reports/suppliers.py` |
+| Satisfaction and effort | `tickets/surveys.py`, `reports/satisfaction.py` |
+| Partner API and webhooks | `platform/partner.py`, `platform/webhooks.py` |
+| Pilot gate and cost meter | `reports/pilot.py`, `reports/cost.py` |
+
 ---
 
 ## 2. The data model
 
-**What it does.** Defines the tables. All of them are in `backend/app/db/models.py`.
+**What it does.** Defines the 44 tables. All of them are in `backend/app/db/models.py`.
 
 **How it works.** The central table is `tickets`. Most other tables hang off a
 ticket and copy its `agency_id`:
@@ -91,8 +118,16 @@ class Ticket(Base):
 | `timeline_events` | Every event on a ticket, with a `public` flag for what the agency may see |
 | `comments` | Replies (`external`) and internal notes (`internal`) |
 | `side_threads`, `..._participants`, `..._messages` | Conversations with hotels and suppliers |
-| `inbound_emails` | Every email received, and what intake did with it |
-| `idempotency_keys`, `automations`, `automation_changes`, `routing_config`, `pilot_settings`, `backlog_items`, `contacts` | Supporting tables |
+| `contacts` | Suppliers', hotels' and TBO desks' addresses, with their escalation level |
+| `inbound_emails`, `outbound_emails` | Every email received and what intake did with it; replies waiting to be sent or sent |
+| `notifications`, `reminders` | Alerts and reminders, each belonging to one person |
+| `promises`, `surveys`, `handovers`, `playbooks` (with steps) | What we promised, how agencies rated us, shift handovers, checklists |
+| `proactive_signals`, `reconfirmations`, `rebookings`, `incidents` (with updates) | Proactive cases, arrival radar, Plan B and disruptions |
+| `api_keys`, `webhook_...` | The partner API: keys, subscriptions, deliveries, test receipts |
+| `reply_templates`, `template_uses`, `learned_reply_dismissals` | Saved replies and how they are used |
+| `archived_tickets` | Index of cases moved to the archive |
+| `holidays`, `inventory_hotels` | Shared reference data: public holidays, and a stand-in for TBO's room availability |
+| `idempotency_keys`, `automations`, `automation_changes`, `routing_config`, `pilot_settings`, `backlog_items`, `llm_calls`, `tracker_lookups` | Supporting tables |
 
 Why `agency_id` is copied onto every row: the isolation rules in section 4 read
 it directly, which keeps them simple and fast.
@@ -145,15 +180,18 @@ same time as wrong passwords, so an attacker cannot tell which emails exist.
 
 - **A token cannot be cancelled** (read). If someone leaves or their role
   changes, their old token keeps working for up to 12 hours.
-- **No limit on login attempts** (read). Someone can try passwords as fast as
-  the server answers.
+- **The login limit is per process** (read, `platform/login_guard.py`). Ten wrong
+  passwords for one email from one address, or 50 from one address, within 15
+  minutes mean a wait. The counts are in memory, so a restart clears them and a
+  second API process would count separately.
 - **The token is kept in `sessionStorage`** (read, `frontend/src/api/client.ts`). Each
   tab signs in on its own, so two tabs can be two different people and signing out in
   one tab does not affect the others. A new tab needs a fresh sign-in (a duplicated tab
   keeps its copy). Any script that manages to run on the page can still read it.
-- **`demo_mode` is on by default** (read, `config.py`). In demo mode,
-  `GET /api/auth/demo-accounts` lists every account to anyone who asks. If this
-  is ever deployed without changing the setting, it publishes the staff list.
+- **Demo mode lists every account** (read). `demo_mode` is off by default, but
+  `.env.example` turns it on for a local demo, and then
+  `GET /api/auth/demo-accounts` answers anyone. A deployment that copies that file
+  unchanged publishes the staff list.
 - **Any agent can change any ticket's status** (read). `PATCH /api/tickets/{id}`
   only checks "is staff", not "is the owner".
 
@@ -161,9 +199,8 @@ same time as wrong passwords, so an attacker cannot tell which emails exist.
 
 - Production: sign in through TBO's identity provider (SSO), as the deck says.
 - Until then: short-lived tokens with a refresh step, a `token_version` on the
-  user to revoke old tokens, an HttpOnly cookie instead of `sessionStorage`, and a
-  login rate limit.
-- Make `demo_mode` default to off, and turn it on only in `.env.example`.
+  user to revoke old tokens, and an HttpOnly cookie instead of `sessionStorage`.
+- Keep the login counts in the database once there is more than one API process.
 - Decide the ownership rule (for example: owner, EM or lead may close a ticket)
   and enforce it.
 
@@ -189,7 +226,9 @@ connection.execute(
 )
 ```
 
-Each table has a policy that reads the role and agency (`backend/app/db/setup.py`):
+Each of the 42 tables that hold agency or desk data has a policy that reads the role and
+agency (`backend/app/db/setup.py`). Only `holidays` and `inventory_hotels`, which are
+shared reference data, have none:
 
 ```python
 "tickets":         "app_is_staff() OR agency_id = app_agency()",
@@ -223,8 +262,7 @@ and Postgres refused it (see the change log at the end).
 - **The app can claim to be anyone** (read). `app.role` is just a setting that
   the app user sets on itself. The rules protect against a forgotten filter in
   app code. They do not protect against SQL injection or compromised API code,
-  because that code could set `app.role = 'system'` too. The README makes this
-  sound stronger than it is.
+  because that code could set `app.role = 'system'` too.
 - **The API holds the database owner password while it runs** (read). It needs
   it to create the schema and seed data at startup. If the API is compromised,
   the attacker gets the owner account, which ignores all of these rules.
@@ -254,12 +292,16 @@ then reads it (intent and summary) in the background.
 two separate transactions:
 
 ```python
+t.setup_since = utcnow()
 idempotency.bind(db, t.id)
-db.commit()                                  # 1. the ticket is saved
+db.commit()                                  # 1. the ticket is saved, marked "not set up yet"
 
-with session_for(SYSTEM) as sysdb:
-    pipeline.start_unread(sysdb, t.id)       # 2. link, deadline, route
-    sysdb.commit()
+try:
+    with session_for(SYSTEM) as sysdb:
+        pipeline.start_unread(sysdb, t.id)   # 2. link, deadline, route; clears the mark
+        sysdb.commit()
+except Exception:
+    log.exception(...)                       # the setup monitor finishes it (below)
 background.add_task(ticket_reading.read_in_background, t.id)  # 3. read, after the response
 ```
 
@@ -317,7 +359,7 @@ the agency would get its answer immediately.
 **What it does.** Joins repeat contacts about the same problem, which is gap P1
 in the deck.
 
-**How it works.** `backend/app/tickets/linkage.py` has two rules:
+**How it works.** `backend/app/tickets/linkage.py` has three rules:
 
 ```python
 same_booking = select(Ticket).where(
@@ -330,12 +372,14 @@ for other in same_booking:
 ```
 
 1. **Same booking, same agency**: linked automatically.
-2. **Same agency and same intent within 14 days, different booking**: only
+2. **Same group booking, same agency**: linked automatically (section 9, *Group
+   bookings as one case*).
+3. **Same agency and same intent within 14 days, different booking**: only
    suggested. An agent clicks Link or Dismiss.
 
 Links are stored as pairs (`a_id < b_id`). A "case" is everything you can reach
-by following **same-booking** links and links an agent made by hand
-(`case_ticket_ids`, kinds `tboh` and `manual`). A confirmed same-intent link
+by following **same-booking** and **same-group** links and links an agent made by
+hand (`case_ticket_ids`, kinds `tboh`, `group` and `manual`). A confirmed same-intent link
 means "related", not "same case": the ticket page lists it under **Related**,
 but it is never followed further (`related_ticket_ids`). Before this rule, one
 confirmed refund link joined two bookings, and every ticket on the second
@@ -375,8 +419,8 @@ earlier ones, so without the cap old tickets collect a long list.
   one status. A new contact on an open case joins it and goes to the case owner.
 - Only auto-link to open cases, or ones closed in the last N days. Anything
   older becomes a suggestion that mentions the old case.
-- Use the pgvector extension that is already installed: store an embedding of
-  each ticket's text and suggest the closest open tickets from the same agency.
+- Use the embeddings that *Similar resolved tickets* already stores (section 9) to
+  suggest the closest open tickets from the same agency.
   Show the similarity score, and only suggest above a threshold you tune on
   real data.
 - Measure it: log how often agents accept or dismiss suggestions, and tune the
@@ -411,8 +455,9 @@ tickets on the same booking and issue first; any ticket number can be typed.
 - **No unmerge** (read). Reopen the closed ticket by hand if a merge was wrong.
 - **The agency's messages are copied as an internal note** (read), so the agency
   does not see them again on the main ticket; staff reply there.
-- **Nothing stops the duplicate being created** (read). The portal does not yet warn
-  about an open ticket on the same booking; see the planned portal check.
+- **The portal warns but does not stop a duplicate** (read). With a TBOH typed, the New
+  ticket page says when a case is already open on that booking (`tickets/tracker.py`);
+  the agency can still raise another, and without a TBOH there is no warning.
 
 ## 7. The travel clock and escalation
 
@@ -423,8 +468,14 @@ priority, which is gap P4.
 
 ```python
 PRIORITY_TARGET = {"P1": 4h, "P2": 8h, "P3": 24h, "P4": 72h}
-due = min(created + target[priority], check_in - 2h, LCD - 2h)   # only future dates count
+due = min(created + target[priority] x tier, check_in - 2h, LCD - 2h)   # only future dates count
 ```
+
+The tier factor is 1 for Silver agencies, 0.75 for Gold and 0.5 for Platinum. Two
+things move the priority target but never check-in or the LCD: time spent **Pending**
+is added back (in full when waiting on the agency, up to a limit when waiting on a
+supplier or another team; section 9), and P3 and P4 skip the region's **public
+holidays** (`tickets/calendar.py`).
 
 There is a 15-minute floor, so a ticket that arrives an hour before check-in is
 due in 15 minutes rather than already late. A ticket is **at risk** when 70% of
@@ -439,7 +490,7 @@ Escalation Manager in the ticket's region with the fewest escalated tickets.
 It does this once per deadline: a ticket the manager returns after the deadline
 stays with the agent, still shown as breached, unless a later deadline is missed.
 
-New in this branch (`backend/app/tickets/priority.py`): the booking's dates
+In `backend/app/tickets/priority.py`, the booking's dates
 always win over dates the agency types in. Agencies choose P2 to P4, and a
 ticket within 24 hours of check-in or LCD becomes P1 automatically.
 
@@ -453,24 +504,24 @@ local time alone, as before.
 
 **Weak spots.**
 
-- **The clock never pauses** (read, also in the README). A ticket waiting on the
-  agency (status Pending) still counts down and can breach, then gets
-  escalated, which is unfair to the agent.
-- **No business hours or holidays** (read). Shifts and deadlines are UTC wall
-  clock. `hotel_tz` is only used for display (below).
+- **No business hours** (read). Holidays are skipped for P3 and P4, but nights and
+  weekends count. Shifts are UTC hours.
 - **Only in-app warnings before a breach** (read). The owner gets an "at risk"
   alert in the bell (section 13), but there are no email, Slack or Teams
   notifications, although the deck lists them.
-- **Deadlines are fixed at creation** (read). If the booking's check-in changes
-  later (for example an amendment), the ticket keeps the old deadline. It is
-  only recalculated when an agent changes priority.
-- **Escalation picks by count only** (read). The least-loaded EM in the region,
-  whether or not they are on shift.
+- **A booking's new dates don't reach the ticket** (read). Check-in and the LCD are
+  copied when the booking is attached. If they change later (for example an
+  amendment), the ticket keeps the old ones. The deadline is recalculated when the
+  priority, the agency's tier, the holiday calendar or the Pending state changes.
+- **Escalation ignores shifts** (read). It picks the least-loaded available EM in the
+  region, whether or not they are on shift.
+- **A returned ticket is not chased again** (read). Once an EM returns a breached
+  ticket, only the red flag shows it is late; nothing escalates it a second time for
+  that deadline.
 
 **How to improve it.**
 
-- Pause the clock in Pending, storing paused time and adding it back.
-- Optional business-hours calendars per region.
+- Optional business hours per region, beside the holidays.
 - Send "at risk" further than the bell: email or chat, and to the EM if the
   owner doesn't act.
 - Recalculate the deadline when booking dates change (this needs booking
@@ -493,18 +544,20 @@ score = 0.35 x region match + 0.25 x priority skill + 0.25 x (1 - load/capacity)
       + 0.15 x already owns a linked ticket
 ```
 
-The highest score wins, with one rule above it: **same booking, same owner**. If
+The highest score wins, with two rules above it. First, **same booking, same owner**. If
 an eligible agent already owns an active ticket in the case, they get the new
 ticket whatever the scores say, so one guest's problem is not split across
 people. Owners of the same TBOH come before owners of other bookings joined to
 the case by a confirmed link. When no such owner is on shift and under
 capacity, the score decides. The owner weight still rewards owners of closed
 linked tickets. The reason starts with "Keeps the booking with its owner" when
-the rule applied. The full breakdown is saved on the timeline, so anyone can
+the rule applied. Second, **language**: with no such owner, a ticket that is not in
+English goes to the best-scoring agent who speaks its language, if one is eligible.
+The full breakdown is saved on the timeline, so anyone can
 see why. A lead can change the weights on the Routing page and preview the
 effect before saving.
 
-New in this branch: routing locks the agent rows before counting their load, so
+Routing locks the agent and Escalation Manager rows before counting their load, so
 two tickets routed at the same moment cannot both take an agent's last free
 slot. Tests in `backend/tests/test_assignment_locks.py` prove the second
 routing waits.
@@ -518,7 +571,7 @@ routing waits.
   owner has no P1 skill still goes to that owner. This keeps the conversation
   in one place, but a lead may want the rule to respect the P1 skill.
 - **Skill is yes or no** (read). An agent either has "P1" in their skills or
-  not. There is no notion of language, product (hotel versus flights) or
+  not. Beyond language, there is no notion of product (hotel versus flights) or
   supplier expertise.
 - **Load counts tickets, not effort** (read). A P1 escalation and a P4 question
   each count as 1.
@@ -533,7 +586,7 @@ routing waits.
 **How to improve it.**
 
 - Weight load by priority (for example P1 = 3, P4 = 0.5).
-- Add skill tags (language, product, supplier) and match them to the ticket.
+- Add skill tags (product, supplier) and match them to the ticket.
 - Score on both agency region and hotel region.
 - Show "over capacity (manual)" on manual assignments.
 - At larger scale, lock per region instead of all agents.
@@ -554,8 +607,9 @@ the database.
 
 **Weak spots.**
 
-- **Nothing is actually sent** (by design for the demo). It is a mock outbox.
-  Supplier replies are typed in by an agent.
+- **No email is actually sent** (by design for the demo). It is a mock outbox.
+  Suppliers answer through the no-login supplier portal, or an agent types in a
+  reply they received another way.
 - **Any address can be added** (read). An agent can add any email as a
   recipient. With real sending, that is a data-leak path: booking details could
   go to any outside address.
@@ -656,8 +710,7 @@ staff sent the agency on it.
 - **Results span agencies** (read). Fine for TBO staff, and the panel is never
   shown to agencies, but a reply quoted from another agency's ticket may carry
   that agency's details.
-- **Embeddings cost money** (read). The embedding model is paid per call, unlike
-  the free chat model. The cost per ticket is tiny and capped by the daily
+- **Embeddings cost money** (read). The embedding model is paid per call. The cost per ticket is tiny and capped by the daily
   budget, but it is not zero.
 - **Embeddings are not refreshed** (read). A ticket whose title or description
   changes after it was embedded keeps its old vector.
@@ -701,8 +754,8 @@ usual. Nothing is ever sent automatically.
 - **The guard only checks long numbers** (read). An invented short amount, date
   or name can still appear. The agent must check every fact, and the box says
   so.
-- **The free chat model** (read). Draft quality and speed depend on it; a slow
-  answer makes the button wait up to the provider timeout.
+- **Only as good as the chosen model** (read). Draft quality and speed depend on
+  `OPSDESK_LLM_MODEL`; a slow answer makes the button wait up to the provider timeout.
 - **No record of draft use** (read). Whether a draft was sent as is, edited or
   thrown away is not tracked, so its usefulness cannot be measured yet.
 
@@ -719,7 +772,7 @@ their ratings, and what the next reply must do.
 `api/routes/case_history.py` (`GET /api/tickets/{id}/history`,
 `POST /api/tickets/{id}/history/summary`, staff only):
 
-- **The case** is the ticket's case graph (same-booking links, auto or confirmed)
+- **The case** is the ticket's case graph (section 6: same booking, same group, linked by hand)
   plus tickets an agent confirmed as related. Agency messages are each ticket's
   original request and the external comments not written by staff or the desk.
 - **The brief is rules only,** so it works with no AI provider. `brief()` is a pure
@@ -951,9 +1004,9 @@ the first four factors with the 30 days before ("falling" at 8 points or more).
 carries `agency_health` for staff when an agency is not healthy (cached 2 minutes,
 system session).
 
-**Weak spots.** The weights are a starting point to tune on real churn. The
-synthetic history puts every agency near 70, so only Skyline's demo story stands
-out.
+**Weak spots.** The weights are a starting point to tune on real churn. The scores in
+the demo come from synthetic history, where each agency was given its own character
+(Skyline is the one at risk), so they show how the score works, not a finding.
 
 ---
 
@@ -1156,37 +1209,32 @@ themes for the product team (gap P5).
 
 The model (`backend/app/ai/intent.py`) turns text into word and letter
 patterns (TF-IDF) and feeds them to a logistic regression. It is retrained from
-scratch at every API start, on about 100 hand-written example sentences across
+scratch at every API start, on about 80 hand-written example sentences across
 8 intents (`intent_data.py`). If its confidence is 0.45 or more, the intent is
 applied automatically. Below that, the ticket is flagged "needs review".
 
 Insights (`backend/app/reports/insights.py`) groups tickets by theme and shows
-this week against last week, an 8-week trend, repeat-contact rate, SLA-missed
+this week or the last 30 days against the period before, an 8-period trend, repeat-contact rate, SLA-missed
 rate and time to resolve. A theme is marked "rising" when it has at least 20
 tickets and is up 25% or more. It also finds typical phrases for each theme
-(class-based TF-IDF). It was measured at about 0.1 seconds over 50,000 tickets during this review,
-when the database still had the bulk seed.
+(class-based TF-IDF). Problems outside the 8 intents show separately as **Emerging
+themes** (section 9). An early review measured it at about 0.1 seconds over 50,000
+tickets.
 
 **Weak spots.**
 
-- **The crash fixed in this branch** (reproduced in the browser). Tickets
-  created while classification was paused have no guess, and the page called
-  `.toFixed` on nothing, blanking the screen.
 - **The model's accuracy is unknown** (read). There is no test set, so the
   "86% confident" shown on screen is the model's own opinion, not a measured
-  accuracy. 100 hand-written sentences will not match how agencies really write
+  accuracy. 80 hand-written sentences will not match how agencies really write
   (short, mixed languages, pasted emails).
-- **"Themes" are just the 8 intents renamed** (read). `themes = [THEMES[intent]]`.
-  The deck says themes come from clustering, which would find new problems.
-  Today Insights can only ever show the 8 categories someone wrote in advance.
-  A brand new problem (for example a payment gateway outage) would hide inside
-  "Payment issue" or in "needs review".
-- **There is no history to analyse** (read). The bulk seed (300 filler
-  tickets and 50,000 generated history tickets with built-in trends) was
-  removed, because the trends were put there by the generator rather than
-  found by the system. Insights, the pilot gate and export now cover only the
-  six demo tickets and whatever is created live, so trends and period comparisons
-  are mostly empty until real tickets accumulate.
+- **"Themes" are the 8 intents renamed** (read). `themes = [THEMES[intent]]`.
+  The deck says themes come from weekly clusters. A new problem shows under
+  Emerging themes only if the classifier was unsure about it; one it confidently
+  misreads (for example a payment gateway outage read as "Payment issue") stays hidden.
+- **The history is synthetic** (read). `--history 50000` loads generated tickets whose
+  trends were put there by the generator, so what Insights finds in them shows how it
+  works, not a finding. Without it, trends are mostly empty until real tickets
+  accumulate.
 - **Agent corrections are logged but never used** (read). The deck's "retrain
   only if it beats the current model" is not built.
 
@@ -1198,8 +1246,8 @@ when the database still had the bulk seed.
 2. **Retrain from corrections** on a schedule. Promote the new model only if it
    beats the current one on the test set. Save the model version on every
    prediction (the field already exists).
-3. **Real theme discovery.** Cluster the embeddings of "needs review" tickets
-   each week, and show clusters that grow as "possible new theme".
+3. **Theme discovery by meaning.** Emerging themes match word pairs. Clustering the
+   embeddings of "needs review" tickets would also join phrasings that share no words.
 4. **PII masking** (done for email addresses, phone numbers and passport numbers, see
    `ai/redact.py`). Guest names and hotel names still go to the LLM because it needs
    them; masking names would need a name-recognition model.
@@ -1214,30 +1262,26 @@ about 3,000 rows (gap P6).
 **How it works.** `backend/app/api/routes/exports.py`. `POST /api/exports` checks
 the filters and returns a link that is valid for 2 minutes. Opening the link
 streams rows straight from the database in chunks of 2,000, as CSV or one JSON
-object per line, so memory stays flat. The README measured 50,311 rows in
-about 1.3 seconds. Agencies can export too, and isolation (section 4) limits
+object per line, so memory stays flat. About 50,000 rows take under two seconds. In
+CSV, a cell starting with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading
+apostrophe, so a ticket title can't run as a formula in Excel. Agencies can export too, and isolation (section 4) limits
 them to their own rows. `updated_since` returns only rows changed after a time,
 for syncing to another system.
 
 **Weak spots.**
 
-- **Spreadsheet formula injection** (read). Ticket titles come from agencies and
-  are written to the CSV unchanged. A title like `=HYPERLINK("http://...")`
-  runs as a formula when a lead opens the file in Excel.
 - **`updated_since` can miss rows** (read). `updated_at` is set to the time the
   transaction *started*, but the row only becomes visible when it *commits*.
   Picture a sync that runs between those two moments. It records "I have
   everything up to 10:00:05". The row then commits with a 10:00:03 timestamp,
   and the next sync, asking for "after 10:00:05", never sees it. Rows are also
-  sorted by id, not by `updated_at`. Deleted rows never appear.
+  sorted by id, not by `updated_at`. Rows the archive job removes are not announced.
 - **The link carries the token in the URL** (read, also in the README). It ends
   up in nginx access logs and browser history. It expires in 2 minutes but can
   be used many times in that window.
 
 **How to improve it.**
 
-- When writing CSV, prefix any cell starting with `=`, `+`, `-`, `@`, tab or
-  carriage return with a single quote.
 - For sync, use a change sequence number (a counter that grows on every change,
   in commit order) instead of timestamps. Or have the consumer overlap its
   window by a few seconds and drop duplicates by id. Long term, the deck's
@@ -1336,6 +1380,12 @@ called inside the transaction that makes the change:
 | Your ticket becomes at risk (same rule as the queue) | the owner | sla_at_risk |
 | Someone @mentions you in an internal note | you | mention |
 | Your reminder is due | you | reminder |
+| A supplier or hotel answers through the portal | the owner | supplier_reply |
+| A supplier stays silent and the ladder climbs, or runs out | the owner | supplier_silent |
+| A promise to the agency is about to lapse, or was broken | the owner | promise_due, promise_broken |
+| The arrival radar finds a problem with a guest's booking | the owner | arrival_risk |
+| An agency rates a resolved ticket 2 or less, or says it isn't solved | the owner | low_csat |
+| Someone hands their shift over to you | the incoming agent | handover |
 
 Nobody is alerted about their own action. The at-risk check runs in the SLA
 monitor; a `dedupe_key` of ticket plus deadline makes it fire once, and again
@@ -1354,8 +1404,8 @@ monitor; the ticket timeline keeps the history.
   does.
 - **Escalated tickets get no at-risk alert** (read). Their clock is not
   "workable", same as the queue.
-- **An alert whose ticket another process deletes disappears with it**
-  (cascade). Tickets are not deleted today.
+- **An alert disappears with its ticket** (cascade). Only the archive job deletes
+  tickets, a year after they were resolved, long after their alerts have expired.
 - **No email or desktop notification** (by design for now). If the tab is
   closed, the count waits until you come back.
 
@@ -1423,12 +1473,14 @@ retry therefore creates one ticket, not two. Reusing a key for a different
 request is refused. Keys are kept for 24 hours. If a ticket's setup failed, a
 replay returns the saved ticket and the setup monitor finishes it (section 5).
 
-**Kill switches** (`backend/app/platform/automations.py`). A lead can pause
-auto-routing, auto-linking, SLA escalation, classification, AI reading (LLM)
-or email intake, with a reason. Each automation checks its switch right before acting. When
+**Kill switches** (`backend/app/platform/automations.py`). A lead can pause any of
+14 automations with a reason: auto-routing, auto-linking, SLA escalation,
+classification, email intake, proactive cases, automatic reconfirmation, instant
+answers, the supplier ladder, archiving, and the four AI features (reading,
+translation, handover summary, case history). Each automation checks its switch right before acting. When
 paused, it leaves a note on the ticket and leaves the work to a person. Every
 change is logged. This is good practice and few hackathon projects have it.
-Weak spot: pausing classification exposed the Insights crash, so paused states
+Weak spot: pausing classification once crashed Insights (fixed), so paused states
 need tests on every screen.
 
 **LLM safety** (`backend/app/ai/llm.py`). Every LLM call is logged in
@@ -1456,7 +1508,9 @@ providers that do not store or train on prompts (`data_collection: deny`). Tests
 **How it works.** React 19 with TypeScript, built by Vite, served by nginx.
 `src/api/client.ts` has a small `api()` helper and a `useApi()` hook that loads and
 optionally polls data. `src/app/live.tsx` keeps one WebSocket per browser tab.
-Pages are in `src/pages/`. On the ticket page, staff see "What the agency
+Pages are in `src/pages/` and load on demand. nginx adds the security headers (a
+Content-Security-Policy for this origin only, no framing, no referrer) and rechecks the
+page itself on every load, so a new build shows up at once. On the ticket page, staff see "What the agency
 needs" at the top of the side column (`pages/ticket/ReadingCard.tsx`): the AI's
 summary, the issue and how sure the reading is, booking numbers and dates found
 in the text, urgency, and who read it (the AI, or the classifier and why). While
@@ -1464,25 +1518,19 @@ the background reading runs it shows a turning ring and updates by itself.
 
 **Weak spots.**
 
-- **No tests and no linter** (checked). Only the TypeScript compiler checks the
-  code, and it can only catch what the types describe. The Insights crash
-  happened because a type said `number` where the API sends `number | null`.
+- **No component tests** (checked). oxlint, the TypeScript compiler and one browser
+  test (the 5-minute demo run, `e2e/five-minute-run.spec.ts`) check the code. Pages
+  and states outside that run are not tested.
 - **Types are written by hand** (read). `src/api/types.ts` duplicates the Python
-  schemas and can drift from them, as it did here.
-- **No security headers** (read, `nginx.conf`). There is no Content Security
-  Policy and no frame protection. Combined with the token in `sessionStorage`,
-  any injected script could take over a session.
-- **Browser caching** (seen during this review). After a rebuild, the browser
-  kept the old app until a reload.
+  schemas and can drift from them. An early Insights crash happened because a type
+  said `number` where the API sends `number | null`.
 
 **How to improve it.**
 
 - Generate the TypeScript types from FastAPI's OpenAPI schema (for example
   `openapi-typescript`), so they can't drift.
-- Add a linter (ESLint) and a few component tests (Vitest) for the main pages,
-  including "classification paused" and "empty data" states.
-- Add `Content-Security-Policy`, `X-Frame-Options` and `Referrer-Policy` in
-  nginx, and cache `index.html` with `no-cache`.
+- Add a few component tests (Vitest) for the main pages, including "classification
+  paused" and "empty data" states.
 
 ### Urgency board
 
@@ -1579,8 +1627,9 @@ and EM only), and `frontend/src/pages/BriefingPage.tsx`.
 
 **Not built yet: shift cover.** A card like "nobody on shift from 2 to 3 pm" needs
 agent scheduling (rotas, leave, swaps). OpsDesk only stores each agent's daily
-shift hours, so such a card would be a guess. Planned as part of a future
-scheduling feature.
+shift hours, so such a card would be a guess. The Team page's staffing forecast
+(section 9) compares those hours with expected tickets; a real card is planned as part
+of a future scheduling feature.
 
 **Weak spots.**
 
@@ -1629,58 +1678,53 @@ stray keypress would change who owns a ticket, and `e` only opens the form.
 
 ## 16. Tests, tooling and running it
 
-**What exists.** 74 backend tests (all passing on this branch):
+**What exists.** 458 backend tests and one browser test:
 
-- Unit tests for the deadline maths, routing score, intent model, email
-  parsing, recipient checks, insights phrases, live-event batching and the new
-  triage rules.
-- `test_journeys.py`, which drives the five demo journeys over HTTP against a
-  running, freshly seeded app.
-- `test_assignment_locks.py`, which checks the new routing locks directly
-  against the database.
+- Unit tests for the rules: deadline maths, routing score, intent model, email
+  parsing, promises, health scores and more.
+- Database tests, which use their own database (`opsdesk_test`, created and seeded on
+  first run by `tests/conftest.py`), so they never touch the data you use. They skip
+  themselves when Postgres is down.
+- `test_journeys.py` (64 tests), which drives the demo journeys over HTTP against a
+  running, freshly seeded app. It is skipped unless `OPSDESK_TEST_API` is set.
+- `frontend/e2e/five-minute-run.spec.ts`, which plays the 5-minute demo in a real
+  browser (Playwright).
+- ruff and mypy on the backend, oxlint and the TypeScript compiler on the frontend.
+
+CI (`.github/workflows/ci.yml`) runs all of it on every pull request and every push to
+`master`; the journeys and the browser run use the real Docker Compose stack.
 
 **Weak spots.**
 
-- **Tests write into the demo database** (seen). The journey tests create
-  tickets in the same database used for demos. Ticket #51316, which crashed
-  Insights, came from a test. Running tests before a demo leaves odd tickets
-  in it, and running them twice can fail because data has changed.
-- **The journey tests need a reseed first** (seen). They depend on exact seed
-  data.
-- **One test timed out on a cold start** (seen once). The insights journey test
-  uses a 20-second client timeout.
-- **No CI, no Python linter or type checker** (checked). Nothing runs the tests
-  automatically on a pull request.
-- **The README's commands are for Windows** (read).
-
-**How to improve it.**
-
-- A separate test database (a second compose service or a `opsdesk_test`
-  database), created and seeded fresh by a pytest fixture.
-- A GitHub Actions workflow: start Postgres, run pytest, run `tsc`, and later
-  ruff and mypy.
-- Add macOS and Linux commands to the README.
+- **The journey tests write to whatever API they are pointed at** (seen), and need it
+  freshly seeded.
+- **The webhook journey only passes on port 8000** (seen). The demo's test receiver is
+  addressed at `127.0.0.1:8000`, inside the container.
+- **The test database keeps its rows between runs** (read). It grows slowly; drop
+  `opsdesk_test` to start clean.
+- **Two test runs can't start at the same moment** (seen). Setting up the database role
+  at once fails with "tuple concurrently updated"; start them a few seconds apart.
+- **Most commands in the README are for Windows** (read). The demo reset also has a
+  `.sh` version.
 
 ---
 
 ## 17. What the deck promises that the code doesn't do yet
 
+Checked against deck v14 (`OpsDesk_Solution_v14.pptx`).
+
 | Deck says | Code today |
 |---|---|
-| Semantic matches suggested (pgvector) | Used for the Similar resolved tickets panel; link suggestions are still same-intent rules |
-| Retrain only if eval beats current | No test set, no retraining |
-| Themes from weekly clusters | Themes are the 8 fixed intents |
-| Copilot (LLM, stretch) | Not built |
-| PII masked before any model call | Email addresses, phone numbers and passport numbers masked before the LLM (`ai/redact.py`); guest names are not (deck v9 wording matches) |
-| Notifications: email, Slack, Teams | None |
-| Valkey cache and queues | Not used |
-| Outbox events (Kafka at scale) | Postgres NOTIFY only, no outbox table |
-| Archive after 12 months | Stance only, no job |
-| Hotel time zone used by the travel clock | Stored, not used |
-| Portal, email and partner API in one inbox | Portal and email yes; there is no separate partner API with its own keys |
+| Semantic matches suggested as links (slides 2, 3) | Embeddings are used for the Similar resolved tickets panel; link suggestions are same agency and intent |
+| Retrain only if the evaluation beats the current model (slide 3) | Agent corrections are logged; there is no test set and no retraining |
+| Themes from weekly clusters (slide 3) | Themes are the 8 fixed intents. New problems are found separately, by recurring phrases (Emerging themes) |
+| Valkey for cache and queues (slide 3) | Not used; Postgres does both |
+| Outbox events, Kafka at scale (slide 3) | Emails and webhooks have outbox tables; live updates use Postgres NOTIFY. No Kafka |
+| Object storage for the archive, at scale (slide 3) | The archive job runs, writing to a Docker volume |
+| LLM only below a confidence threshold, under a monthly cap (slide 7) | When configured, the LLM reads every new complaint, under a daily cap on spend and calls |
 
-None of these are surprising for a 48-hour build, and the README is honest about
-most of them. The pitch should not present them as done.
+None of these are surprising for a 48-hour build, and the README explains most of
+them. The pitch should not present them as done.
 
 ---
 
@@ -1693,11 +1737,11 @@ Ranked by how much they matter to a real pilot, most important first.
 | # | What | Why | Size |
 |---|---|---|---|
 | 1 | ~~Pipeline retry~~ **Done:** the setup monitor finishes tickets whose setup failed | Half-done tickets could sit unseen (section 5) | Medium |
-| 2 | ~~CSV formula escaping~~ **Done:** cells starting with `= + - @`, tab or CR get a leading apostrophe | A ticket title can run a formula on a lead's computer (section 12) | Small |
-| 3 | Safer email sender matching | A Gmail stranger can post into an agency's tickets (section 10) | Small to medium |
+| 2 | ~~CSV formula escaping~~ **Done:** cells starting with `= + - @`, tab or CR get a leading apostrophe | A ticket title could run a formula on a lead's computer (section 12) | Small |
+| 3 | Safer email sender matching: public mail domains match exact contacts only (**done**); SPF and DKIM checks (open) | A faked From address can post into an agency's tickets (section 10) | Small to medium |
 | 4 | Correct incremental sync | Sync can silently miss rows (section 12) | Medium |
-| 5 | `demo_mode` off by default (**done**), no owner password in the API (open) | Staff list exposed; database owner exposed (sections 3, 4) | Small |
-| 6 | ~~Separate test database~~ **Done** (`opsdesk_test`) | Tests pollute the demo data (section 16) | Small |
+| 5 | `demo_mode` off by default (**done**), no owner password in the API (open) | A compromised API would have the database owner account (section 4) | Small |
+| 6 | ~~Separate test database~~ **Done** (`opsdesk_test`) | Tests used to pollute the demo data (section 16) | Small |
 
 ### Makes the core idea real (product)
 
@@ -1706,8 +1750,8 @@ Ranked by how much they matter to a real pilot, most important first.
 | 7 | A `cases` table with one owner and one deadline | "One case, not three tickets" is the pitch (section 6) | Large |
 | 8 | Link only to open or recent cases | Stops merging unrelated problems (section 6) | Small |
 | 9 | Intent test set, then retraining from corrections | Today's accuracy is unknown (section 11) | Medium |
-| 10 | At-risk notifications | Breaches are only a colour today (section 7) | Medium |
-| 11 | Clock pause in Pending | Agents are blamed for agency delays (section 7) | Small |
+| 10 | At-risk notifications: the bell (**done**); email or chat (open) | A closed tab warns nobody (section 7) | Medium |
+| 11 | ~~Clock pause in Pending~~ **Done**, with holidays and limits for supplier and team waits | Agents were blamed for agency delays (section 7) | Small |
 | 12 | Semantic link suggestions with pgvector | Better than same-intent guesses (section 6) | Medium |
 
 ### Engineering basics
@@ -1716,8 +1760,8 @@ Ranked by how much they matter to a real pilot, most important first.
 |---|---|---|
 | 13 | ~~CI running tests and type checks on every pull request~~ **Done** (`.github/workflows/ci.yml`) | Small |
 | 14 | Alembic migrations run as a separate step | Medium |
-| 15 | Generated frontend types and a few UI tests | Medium |
-| 16 | Security headers, cookie sessions, token revocation, login rate limit | Medium |
+| 15 | A browser run of the demo in CI (**done**); generated frontend types and component tests (open) | Medium |
+| 16 | Security headers and a login limit (**done**); cookie sessions and token revocation (open) | Medium |
 
 ### Later, at scale
 
@@ -1725,12 +1769,12 @@ Ranked by how much they matter to a real pilot, most important first.
 |---|---|
 | 17 | Targeted live events instead of everyone refetching |
 | 18 | Routing locks per region; priority-weighted load |
-| 19 | Archiving job and table partitioning by month |
-| 20 | Real theme discovery by clustering |
+| 19 | Archiving job (**done**); object storage and table partitioning by month (open) |
+| 20 | Emerging themes from recurring phrases (**done**); clustering by meaning (open) |
 
 ---
 
-## 19. Changes made in branch `fix/review-round-1`
+## 19. The first review round (6 Dec, branch `fix/review-round-1`)
 
 | Commit | Change |
 |---|---|

@@ -34,9 +34,11 @@ many providers.
    credit, a timeout, or a model whose answers don't fit the schema.
 
 What it turns on: AI triage of incoming emails, translation both ways, the AI handover and case
-summaries, reply drafts, and matching similar cases by meaning. Email addresses and phone numbers
-are masked before any text leaves OpsDesk. Every call is logged with its cost (Automations page),
-and each feature has a kill switch there.
+summaries, reply drafts, and matching similar cases by meaning. Email addresses, phone numbers
+and passport numbers are masked before any text leaves OpsDesk. Every call is logged with its
+cost, and today's total shows on the Automations page. Reading, translation, the handover summary
+and case history each have a kill switch there; drafts and similar cases stop when the key is
+removed.
 
 ## 2. Share a link
 
@@ -74,7 +76,7 @@ in the VM's firewall.
 
 - **New secrets.** In `.env`, give `OPSDESK_DB_ADMIN_PASSWORD`, `OPSDESK_DB_APP_PASSWORD` and
   `OPSDESK_JWT_SECRET` fresh random values (`openssl rand -hex 32`).
-- **A new demo password.** `OPSDESK_DEMO_PASSWORD` defaults to the one in this README, which
+- **A new demo password.** `OPSDESK_DEMO_PASSWORD` defaults to the one in the README, which
   anyone can read. Change it and give it only to the people you share the link with.
 - **Demo mode** (`OPSDESK_DEMO_MODE=true`) lists the demo accounts on the sign-in page and
   turns on the test email sender. That is handy for judges, but it shows the account emails to

@@ -1,6 +1,6 @@
 """Optional bulk ticket history for the Insights, export and pilot-gate demo, via Postgres COPY.
 
-Off by default (the demo seed stays at six tickets). Turn it on with
+Off by default (the demo seed stays small). Turn it on with
 OPSDESK_SEED_HISTORY_TICKETS=50000 or `python -m app.db.seed --reset --history 50000`.
 
 

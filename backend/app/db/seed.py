@@ -1,13 +1,13 @@
 """Synthetic seed data, built around the brief's demo journeys.
 
 All times are relative to "now", so the SLA clocks are live whenever you seed.
-Kept minimal on purpose: the agencies, staff, a dozen bookings and eight demo tickets,
-one or two per journey, so everything else on screen is what you create yourself.
+Kept minimal on purpose: the agencies, staff, 30 bookings and 11 demo tickets
+covering each journey, so everything else on screen is what you create yourself.
 
     python -m app.db.seed            # seed if empty
     python -m app.db.seed --reset    # wipe and reseed
 
-The six tickets:
+The tickets:
   Journey A  Skyline Travels, TBOH 4471882: a resolved refund and its follow-up, both
              owned by Agent 07. A third contact on that booking auto-links and routes back.
   Journey B  Globetrek, TBOH 5520660: guest refused at check-in, P1, waiting in Triage.
@@ -24,13 +24,14 @@ Tracker: Skyline's refund on 4471777 is with the supplier and on track (no ticke
 4471905 was credited, and 4471882's refund (Journey A) is two days late.
 Multilingual: Northwind 6610808 is in Spanish, worked by Clara (no Spanish) through translations.
 SLA pause: Lotus 7731900 is pending on the agency's answer, so its P3 clock is paused.
+Group booking: Lotus's wedding block GRP-7720, 8 rooms tomorrow, two still on request.
 Arrival radar: 4471300, 5520300, 6610300 and 7731300 arrive within 24h, confirmed and low risk.
 Proactive: Lotus Trails booking 7731204 is still on request 14h before check-in and nobody has
 written, so the proactive watch opens a case for it on its first run (within a minute of seeding).
 
 Optional: --history N (or OPSDESK_SEED_HISTORY_TICKETS=N) also loads N resolved tickets over
 the last 180 days, so Insights has trends to find, the export runs past a 3K-row cap and the
-pilot gate has data. The six demo tickets are unchanged either way.
+pilot gate has data. The demo tickets are unchanged either way.
 """
 
 import argparse
@@ -637,7 +638,7 @@ def seed(db: Session, now: datetime | None = None, history: int = 0) -> None:
         db.execute(text(REPLIES_SQL))
     db.commit()
     log.info(
-        "seeded %d agencies, %d staff, the six demo tickets and %d history tickets", len(agencies), len(staff), history
+        "seeded %d agencies, %d staff, the demo tickets and %d history tickets", len(agencies), len(staff), history
     )
 
 

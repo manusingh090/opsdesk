@@ -38,7 +38,7 @@ listed on the sign-in page.
 
 ## How we know it works
 
-- **448 backend tests** (unit, Postgres and HTTP journeys) and **the 5-minute run in a real
+- **458 backend tests** (unit, Postgres and HTTP journeys) and **the 5-minute run in a real
   browser** (Playwright), on every push in CI against the real Docker Compose stack.
 - **Lint and types:** ruff and mypy on the backend, oxlint and TypeScript on the frontend.
 - **Security:** row-level security per agency, signed and expiring public links, limits on
