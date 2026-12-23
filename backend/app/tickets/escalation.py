@@ -4,7 +4,7 @@
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.db.models import WORKABLE_STATUSES, Ticket, User
+from app.db.models import WORKABLE_STATUSES, Ticket, TimelineEvent, User
 from app.db.session import SYSTEM, session_for, utcnow
 from app.platform import alerts, automations
 from app.tickets import routing
@@ -107,14 +107,25 @@ def deescalate(db: Session, ticket: Ticket, *, note: str, actor_label: str, acto
 
 
 def sweep_breaches() -> int:
-    """Auto-escalate every workable ticket whose travel-clock deadline has passed."""
+    """Auto-escalate every workable ticket whose travel-clock deadline has passed.
+
+    Once per deadline: a ticket an Escalation Manager returned after its deadline stays with
+    the agent (still flagged as breached). A later deadline, missed after the return, counts again.
+    """
     now = utcnow()
+    returned_since_due = (
+        select(TimelineEvent.id)
+        .where(TimelineEvent.ticket_id == Ticket.id, TimelineEvent.kind == "deescalated", TimelineEvent.at >= Ticket.sla_due_at)
+        .exists()
+    )
     with session_for(SYSTEM) as db:
         if not automations.is_enabled(db, "sla_escalation"):
             return 0  # paused: breaches stay flagged in the queues, nobody is escalated automatically
         breached = db.scalars(
             select(Ticket)
-            .where(Ticket.status.in_(WORKABLE_STATUSES), Ticket.sla_paused.is_(False), Ticket.sla_due_at < now)
+            .where(
+                Ticket.status.in_(WORKABLE_STATUSES), Ticket.sla_paused.is_(False), Ticket.sla_due_at < now, ~returned_since_due
+            )
             .order_by(Ticket.sla_due_at)
             .with_for_update(skip_locked=True)
         ).all()

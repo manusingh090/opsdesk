@@ -439,6 +439,8 @@ The SLA monitor (`backend/app/workers.py`, running `sweep_breaches` from
 It locks breached tickets with `FOR UPDATE SKIP LOCKED`, so a second API
 process would not escalate the same ticket twice. It hands each one to an
 Escalation Manager in the ticket's region with the fewest escalated tickets.
+It does this once per deadline: a ticket the manager returns after the deadline
+stays with the agent, still shown as breached, unless a later deadline is missed.
 
 New in this branch (`backend/app/tickets/priority.py`): the booking's dates
 always win over dates the agency types in. Agencies choose P2 to P4, and a
