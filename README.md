@@ -236,22 +236,11 @@ There is no separate cache, queue or worker. That keeps the project easy to run,
 
 ### What happens to a new ticket
 
-```mermaid
-flowchart TD
-    A[Portal, email or partner API] --> B[Save the ticket]
-    B --> C[Link it to other tickets on the booking]
-    C --> D[Set the deadline from the travel clock]
-    D --> E[Score the agents and pick an owner]
-    E --> F[Read it: topic, urgency, language]
-    F --> G[Agent works the case]
-    G --> H{Deadline missed?}
-    H -- No --> I[Resolved, then rated by the agency]
-    H -- Yes --> J[Escalation Manager takes over]
-    J --> I
-    I --> K[Insights, agency health and export]
-```
+![What happens to a new ticket: it is saved, linked, given a deadline and an owner, then worked by an agent or an Escalation Manager, resolved, rated and reported](docs/ticket-flow.svg)
 
-The ticket is saved first, on its own. If a later step fails, the agency still has its ticket, and a background job finishes the setup within about two minutes. Each step writes what it did, and why, on the ticket's timeline.
+The colours mean the same in both sketches: green runs in the API, blue in the browser, yellow is the reading step, and grey is data and outside services.
+
+A ticket is saved before it is linked and routed, and an email is stored before it is read. If a later step fails, nothing the agency sent is lost, and a background job finishes the work within a few minutes. Each step writes what it did, and why, on the ticket's timeline.
 
 ### The travel clock
 
@@ -331,7 +320,7 @@ scripts/         the demo reset
 docs/            the documents listed under Further reading
 ```
 
-The best place to start reading is `backend/app/tickets/pipeline.py`, which runs the steps in the diagram. The [system guide](docs/SYSTEM_GUIDE.md) then explains each part, with its weak spots.
+The best place to start reading is `backend/app/tickets/pipeline.py`, which runs steps 2 to 4 of the ticket sketch. The [system guide](docs/SYSTEM_GUIDE.md) then explains each part, with its weak spots.
 
 ## Settings and optional services
 
