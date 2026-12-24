@@ -21,7 +21,7 @@ promise made in the first one is forgotten by the third, and the account quietly
 
 Beyond the brief there are 27 more features, including instant answers to "any update?", an
 arrival radar that asks risky hotels to reconfirm, a Plan B rebooking flow and a partner API
-with signed webhooks. They're on slides 6 to 10 of the deck and in the README's feature table.
+with signed webhooks. They're on slides 6 to 10 of the deck and in the [feature list](FEATURES.md).
 
 ## See it in 5 minutes
 
@@ -60,4 +60,4 @@ same nine Zendesk seats (the Pilot page shows the working).
 - [Pitch deck](OpsDesk_Solution_v18.pptx): 11 slides, with speaker notes
 - [Demo script](DEMO_SCRIPT.md): the 5-minute run, an 8-minute cut and the full run
 - [System guide](SYSTEM_GUIDE.md): how it works inside, weak spots, ranked improvements
-- [README](../README.md): every feature, assumption and setting
+- [Features](FEATURES.md): every feature in detail, assumptions and security

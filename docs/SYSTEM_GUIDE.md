@@ -68,7 +68,7 @@ The rest of this guide goes through these parts one by one.
 
 ### Features without their own section
 
-The README's feature table says what each of these does. This is where the code is;
+[FEATURES.md](FEATURES.md) says what each of these does. This is where the code is;
 each file starts with a comment explaining its rules.
 
 | Feature | Code (under `backend/app/`) |
@@ -1089,7 +1089,7 @@ The provider webhook checks a shared secret with a constant-time comparison.
   (`PUBLIC_DOMAINS` in `intake.py`: Gmail, Outlook, Yahoo and others), so an
   agency contact on `gmail.com` matches only that exact address. Ticket numbers
   in subjects are still guessable by a real agency contact (see below).
-- **The sender address is trusted as written** (read, also in the README).
+- **The sender address is trusted as written** (read, also in FEATURES.md).
   Anyone can fake a From address.
 - **Held emails** (fixed). Each held email is now decided in its own
   transaction, so one failure no longer blocks the rest. They are still read
@@ -1276,7 +1276,7 @@ for syncing to another system.
   everything up to 10:00:05". The row then commits with a 10:00:03 timestamp,
   and the next sync, asking for "after 10:00:05", never sees it. Rows are also
   sorted by id, not by `updated_at`. Rows the archive job removes are not announced.
-- **The link carries the token in the URL** (read, also in the README). It ends
+- **The link carries the token in the URL** (read, also in FEATURES.md). It ends
   up in nginx access logs and browser history. It expires in 2 minutes but can
   be used many times in that window.
 
