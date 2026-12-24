@@ -1018,14 +1018,19 @@ def test_sla_calendar_holidays_move_p3_deadlines():
     cal = lead.get("/api/calendar").json()
     apac = next(r for r in cal["regions"] if r["code"] == "APAC")
     assert any(h["name"] == "Christmas Day" for h in apac["holidays"])
-    tomorrow = (datetime.now(UTC) + timedelta(days=1)).date().isoformat()
-    assert client("team@lotus.demo").post("/api/calendar", json={"region": "APAC", "day": tomorrow, "name": "x"}).status_code == 403
-    added = lead.post("/api/calendar", json={"region": "APAC", "day": tomorrow, "name": "Test holiday"})
+    # The next working day: tomorrow, unless it is already a holiday (as Christmas is on 24 December).
+    taken = {h["day"] for h in apac["holidays"]}
+    working = (datetime.now(UTC) + timedelta(days=1)).date()
+    while working.isoformat() in taken:
+        working += timedelta(days=1)
+    day, before = working.isoformat(), apac["preview"]["P3"]["added_hours"]
+    assert client("team@lotus.demo").post("/api/calendar", json={"region": "APAC", "day": day, "name": "x"}).status_code == 403
+    added = lead.post("/api/calendar", json={"region": "APAC", "day": day, "name": "Test holiday"})
     assert added.status_code == 201
     try:
-        assert lead.post("/api/calendar", json={"region": "APAC", "day": tomorrow, "name": "again"}).status_code == 409
+        assert lead.post("/api/calendar", json={"region": "APAC", "day": day, "name": "again"}).status_code == 409
         apac = next(r for r in lead.get("/api/calendar").json()["regions"] if r["code"] == "APAC")
-        assert apac["preview"]["P3"]["added_hours"] > 0 and "Test holiday" in apac["preview"]["P3"]["basis"]
+        assert apac["preview"]["P3"]["added_hours"] > before and "Test holiday" in apac["preview"]["P3"]["basis"]
     finally:
         lead.delete(f"/api/calendar/{added.json()['id']}")
 
